@@ -124,6 +124,7 @@ class Sidebar(QFrame):
         lay.addWidget(self._nav("Rest Now", lambda _=False: self.rest_now.emit(), tip="start an eye rest now: it counts as your eye rest and the 20-minute reminder starts again"))
         lay.addWidget(self._nav("Settings", lambda _=False: self._go("Settings")))
         self.set_current("Home", None)
+        self.setProperty("rail", True)
 
     # ---- the width of the rail (grows while the mouse is over the menu) ----
     def _get_w(self):
@@ -132,6 +133,15 @@ class Sidebar(QFrame):
     def _set_w(self, w):
         self._width = int(w)
         self.setFixedWidth(self._width)
+        self._set_rail(self._width <= RAIL_W + 6)
+
+    def _set_rail(self, rail):
+        """While only the rail shows, the labels are transparent (the first letter of a label sits near the edge of the rail, more with a wider font) and the current item has no outline that the rail would cut off."""
+        if bool(self.property("rail")) == rail:
+            return
+        self.setProperty("rail", rail)
+        for w in [self] + self.findChildren(QWidget):
+            _repolish(w)
 
     railWidth = Property(int, _get_w, _set_w)
 

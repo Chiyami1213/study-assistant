@@ -49,6 +49,8 @@ QFrame#sidebar QScrollArea, QFrame#sidebar QScrollArea > QWidget > QWidget {{ ba
 QPushButton#nav {{ background: transparent; border: 1px solid transparent; border-radius: 10px; text-align: left; padding: 11px 0 11px 0; font-size: 15px; }}
 QPushButton#nav:hover {{ background: {SIDEBAR['hover']}; }}
 QPushButton#nav[current="true"] {{ border: 1px solid rgba(255,255,255,0.9); }}
+QFrame#sidebar[rail="true"] QWidget {{ color: transparent; }}
+QFrame#sidebar[rail="true"] QPushButton#nav[current="true"], QFrame#sidebar[rail="true"] QPushButton#navsub[current="true"] {{ border: 1px solid transparent; background: {SIDEBAR['hover']}; }}
 QPushButton#navsec {{ background: transparent; border: none; text-align: left; color: {SIDEBAR['muted']}; padding: 8px 0 4px 0; font-size: 13px; }}
 QPushButton#navsec:hover {{ color: {SIDEBAR['text']}; }}
 QPushButton#navsub {{ background: transparent; border: 1px solid transparent; border-radius: 10px; text-align: left; padding: 9px 0; font-size: 14px; }}
