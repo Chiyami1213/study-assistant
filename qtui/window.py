@@ -1,8 +1,9 @@
 """The main window: the menu on the left (it floats over the page when it opens) and the page beside it."""
 import os
 
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
-from PySide6.QtWidgets import QMainWindow, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
 from core import crud, settings
 from qtui import theme
@@ -176,6 +177,24 @@ class MainWindow(QMainWindow):
             self.settings_page.refresh(self._colors())
             self.settings_page.more.reload_planner()
             self.settings_page.more.fill_recent()
+        self._say("Page Refreshed")
+
+    def _say(self, text):
+        """A small note at the bottom of the window for a moment (F5 shows that it did something even when the page looks the same)."""
+        if not hasattr(self, "_note"):
+            self._note = QLabel(self.centralWidget())
+            self._note.setStyleSheet("background: rgba(30,32,38,0.95); color: #ffffff; border-radius: 8px; padding: 9px 16px;")
+            self._note.setAttribute(Qt.WA_TransparentForMouseEvents)
+            self._note_timer = QTimer(self)
+            self._note_timer.setSingleShot(True)
+            self._note_timer.timeout.connect(self._note.hide)
+        self._note.setText(text)
+        self._note.adjustSize()
+        c = self.centralWidget()
+        self._note.move(max(10, (c.width() - self._note.width()) // 2), c.height() - self._note.height() - 24)
+        self._note.show()
+        self._note.raise_()
+        self._note_timer.start(1400)
 
     def save_screenshot(self):
         """F2: the window as it looks now, saved as 'Study Assistant <date> <time>.png' in the screenshots folder (the Report an Issue page offers these pictures)."""
