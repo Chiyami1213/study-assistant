@@ -1,8 +1,9 @@
 """Small widgets the pages share: a switch, a segmented choice, a theme card."""
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QDate, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTextCharFormat
 from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QButtonGroup, QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtGui import QActionGroup
+from PySide6.QtWidgets import QButtonGroup, QCalendarWidget, QCheckBox, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 
 class Switch(QCheckBox):
@@ -282,3 +283,112 @@ def page_colors():
     from PySide6.QtGui import QGuiApplication
     from qtui import theme
     return theme.colors(system_dark=QGuiApplication.styleHints().colorScheme().name == "Dark")
+
+
+class MenuChoice(QPushButton):
+    """A button that shows `Prefix: choice` and opens a list of the choices (the chosen one ticked); the list does not repeat the prefix. `changed(key)`."""
+    changed = Signal(object)
+
+    def __init__(self, prefix, items, key=None):
+        super().__init__()
+        self.prefix = prefix
+        self.setCursor(Qt.PointingHandCursor)
+        self.menu_ = QMenu(self)
+        self.setMenu(self.menu_)
+        self.set_items(items, key)
+
+    def set_items(self, items, key=None):
+        """The choices ([(label, key)]) and the one shown; nobody is told."""
+        self.items = list(items)
+        self._key = key if key is not None else self.items[0][1]
+        self.menu_.clear()
+        group = QActionGroup(self.menu_)
+        group.setExclusive(True)
+        self.actions_ = {}
+        for label, k in self.items:
+            a = self.menu_.addAction(label)
+            a.setCheckable(True)
+            a.setActionGroup(group)
+            a.triggered.connect(lambda _=False, k=k: self._pick(k))
+            self.actions_[k] = a
+        self.set_key(self._key)
+
+    def key(self):
+        return self._key
+
+    def set_key(self, key):
+        """Shows this choice without telling anyone (the page is being filled)."""
+        if key not in self.actions_:
+            key = self.items[0][1]
+        self._key = key
+        self.actions_[key].setChecked(True)
+        self.setText(f"{self.prefix}:  {dict((k, l) for l, k in self.items)[key]}")
+
+    def _pick(self, key):
+        if key != self._key:
+            self.set_key(key)
+            self.changed.emit(key)
+
+
+class StyledCalendar(QCalendarWidget):
+    """The pop-up calendar of a date box: the month and year on top, one letter for each weekday, no grid, the chosen day in a filled circle, today in a ring, the days of the neighbouring months dim."""
+
+    def __init__(self):
+        super().__init__()
+        self.setGridVisible(False)
+        self.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
+        self.setHorizontalHeaderFormat(QCalendarWidget.SingleLetterDayNames)
+        self.setFirstDayOfWeek(Qt.Sunday)
+        self.setMinimumSize(340, 300)
+        self.recolor()
+
+    def recolor(self):
+        c = page_colors()
+        self.colors = c
+        fmt = QTextCharFormat()
+        fmt.setForeground(QColor(c["text"]))
+        fmt.setFontWeight(600)
+        fmt.setBackground(QColor(c["bg"]))                              # the weekday letters sit on the page color, not in boxes
+        for day in Qt.DayOfWeek:
+            self.setWeekdayTextFormat(day, fmt)
+        self.setHeaderTextFormat(fmt)
+        self.setStyleSheet(f"QCalendarWidget QWidget {{ background: {c['bg']}; color: {c['text']}; }}"
+                           f"QCalendarWidget QToolButton {{ background: transparent; color: {c['text']}; font-weight: 700; font-size: 16px; border: none; padding: 4px 8px; }}"
+                           f"QCalendarWidget QToolButton:hover {{ color: {c['accent']}; }}"
+                           "QCalendarWidget QToolButton::menu-indicator { image: none; }"
+                           f"QCalendarWidget QTableView QHeaderView::section, QCalendarWidget QHeaderView::section {{ background: transparent; border: none; padding: 0; color: {c['text']}; font-weight: 600; }}"
+                           f"QCalendarWidget QAbstractItemView {{ background: {c['bg']}; selection-background-color: transparent; selection-color: {c['text']}; outline: 0; }}")
+
+    def paintCell(self, painter, rect, date):
+        c = self.colors
+        outside = date.month() != self.monthShown() or date.year() != self.yearShown()
+        selected = date == self.selectedDate()
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        d = min(rect.width(), rect.height()) - 6
+        box = QRectF(rect.center().x() - d / 2, rect.center().y() - d / 2, d, d)
+        color = QColor(c["text"])
+        if outside:
+            color.setAlpha(90)
+        if selected:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(c["primary"]))
+            painter.drawEllipse(box)
+            color = QColor("#ffffff")
+        elif date == QDate.currentDate():
+            painter.setPen(QPen(QColor(c["accent"]), 1.6))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawEllipse(box)
+        font = painter.font()
+        font.setBold(selected or not outside)
+        painter.setFont(font)
+        painter.setPen(color)
+        painter.drawText(QRectF(rect), Qt.AlignCenter, str(date.day()))
+        painter.restore()
+
+
+def pick_date(edit):
+    """A date box whose pop-up is the styled calendar."""
+    edit.setCalendarPopup(True)
+    edit.setCalendarWidget(StyledCalendar())
+    return edit

@@ -3,12 +3,14 @@ Importing tasks from a syllabus or a calendar and the default estimates are in `
 from datetime import datetime, timezone
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QStackedLayout, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateTimeEdit, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QStackedLayout, QToolButton, QVBoxLayout, QWidget)
 
 from core import crud, settings
 from planner import linkdone, service, session_store, store as planner_store, task_store, timeutil, track_store
 from planner.models import PlannerError
 from planner import tasklist as TL
+from planner.tasks import CATEGORIES as TL_CATEGORIES
+from qtui.widgets import MenuChoice
 from qtui.task_dialogs import TaskDialog
 from planner import plan_grid
 
@@ -86,6 +88,72 @@ class NameCell(QWidget):
             self.renamed.emit(new)
 
 
+class EditCell(QWidget):
+    """A box of a task row that is edited where it stands: a click shows `editor` in place of the text; Enter or leaving it saves (`committed(value)`), Esc keeps the old value.
+    `read()` gives the editor's value; a pop-up of the editor (a list, a calendar) does not count as leaving it."""
+    committed = Signal(object)
+
+    def __init__(self, text, editor, read, tip="click to change"):
+        super().__init__()
+        self.editor, self.read = editor, read
+        self.stack = QStackedLayout(self)
+        self.stack.setContentsMargins(0, 0, 0, 0)
+        self.label = QLabel(text)
+        self.label.setCursor(Qt.PointingHandCursor)
+        self.label.setToolTip(tip)
+        self.label.mousePressEvent = lambda e: self.start()
+        self.stack.addWidget(self.label)
+        self.stack.addWidget(editor)
+        editor.setStyleSheet("padding: 4px 8px; min-height: 0;")
+        editor.installEventFilter(self)
+        self._open = False
+
+    def start(self):
+        self._open = True
+        self.stack.setCurrentWidget(self.editor)
+        self.editor.setFocus()
+        if isinstance(self.editor, QLineEdit):
+            self.editor.selectAll()
+
+    def close_editor(self, save):
+        if not self._open:
+            return
+        self._open = False
+        self.stack.setCurrentWidget(self.label)
+        if save:
+            self.committed.emit(self.read())
+
+    def eventFilter(self, obj, event):
+        from PySide6.QtCore import QEvent
+        if obj is not self.editor or not self._open:
+            return False
+        if event.type() == QEvent.KeyPress:
+            if event.key() == Qt.Key_Escape:
+                self.close_editor(False)
+                return True
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter) and not isinstance(self.editor, QComboBox):
+                self.close_editor(True)
+                return True
+        if event.type() == QEvent.FocusOut and event.reason() != Qt.PopupFocusReason:
+            self.close_editor(not isinstance(self.editor, QComboBox))            # leaving a typed box saves it; leaving an open list does not change anything
+        return False
+
+
+def parse_minutes(text):
+    """'2h 30m', '2 h 30 min', '1.5h', '90' (minutes), '2:30' -> minutes; None when it is not a length of time."""
+    import re
+    s = text.strip().lower().replace("hours", "h").replace("hour", "h").replace("hrs", "h").replace("minutes", "m").replace("min", "m")
+    if not s:
+        return None
+    m = re.fullmatch(r"(\d+):(\d{1,2})", s)
+    if m:
+        return int(m.group(1)) * 60 + int(m.group(2))
+    m = re.fullmatch(r"(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+)\s*m?)?", s)
+    if not m or not (m.group(1) or m.group(2)):
+        return None
+    return int(round(float(m.group(1) or 0) * 60)) + int(m.group(2) or 0)
+
+
 class SideRow(QPushButton):
     """One entry of the list on the left: All Tasks, a course in its color with the number of its open tasks in a round badge, or Other."""
 
@@ -151,16 +219,12 @@ class TaskListPage(QWidget):
         add.setObjectName("linkbtn")
         add.setCursor(Qt.PointingHandCursor)
         add.clicked.connect(self.add_task)
-        head.addWidget(add, 0, Qt.AlignBottom)
+        head.addWidget(add, 0, Qt.AlignVCenter)
         head.addStretch(1)
-        self.group_box = QComboBox()
-        for g in TL.GROUPS:
-            self.group_box.addItem(f"Group By: {'All' if g == 'None' else g}", g)
-        self.group_box.currentIndexChanged.connect(lambda _=0: self._set("group", self.group_box.currentData()))
-        self.sort_box = QComboBox()
-        for sname in TL.SORTS:
-            self.sort_box.addItem(f"Sort By: {sname}", sname)
-        self.sort_box.currentIndexChanged.connect(lambda _=0: self._set("sort", self.sort_box.currentData()))
+        self.group_box = MenuChoice("Group By", [("All" if g == "None" else g, g) for g in TL.GROUPS], self.group)
+        self.group_box.changed.connect(lambda k: self._set("group", k))
+        self.sort_box = MenuChoice("Sort By", [(sname, sname) for sname in TL.SORTS], self.sort)
+        self.sort_box.changed.connect(lambda k: self._set("sort", k))
         self.desc_btn = QPushButton("↑")
         self.desc_btn.setFixedWidth(40)
         self.desc_btn.setToolTip("reverse the order")
@@ -181,15 +245,10 @@ class TaskListPage(QWidget):
         menu.addSeparator()
         menu.addAction("Default Estimates…", self.default_estimates)
         more.setMenu(menu)
+        head.setSpacing(8)
+        for w in (self.group_box, self.sort_box, self.desc_btn, self.search, more):                # the controls are in the row of the title
+            head.addWidget(w)
         main.addLayout(head)
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
-        tools.addStretch(1)
-        for combo in (self.group_box, self.sort_box):
-            combo.setMinimumWidth(170)
-        for w in (self.group_box, self.sort_box, self.desc_btn, self.search, more):
-            tools.addWidget(w)
-        main.addLayout(tools)
         self.header = QFrame()                                              # the names of the columns above the rows
         self.header.setObjectName("thead")
         self.header_lay = QHBoxLayout(self.header)
@@ -211,7 +270,7 @@ class TaskListPage(QWidget):
         if due is None:
             return "No due date"
         local = timeutil.to_local(due, tz)
-        return f"{local:%b} {local.day}" + ("" if (local.hour, local.minute) == (23, 59) else f", {local:%I:%M %p}".replace(" 0", " "))
+        return f"{local:%b} {local.day}" + ("" if (local.hour, local.minute) == (23, 59) else f", {settings.fmt_clock(local.hour, local.minute)}")
 
     def _set(self, name, value):
         if self._filling:
@@ -274,8 +333,8 @@ class TaskListPage(QWidget):
         prefs = settings.get_block_colors()
         self._filling = True
         self._fill_side(shown_courses, open_tasks, colors)
-        self.group_box.setCurrentIndex(max(0, self.group_box.findData(self.group)))
-        self.sort_box.setCurrentIndex(max(0, self.sort_box.findData(self.sort)))
+        self.group_box.set_key(self.group)
+        self.sort_box.set_key(self.sort)
         self.desc_btn.setText("↓" if self.desc else "↑")
         self._filling = False
         course_id = int(self.which.split(":")[1]) if self.which.startswith("course:") else None
@@ -313,14 +372,33 @@ class TaskListPage(QWidget):
     def _group_chip(self, name, count, folded=None):
         """The heading of a group: an arrow, its name and its number of tasks, in a soft rounded box; a click folds the group."""
         folded = name in self.folded if folded is None else folded
-        chip = QPushButton(f"{'›' if folded else '⌄'}   {name} ({count} task{'s' if count != 1 else ''})")
+        from qtui import icons
+        arrow = QPushButton()                                                # the arrow stands apart from the name, as in Shovel
+        arrow.setObjectName("navarrow")
+        arrow.setIcon(icons.themed("chev_right" if folded else "chev_down", 18))
+        arrow.setFixedSize(30, 30)
+        arrow.setCursor(Qt.PointingHandCursor)
+        arrow.setToolTip("shows or hides the tasks of this group")
+        arrow.clicked.connect(lambda _=False, k=name: self._fold(k))
+        chip = QPushButton(f"{name} ({count} task{'s' if count != 1 else ''})")
         chip.setObjectName("groupchip")
         chip.setCursor(Qt.PointingHandCursor)
         chip.clicked.connect(lambda _=False, k=name: self._fold(k))
         wrap = QWidget()
         h = QHBoxLayout(wrap)
         h.setContentsMargins(0, 10, 0, 6)
+        h.setSpacing(8)
+        h.addWidget(arrow)
         h.addWidget(chip)
+        if name != "Completed":
+            plus = QPushButton()                                             # a new task, beside the name of the group
+            plus.setObjectName("navarrow")
+            plus.setIcon(icons.themed("plus", 20))
+            plus.setFixedSize(32, 32)
+            plus.setCursor(Qt.PointingHandCursor)
+            plus.setToolTip("add a new task")
+            plus.clicked.connect(self.add_task)
+            h.addWidget(plus)
         h.addStretch(1)
         return wrap
 
@@ -357,13 +435,13 @@ class TaskListPage(QWidget):
         course = QLabel(TL.course_label(courses, t) or "-")
         course.setStyleSheet(f"font-size: 15px; font-weight: 600; color: {color}; background: transparent;")
         h.addWidget(course, COLUMNS[1][1])
-        h.addWidget(QLabel(t.category or "-"), COLUMNS[2][1])
-        h.addWidget(QLabel(self._fmt_due(t.due, tz)), COLUMNS[3][1])
+        h.addWidget(self._category_cell(t), COLUMNS[2][1])
+        h.addWidget(self._due_cell(t, tz), COLUMNS[3][1])
         planned = sum(s.minutes for s in sessions if s.task_id == t.id and s.end > now)
         left = (plan_grid.fmt_minutes(t.remaining_minutes) if t.remaining_minutes else "0 min") + " left"
-        need = QLabel(left)
+        need = self._need_cell(t, left)
         if planned or t.logged_minutes:
-            need.setToolTip((f"{plan_grid.fmt_minutes(planned)} planned" if planned else "") + (" · " if planned and t.logged_minutes else "") + (f"{plan_grid.fmt_minutes(t.logged_minutes)} used" if t.logged_minutes else ""))
+            need.label.setToolTip("click to change · " + (f"{plan_grid.fmt_minutes(planned)} planned" if planned else "") + (" · " if planned and t.logged_minutes else "") + (f"{plan_grid.fmt_minutes(t.logged_minutes)} used" if t.logged_minutes else ""))
         h.addWidget(need, COLUMNS[4][1])
         c = cushions.get(t.id)
         if c is not None and not t.is_done:
@@ -397,6 +475,58 @@ class TaskListPage(QWidget):
         h.addWidget(menu)
         frame.setFixedHeight(58)
         return frame
+
+    # ---- the boxes of a row that are edited in place
+    def _category_cell(self, t):
+        box = QComboBox()
+        box.addItems(list(TL_CATEGORIES))
+        box.setCurrentText(t.category)
+        cell = EditCell(t.category or "-", box, box.currentText, "click to change the category")
+        box.activated.connect(lambda _=0: cell.close_editor(True))
+        cell.committed.connect(lambda v, task=t: self._edit(task, category=v) if v != task.category else None)
+        return cell
+
+    def _due_cell(self, t, tz):
+        from PySide6.QtCore import QDate, QDateTime, QTime
+        from qtui.widgets import pick_date
+        local = timeutil.to_local(t.due, tz) if t.due else None
+        box = QDateTimeEdit(QDateTime(QDate(local.year, local.month, local.day), QTime(local.hour, local.minute)) if local else QDateTime.currentDateTime().addDays(7))
+        box.setDisplayFormat("MMM d, " + settings.qt_time_format())
+        pick_date(box)
+
+        def read():
+            d, tm = box.date().toPython(), box.time().toPython()
+            return timeutil.to_utc(d, tm, tz)
+        cell = EditCell(self._fmt_due(t.due, tz), box, read, "click to change the due date and time")
+        cell.committed.connect(lambda v, task=t: self._edit(task, due=v) if v != task.due else None)
+        return cell
+
+    def _need_cell(self, t, left):
+        box = QLineEdit(plan_grid.fmt_minutes(t.remaining_minutes) if t.remaining_minutes else "0 min")
+        box.setPlaceholderText("2 h 30 min")
+        cell = EditCell(left, box, box.text, "click to change how long is still needed")
+
+        def commit(text, task=t):
+            minutes = parse_minutes(text)
+            if minutes is None or minutes <= 0:
+                self.say_problem("Type a time such as 2 h 30 min, 1.5 h or 90.")
+                return
+            if minutes != task.remaining_minutes:
+                self._edit(task, estimate=task.logged_minutes + minutes)               # the time still needed is the estimate less what was used
+        cell.committed.connect(commit)
+        return cell
+
+    def say_problem(self, text):
+        QMessageBox.information(self.window(), "Task", text)
+
+    def _edit(self, task, **fields):
+        try:
+            task_store.update_task(task.id, **fields)
+        except PlannerError as e:
+            self.say_problem(str(e))
+            return
+        self.refresh()
+        self.changed.emit()
 
     def _rename(self, task, name):
         task_store.update_task(task.id, title=name)

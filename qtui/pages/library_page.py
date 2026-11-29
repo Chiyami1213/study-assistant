@@ -3,7 +3,7 @@ Opening a file is the window's job (`open_book`); Tidy Up and Prompt for AI are 
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea, QTableWidget,
                                QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
@@ -12,7 +12,7 @@ from library import browse
 from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
 from qtui.library_dialogs import EditBookDialog, ImportDialog, RemoveDialog
-from qtui.widgets import Segmented
+from qtui.widgets import MenuChoice, Segmented
 from library import importer as LI
 
 PAGE = 120                                   # files drawn at once in a list; the rest come with Show More
@@ -132,11 +132,14 @@ class BookCard(QFrame):
         super().mouseReleaseEvent(e)
 
 
+TYPE_ICONS = {"Textbook": "course", "Lecture Notes": "board", "Notes": "description", "Homework": "clipboard", "Exam": "fact_check", "Syllabus": "list", "Equation Sheet": "sigma"}
+
+
 class Tile(QFrame):
     """A tile of the overview: a type with its number of titles, or a course with its color."""
     clicked = Signal()
 
-    def __init__(self, title, count, color=None, subtitle=""):
+    def __init__(self, title, count, color=None, subtitle="", icon=None):
         super().__init__()
         self.setObjectName("card")
         self.setCursor(Qt.PointingHandCursor)
@@ -151,7 +154,17 @@ class Tile(QFrame):
         head.setStyleSheet("font-size: 16px; font-weight: 700; background: transparent;")
         head.setWordWrap(True)
         head.setMaximumHeight(44)
-        lay.addWidget(head)
+        if icon:
+            from qtui import icons
+            row = QHBoxLayout()
+            row.addWidget(head, 1, Qt.AlignTop)
+            pic = QLabel()
+            pic.setPixmap(icons.themed(icon, 26).pixmap(26, 26))
+            pic.setStyleSheet("background: transparent;")
+            row.addWidget(pic, 0, Qt.AlignTop)
+            lay.addLayout(row)
+        else:
+            lay.addWidget(head)
         if subtitle:
             sub = QLabel(subtitle)
             sub.setStyleSheet("font-size: 12px; background: transparent;")
@@ -168,10 +181,11 @@ class Tile(QFrame):
 class Fold(QWidget):
     """A heading that folds its files away with a click (the days, months or years of the timeline)."""
 
-    def __init__(self, title, count, body, open_=True):
+    def __init__(self, title, count, body, open_=True, first=False):
         super().__init__()
+        self.first = first
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(28, 0, 0, 0)                           # room for the timeline line and its dots
         self.head = QPushButton()
         self.head.setStyleSheet("QPushButton { text-align: left; border: none; background: transparent; font-weight: 700; font-size: 15px; padding: 6px 0; }")
         self.head.setCursor(Qt.PointingHandCursor)
@@ -184,6 +198,24 @@ class Fold(QWidget):
     def set_open(self, on):
         self.body.setVisible(on)
         self.head.setText(f"{'▾' if on else '▸'}  {self.title}   ({self.count})")
+        self.update()
+
+    def paintEvent(self, e):
+        """The timeline: a line down the left side with a dot at each heading (the line starts a little above the first dot and runs on down the page)."""
+        from qtui.widgets import page_colors
+        c = page_colors()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        y = self.head.geometry().center().y()
+        x = 9
+        line = QColor(c["text"])
+        line.setAlpha(70)
+        p.setPen(QPen(line, 2))
+        p.drawLine(x, 0 if not self.first else y - 14, x, self.height())
+        p.setPen(QPen(QColor(c["bg"]), 3))
+        p.setBrush(QColor(c["accent"]))
+        p.drawEllipse(x - 6, y - 6, 12, 12)
+        p.end()
 
 
 class LibraryPage(QWidget):
@@ -212,6 +244,9 @@ class LibraryPage(QWidget):
         top.addWidget(self.search)
         imp = QToolButton()
         imp.setText("Import")
+        from qtui import icons
+        imp.setIcon(icons.themed("upload", 18))                       # as in the old Library
+        imp.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         imp.setObjectName("importbtn")
         imp.setProperty("tour", "import_menu")
         imp.setPopupMode(QToolButton.InstantPopup)
@@ -239,9 +274,9 @@ class LibraryPage(QWidget):
         self.unit.changed.connect(self._set_unit)
         self.collapse = QPushButton("Collapse All")
         self.collapse.clicked.connect(self._collapse_all)
-        self.sort = QComboBox()
+        self.sort = MenuChoice("Sort", [(o, o) for o in browse.SORTS])                   # the list does not repeat "Sort:"
         self.sort.setFixedWidth(190)
-        self.sort.currentTextChanged.connect(self._set_sort)
+        self.sort.changed.connect(self._set_sort)
         for w in (self.back, self.view, self.unit, self.order, self.collapse):
             bar.addWidget(w)
         bar.addStretch(1)
@@ -287,7 +322,7 @@ class LibraryPage(QWidget):
         self.collapse.setText("Expand All" if any_open else "Collapse All")
 
     def _set_sort(self, text):
-        key = text.replace("Sort: ", "")
+        key = text
         if not key:
             return
         s = self.s
@@ -336,20 +371,15 @@ class LibraryPage(QWidget):
         overview = s["sort"] in browse.INNER and s["tile"] is None and found is None
         inner = None
         # the sort box: the usual sorts at the overview, the sorts inside a tile within a tile
-        self.sort.blockSignals(True)
-        self.sort.clear()
         if in_tile:
             options = browse.INNER[s["sort"]]
             inner = s["inner"].get(s["sort"], options[0])
             if inner not in options:
                 inner = options[0]
-            self.sort.addItems([f"Sort: {o}" for o in options])
-            self.sort.setCurrentText(f"Sort: {inner}")
+            self.sort.set_items([(o, o) for o in options], inner)
         else:
-            self.sort.addItems([f"Sort: {o}" for o in browse.SORTS])
-            self.sort.setCurrentText(f"Sort: {s['sort']}")
+            self.sort.set_items([(o, o) for o in browse.SORTS], s["sort"])
         self.sort.setEnabled(found is None)
-        self.sort.blockSignals(False)
         timeline = found is None and (s["sort"] == "Date Added" or inner == "Date Added")
         self.back.setVisible(in_tile)
         self.back.setText("‹ All Types" if s["sort"] == "Type" else "‹ All Courses")
@@ -386,7 +416,7 @@ class LibraryPage(QWidget):
         for gi, (title, items, course_id) in enumerate(groups):
             body = self._files(items, f"{s['sort']}|{s['tile']}|{title}")
             if timeline:
-                fold = Fold(title, len(items), body, open_=gi < 2)
+                fold = Fold(title, len(items), body, open_=gi < 2, first=gi == 0)
                 self.folds.append(fold)
                 self.blay.addWidget(fold)
             else:
@@ -405,7 +435,7 @@ class LibraryPage(QWidget):
         flow = FlowLayout(host, 14, 14)
         if s["sort"] == "Type":
             for name, count in browse.type_tiles(self.books):
-                t = Tile(browse.PLURAL.get(name, name), count)
+                t = Tile(browse.PLURAL.get(name, name), count, icon=TYPE_ICONS.get(name))
                 t.clicked.connect(lambda n=name: self._open_tile(n))
                 flow.addWidget(t)
         else:

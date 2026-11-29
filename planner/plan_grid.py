@@ -44,8 +44,11 @@ def fmt_minutes(minutes):
 
 
 def hhmm(minutes):
+    from core import settings
     minutes = max(0, min(24 * 60, int(minutes)))
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+    if minutes == 24 * 60 and settings.get_time_format() == "24h":
+        return "24:00"                                                  # the end of the day
+    return settings.fmt_clock(minutes // 60, minutes % 60)
 
 
 def _clip(day, start, end, tz):
@@ -62,7 +65,7 @@ def _clip(day, start, end, tz):
     return minute(s), minute(e)
 
 
-def day_items(day, blocks, sessions, tasks, course_colors, levels, tz, progress=None, task_colors=None, names=None):
+def day_items(day, blocks, sessions, tasks, course_colors, levels, tz, progress=None, task_colors=None, names=None, course_labels=None):
     """The items of one local day. `tasks`: {task id: Task}; `course_colors`: {course id: color}; `levels`: {task id: cushion level}."""
     items = []
     exam_starts = {(b.owner_id, _clip(day, b.start, b.end, tz)[0]) for b in blocks
@@ -95,7 +98,8 @@ def day_items(day, blocks, sessions, tasks, course_colors, levels, tz, progress=
             continue
         task = tasks.get(s.task_id)
         color = (task_colors or {}).get(s.task_id) or (course_colors.get(task.course_id, NEUTRAL) if task else NEUTRAL)
-        items.append(Item("session", task.title if task else "Study", span[0], span[1], color, "Study", f"session:{s.id}", levels.get(s.task_id, ""), s.source == "manual", (progress or {}).get(s.id, 0.0)))
+        label = (course_labels or {}).get(task.course_id) if task else None                      # which course the session is for
+        items.append(Item("session", task.title if task else "Study", span[0], span[1], color, f"{label} · Study" if label else "Study", f"session:{s.id}", levels.get(s.task_id, ""), s.source == "manual", (progress or {}).get(s.id, 0.0)))
     items.sort(key=lambda i: (i.start, i.end, i.kind, i.title))
     return items
 
@@ -191,7 +195,7 @@ def grid_html(days, today, items_by_day, allday_by_day, off_days, lo, hi, darken
             f'<div class="wk-pill" style="background:{row[1]}" title="{html.escape(row[0])}"' + (f' data-open="{html.escape(row[2])}"' if len(row) > 2 and row[2] else "")
             + f'>{html.escape(row[0])}</div>' for row in allday_by_day.get(d, [])) + "</div>"
         for d in days)
-    gutter = "".join(f'<div class="wk-hour" style="top:{(h - lo) * hour_px}px">{h:02d}:00</div>' for h in range(lo, hi))
+    gutter = "".join(f'<div class="wk-hour" style="top:{(h - lo) * hour_px}px">{hhmm(h * 60)}</div>' for h in range(lo, hi))
     gutter += '<div class="wk-zoom" title="drag to resize, double-click to reset"><i></i></div>'
     columns = ""
     for d in days:

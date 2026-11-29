@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollA
 from core import settings
 from qtui.flow import FlowLayout
 from qtui.pages.settings_more import MoreSettings
-from qtui.widgets import FontCard, OptionCards, Switch, ThemeCard, TopButton
+from qtui.widgets import FontCard, OptionCards, Segmented, Switch, ThemeCard, TopButton
 
 APPEARANCE = [("light", "Light", "sun"), ("dark", "Dark", "moon"), ("device", "Use Device Settings", "monitor")]
 OWN_SECTIONS = ["Appearance", "Eye Rest", "Quizzes", "Home"]
@@ -33,7 +33,6 @@ class SettingsPage(QScrollArea):
         self.build()
 
     def showEvent(self, e):
-        self.more.reload_planner()                       # the Calendar may have changed the term meanwhile
         self.more.fill_recent()
         super().showEvent(e)
 
@@ -129,6 +128,15 @@ class SettingsPage(QScrollArea):
             fonts.addWidget(card, 1)
         root.addLayout(fonts)
         root.addWidget(self._label("The text of every page. Quicksand is the default. Pages that are already open (a guide, a helper, a quiz) change the next time they are opened."))
+
+        root.addWidget(QLabel("<b>Time Format</b>"))
+        clock = Segmented([(k, v) for k, v in settings.TIME_FORMATS.items()], settings.get_time_format())
+        clock.changed.connect(self._set_time_format)
+        row = QHBoxLayout()
+        row.addWidget(clock)
+        row.addStretch(1)
+        root.addLayout(row)
+        root.addWidget(self._label("How times are written: 24 Hour is 14:30, 12 Hour is 2:30 PM. The Calendar, the Task List, Home and the time boxes follow it."))
 
         # Eye Rest
         root.addWidget(self._heading("Eye Rest"))
@@ -231,6 +239,10 @@ class SettingsPage(QScrollArea):
 
     def _set_theme(self, key):
         settings.set_color_theme(key)
+        self.appearance_changed.emit()
+
+    def _set_time_format(self, key):
+        settings.set_time_format(key)
         self.appearance_changed.emit()
 
     def _set_font(self, key):

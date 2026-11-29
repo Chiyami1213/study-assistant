@@ -5,7 +5,7 @@ Pure data and rules: no database, no UI. A model that is not valid cannot be bui
 - AwakeTimes: a wake and a bed time for each weekday (Monday = 0 ... Sunday = 6); study is only ever planned between them, on the same calendar day.
 - PlannerConfig: both, plus the minimum length of a study block (minutes)."""
 from dataclasses import dataclass, field, replace
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from . import timeutil
 
@@ -50,17 +50,30 @@ class Break:
 
 @dataclass(frozen=True)
 class DayWindow:
-    """When one weekday's study may happen: from wake to bed, on that calendar day (so the bed time is later than the wake time)."""
+    """When one weekday's study may happen: from the time study starts (`study`, the wake time when none is given) to bed. The bed time is later than that on the same calendar day,
+    or in the small hours after midnight (before 06:00, such as 00:30), which is the next calendar day."""
     wake: time = DEFAULT_WAKE
     bed: time = DEFAULT_BED
+    study: time = None
 
     def __post_init__(self):
-        if self.bed <= self.wake:
-            raise PlannerError(f"The bed time ({self.bed:%H:%M}) has to be later than the wake time ({self.wake:%H:%M}).")
+        if self.study is not None and self.study < self.wake:
+            raise PlannerError(f"Studying cannot start ({self.study:%H:%M}) before the wake time ({self.wake:%H:%M}).")
+        if self.bed == self.start or (self.bed < self.start and self.bed.hour >= 6):
+            raise PlannerError(f"The bed time ({self.bed:%H:%M}) has to be later than the time studying starts ({self.start:%H:%M}), or after midnight.")
+
+    @property
+    def start(self):
+        """When study may start: the chosen start of studying, else the wake time."""
+        return self.study or self.wake
+
+    @property
+    def crosses_midnight(self):
+        return self.bed < self.start
 
     @property
     def minutes(self):
-        return (self.bed.hour * 60 + self.bed.minute) - (self.wake.hour * 60 + self.wake.minute)
+        return (self.bed.hour * 60 + self.bed.minute) - (self.start.hour * 60 + self.start.minute) + (1440 if self.crosses_midnight else 0)
 
 
 @dataclass(frozen=True)
@@ -138,21 +151,31 @@ class PlannerConfig:
     term: Term
     awake: AwakeTimes = field(default_factory=AwakeTimes)
     min_block_minutes: int = DEFAULT_MIN_BLOCK
+    weekends: bool = True                 # study may be planned on a Saturday and a Sunday
+    breaks: bool = False                  # study may be planned in a break (a holiday)
 
     def __post_init__(self):
         check_min_block(self.min_block_minutes)
 
+    def planning_day(self, day):
+        """Study is planned on a day that is in the term, in a break only when the setting allows it, and on a weekend only when the setting allows it."""
+        return self.term.in_term(day) and (self.breaks or self.term.break_on(day) is None) and (self.weekends or day.weekday() < 5)
+
     def awake_interval(self, day):
         """(start, end) in UTC of the time study may be planned on a local day, or None when the day is outside the term or in a break."""
-        if not self.term.is_planning_day(day):
+        if not self.planning_day(day):
             return None
         window = self.awake.for_date(day)
-        return timeutil.to_utc(day, window.wake, self.term.zone), timeutil.to_utc(day, window.bed, self.term.zone)
+        return self._between(day, window, window.start)
+
+    def _between(self, day, window, start):
+        end_day = day + timedelta(days=1) if window.crosses_midnight or window.bed < start else day
+        return timeutil.to_utc(day, start, self.term.zone), timeutil.to_utc(end_day, window.bed, self.term.zone)
 
     def awake_window(self, day):
         """(start, end) in UTC of the awake time of a local day, whatever the day is (a break, outside the term): where personal work may go."""
         window = self.awake.for_date(day)
-        return timeutil.to_utc(day, window.wake, self.term.zone), timeutil.to_utc(day, window.bed, self.term.zone)
+        return self._between(day, window, window.wake)
 
     def awake_minutes(self, day):
         """How many minutes of the day are awake time (0 on a day without planning)."""

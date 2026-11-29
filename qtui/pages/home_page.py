@@ -156,11 +156,7 @@ class HomePage(QWidget):
             ok = QLabel("Everything is set up. Open the Note Reader to read your guides next to their slides, and use Home to see what is due.")
             ok.setStyleSheet("color: #3fb870; background: transparent;")
             ok.setWordWrap(True)
-            close = QPushButton("Close Tutorial")
-            close.setObjectName("primary")
-            close.clicked.connect(self._skip)
-            cl.addWidget(ok)
-            cl.addWidget(close, 0, Qt.AlignLeft)
+            cl.addWidget(ok)                                                  # Close Tutorial is the button at the top
         self.lay.addWidget(card)
 
     def _skip(self):
@@ -327,16 +323,47 @@ class HomePage(QWidget):
         lay.addWidget(head, 0, Qt.AlignLeft)
         if not self.open_completed:
             return
-        for day, title, kind, c, item_id in rows:
-            row = QHBoxLayout()
-            row.addWidget(QLabel(f"<b>{title}</b> · {c['code']} · {hd._when(day, '')}"), 1)
-            undo = QPushButton("Undo")
-            undo.setToolTip(f"put this {kind.lower()} back in the list")
-            undo.clicked.connect(lambda _=False, k=kind, i=item_id: self._undo(k, i))
-            row.addWidget(undo)
-            holder = QWidget()
-            holder.setLayout(row)
-            lay.addWidget(holder)
+        box = QFrame()                                                         # the same box as Upcoming Work: one frame, a thin line between the rows
+        box.setObjectName("box")
+        bl = QVBoxLayout(box)
+        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setSpacing(0)
+        for n, (day, title, kind, c, item_id) in enumerate(rows):
+            bl.addWidget(self._done_item(day, title, kind, c, item_id))
+            if n < len(rows) - 1:
+                line = QFrame()
+                line.setObjectName("rowline")
+                bl.addWidget(line)
+        lay.addWidget(box)
+
+    def _done_item(self, day, title, kind, course, item_id):
+        frame = QFrame()
+        h = QHBoxLayout(frame)
+        h.setContentsMargins(18, 14, 14, 14)
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        col.addWidget(QLabel(f"<b>{title}</b>"))
+        meta = QHBoxLayout()
+        chip = QLabel(crud.show_code(course["code"]) or course["name"])
+        chip.setStyleSheet(f"background: {crud.course_color(course)}; color: #ffffff; border-radius: 10px; padding: 0 10px; font-size: 12px; font-weight: 700;")
+        chip.setFixedHeight(20)
+        meta.addWidget(chip)
+        if kind != "Homework":
+            k = QLabel(kind)
+            k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 10px; padding: 0 9px; font-size: 12px;")
+            k.setFixedHeight(20)
+            meta.addWidget(k)
+        when = QLabel(hd._when(day, ""))
+        when.setObjectName("muted")
+        meta.addWidget(when)
+        meta.addStretch(1)
+        col.addLayout(meta)
+        h.addLayout(col, 1)
+        undo = QPushButton("Undo")
+        undo.setToolTip(f"put this {kind.lower()} back in the list")
+        undo.clicked.connect(lambda _=False, k=kind, i=item_id: self._undo(k, i))
+        h.addWidget(undo)
+        return frame
 
     def _toggle_completed(self):
         self.open_completed = not self.open_completed

@@ -31,17 +31,17 @@ def free_time(first, last, now=None, planned=None, personal=False):
     return freetime.free_intervals(config, commit_store.commitments(first, last), session_store.list_sessions() if planned is None else planned, first, last, now, personal)
 
 
-def auto_plan(now=None, include_undated=False):
+def auto_plan(now=None, include_undated=False, earliest=None):
     """Plan study sessions for the unfinished tasks (see planner.sessions.autoplan) and save the plan. Returns (PlanResult, CushionReport)."""
     now = _now(now)
     config = store.load_config()
     tasks = task_store.list_tasks(include_done=False)
     tz = config.term.zone
-    first = timeutil.local_day(now, tz)
+    first = timeutil.local_day(max(now, earliest) if earliest else now, tz)
     open_tasks = [t for t in tasks if t.due is not None or include_undated]
     last = S.planning_last_day(config, open_tasks, now)
     blocks = commit_store.commitments(first, max(first, last))
-    result = S.autoplan(config, tasks, blocks, session_store.list_sessions(), now, include_undated)
+    result = S.autoplan(config, tasks, blocks, session_store.list_sessions(), now, include_undated, earliest)
     session_store.apply_plan(result, now)
     return result, cushion_report(now)
 

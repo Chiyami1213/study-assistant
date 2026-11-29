@@ -258,7 +258,8 @@ CREATE TABLE IF NOT EXISTS planner_settings (
 CREATE TABLE IF NOT EXISTS planner_awake (
     weekday INTEGER PRIMARY KEY CHECK (weekday BETWEEN 0 AND 6),     -- 0 = Monday
     wake    TEXT NOT NULL,                                 -- 'HH:MM' on the wall clock of the term's zone
-    bed     TEXT NOT NULL
+    bed     TEXT NOT NULL,                                 -- later than the time studying starts, or in the small hours of the next day
+    study   TEXT                                           -- when studying starts (empty: the wake time)
 );
 
 -- Study planner, phase 2: commitments that are not classes (office hours, work, gym, me-time), with weekly meetings like a course has,
@@ -442,6 +443,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE course_outline ADD COLUMN page INTEGER")
         if "end_time" not in [r["name"] for r in conn.execute("PRAGMA table_info(events)")]:
             conn.execute("ALTER TABLE events ADD COLUMN end_time TEXT")
+        if "study" not in [r["name"] for r in conn.execute("PRAGMA table_info(planner_awake)")]:
+            conn.execute("ALTER TABLE planner_awake ADD COLUMN study TEXT")                                  # when studying starts (empty: the wake time)
         if "due_time" not in [r["name"] for r in conn.execute("PRAGMA table_info(homework_pairs)")]:
             conn.execute("ALTER TABLE homework_pairs ADD COLUMN due_time TEXT")
         for table, columns in (("homework_pairs", ("score REAL", "points REAL", "grade_note TEXT")),

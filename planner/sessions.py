@@ -56,13 +56,15 @@ def placement_problems(config, start, end, blocks, other_sessions, personal=Fals
     end_day = timeutil.local_day(end - timedelta(seconds=1), tz)
     if not personal and not config.term.in_term(day):
         out.append(Problem("term", "That day is outside the term (only personal tasks can be planned there).", True))
-    elif not personal and config.term.break_on(day):
+    elif not personal and config.term.break_on(day) and not config.breaks:
         out.append(Problem("break", f"That day is in {config.term.break_on(day).name}: schoolwork is not planned in a break (a personal task can be).", True))
+    if not personal and not config.weekends and day.weekday() >= 5 and config.term.in_term(day):
+        out.append(Problem("weekend", "That day is a weekend: schoolwork is not planned on weekends (a personal task can be; Study Planner settings can allow it).", True))
     for s in other_sessions:
         if s.overlaps(start, end):
             out.append(Problem("session", "It overlaps another study session.", True))
             break
-    window = config.awake_window(day) if personal else (config.awake_interval(day) if config.term.is_planning_day(day) else None)
+    window = config.awake_window(day) if personal else (config.awake_interval(day) if config.planning_day(day) else None)
     if window is not None and (day != end_day or start < window[0] or end > window[1]):
         out.append(Problem("awake", "Part of it is outside your awake hours.", False))
     for b in blocks:
@@ -137,24 +139,31 @@ def planning_last_day(config, work, now):
     return max(first, base, max(personal) if personal else first)
 
 
-def autoplan(config, tasks, blocks, sessions, now, include_undated=False):
+def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earliest=None):
     """Plan study sessions for the unfinished tasks with a due date (earliest deadline first, ties by id).
     - The automatic sessions that have not started are replaced; manual sessions, and any session already begun, stay and count as planned time.
     - A task is planned from its start-ahead date (or now) to its deadline; an overdue task is placed as soon as there is room (reported in `late`).
     - What a task still needs is its remaining time minus what its kept sessions already cover before its deadline.
-    - With include_undated, tasks without a due date are planned after all the others, anywhere before the term ends."""
+    - With include_undated, tasks without a due date are planned after all the others, anywhere before the term ends.
+    - With `earliest` (a later moment than now: the week on show in the Calendar), nothing is planned or replaced before it, and a task due before it is left as it is."""
     tz = config.term.zone
     minimum = config.min_block_minutes
-    remove = tuple(sorted(s.id for s in sessions if s.source == AUTO and s.start >= now))
-    kept = [s for s in sessions if s.id not in set(remove)]
+    start = max(now, earliest) if earliest else now
     work = [t for t in tasks if not t.is_done and (t.due is not None or include_undated)]
+    if start > now:                                                    # the week on show: a task due before it is left as it is, the others are planned again from the start of that week
+        work = [t for t in work if t.due is None or t.is_overdue(now) or t.due > start]
+        replace = {t.id for t in work}
+        remove = tuple(sorted(s.id for s in sessions if s.source == AUTO and s.start >= now and s.task_id in replace))
+    else:
+        remove = tuple(sorted(s.id for s in sessions if s.source == AUTO and s.start >= now))
+    kept = [s for s in sessions if s.id not in set(remove)]
     work.sort(key=lambda t: (t.due is None, t.due or now, t.id))
     if not work:
         return PlanResult((), remove, (), ())
-    first = timeutil.local_day(now, tz)
+    first = timeutil.local_day(start, tz)
     term_end = config.term.exams_end
     last = planning_last_day(config, work, now)
-    pool = freetime.free_intervals(config, blocks, kept, first, max(first, last), now, personal=True)             # every day; school tasks are cut to the term below
+    pool = freetime.free_intervals(config, blocks, kept, first, max(first, last), start, personal=True)             # every day; school tasks are cut to the term below
     school_days = freetime.merge(freetime.awake_intervals(config, first, max(first, last), personal=False))
     horizon = timeutil.day_bounds_utc(term_end, tz)[1]
     add, unplaced, late = [], [], []
@@ -168,7 +177,7 @@ def autoplan(config, tasks, blocks, sessions, now, include_undated=False):
         if need == 0:
             continue
         usable = pool if t.personal else [(s, e) for s, e in freetime.intersect(pool, school_days)]
-        candidates = [(max(s, lo), min(e, hi)) for s, e in usable]
+        candidates = [(max(s, lo, start), min(e, hi)) for s, e in usable]
         candidates = [(s, e) for s, e in candidates if e - s >= timedelta(minutes=minimum)]
         chunks, left = _place(candidates, need, minimum)
         placed = [(s, s + timedelta(minutes=m)) for s, m in chunks]

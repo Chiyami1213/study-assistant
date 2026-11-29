@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDateEdit, QD
 from core import crud, settings
 from planner import actions as A
 from planner import commit_store, service, session_store, store, task_store, tasks as T, timeutil, track_store
-from planner.models import PlannerError
+from planner.models import DayWindow, PlannerError
 from planner import plan_grid
 
 LEVEL_LABEL = {"green": "Comfortable", "yellow": "Tight", "red": "Does Not Fit"}
@@ -35,14 +35,13 @@ def ptime(q):
 
 
 def date_edit(d):
-    e = QDateEdit(qdate(d))
-    e.setCalendarPopup(True)
-    return e
+    from qtui.widgets import pick_date
+    return pick_date(QDateEdit(qdate(d)))
 
 
 def time_edit(t):
     e = QTimeEdit(qtime(t))
-    e.setDisplayFormat("HH:mm")
+    e.setDisplayFormat(settings.qt_time_format())
     return e
 
 
@@ -337,8 +336,10 @@ class NewTermDialog(Dialog):
         problems = []
         if not (s <= e <= x):
             problems.append("The dates have to run from the first day of classes to the last day of classes to the end of exams.")
-        if not bed > wake:
-            problems.append("Bedtime has to be after the wake-up time.")
+        try:
+            DayWindow(wake, bed)
+        except PlannerError as err:
+            problems.append(str(err))
         rows = []
         for name, a, b in self._rows():
             try:
@@ -688,7 +689,9 @@ class SessionDialog(Dialog):
             bar = QProgressBar()
             bar.setRange(0, 100)
             bar.setValue(int(100 * min(1.0, mine.progress)))
-            bar.setFormat(f"Planned {plan_grid.fmt_minutes(mine.planned_minutes)} · used {plan_grid.fmt_minutes(mine.used_minutes)} ({label})")
+            bar.setTextVisible(False)                                    # the text has its own line (inside the thin bar it was cut off)
+            bar.setFixedHeight(8)
+            self.lay.addWidget(caption(f"Planned {plan_grid.fmt_minutes(mine.planned_minutes)} · used {plan_grid.fmt_minutes(mine.used_minutes)} ({label})"))
             self.lay.addWidget(bar)
         self.lay.addWidget(caption(f"The task: {plan_grid.fmt_minutes(use.used_minutes)} used of {plan_grid.fmt_minutes(use.estimate_minutes)} estimated"
                                    + (" (over the estimate)" if use.over_estimate else "") + f" · {plan_grid.fmt_minutes(use.unplanned_minutes)} not planned yet."))
@@ -1029,7 +1032,7 @@ def change_choice(parent, plan):
     if plan["weekdays"] > 1:
         choices.append(("weekday", f"This and Following {day:%A} Events"))
     choices += [("following", "This and All Following Events"), ("all", "All Events")]
-    scope = choose_scope(parent, "Changing a Repeating Event", f"New time: {plan['start']:%H:%M} to {plan['end']:%H:%M}", choices)
+    scope = choose_scope(parent, "Changing a Repeating Event", f"New time: {settings.fmt_clock(plan['start'].hour, plan['start'].minute)} to {settings.fmt_clock(plan['end'].hour, plan['end'].minute)}", choices)
     if scope:
         try:
             commit_store.change_occurrences(plan["owner"], plan["meeting"], day, scope, plan["start"], plan["end"])
@@ -1101,7 +1104,7 @@ class LogTimeDialog(Dialog):
         for log in reversed(logs[-8:]):
             local = timeutil.to_local(log.start, tz)
             row = QHBoxLayout()
-            row.addWidget(QLabel(f"{local:%b} {local.day}, {local:%I:%M %p} · {plan_grid.fmt_minutes(log.minutes)} · {'timer' if log.source == 'timer' else 'typed in'}"), 1)
+            row.addWidget(QLabel(f"{local:%b} {local.day}, {settings.fmt_clock(local.hour, local.minute)} · {plan_grid.fmt_minutes(log.minutes)} · {'timer' if log.source == 'timer' else 'typed in'}"), 1)
             rm = QPushButton("Remove")
             rm.setToolTip("remove this log")
             rm.clicked.connect(lambda _=False, i=log.id: self._remove(i))

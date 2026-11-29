@@ -1,4 +1,4 @@
-"""Native Settings, the sections after Home: planner setup, backup folders, report, danger zone, shortcuts."""
+"""Native Settings, the sections after Home (and the planner window of the Calendar): planner setup, backup folders, report, danger zone, shortcuts."""
 import os
 
 import pytest
@@ -19,21 +19,24 @@ def test_every_section_has_a_heading_for_the_top_bar(more):
     assert list(more.headings) == SECTIONS
 
 
-def test_planner_setup_is_saved_and_a_bad_one_is_refused(more):
+def test_planner_setup_is_saved_and_a_bad_one_is_refused(qapp, fresh_data):
     from PySide6.QtCore import QTime
     from planner import store
-    more.block.setValue(45)
-    more.wake[0].setTime(QTime(7, 30))
-    more.bed[0].setTime(QTime(22, 15))
-    more._save_planner()
-    assert "saved" in more.planner_msg.text()
+    from qtui import theme
+    from qtui.planner_settings import PlannerSettingsDialog
+    dlg = PlannerSettingsDialog(theme.colors(system_dark=True))
+    dlg.block.setValue(45)
+    dlg.wake[0].setTime(QTime(7, 30))
+    dlg.bed[0].setTime(QTime(22, 15))
+    dlg._save_planner()
+    assert "saved" in dlg.planner_msg.text()
     cfg = store.load_config()
     assert cfg.min_block_minutes == 45 and cfg.awake.for_weekday(0).wake.hour == 7 and cfg.awake.for_weekday(0).bed.minute == 15
-    more.wake[1].setTime(QTime(23, 0))                                   # wake after bed: nothing is saved
-    more.bed[1].setTime(QTime(8, 0))
-    more.block.setValue(60)
-    more._save_planner()
-    assert store.load_config().min_block_minutes == 45 and more.planner_msg.text() != "Planner setup saved."
+    dlg.wake[1].setTime(QTime(23, 0))                                    # wake after bed: nothing is saved
+    dlg.bed[1].setTime(QTime(8, 0))
+    dlg.block.setValue(60)
+    dlg._save_planner()
+    assert store.load_config().min_block_minutes == 45 and dlg.planner_msg.text() != "Planner setup saved."
 
 
 def test_backup_folders_are_kept_and_a_missing_one_is_warned_about(more, tmp_path):

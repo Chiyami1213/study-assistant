@@ -28,7 +28,7 @@ def _fmt_due(due, tz):
     if due is None:
         return "No due date"
     local = timeutil.to_local(due, tz)
-    return f"{local:%b} {local.day}, {local:%I:%M %p}".replace(" 0", " ")
+    return f"{local:%b} {local.day}, {settings.fmt_clock(local.hour, local.minute)}"
 
 
 def _cushion_text(minutes):

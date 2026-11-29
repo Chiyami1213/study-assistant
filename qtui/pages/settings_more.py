@@ -1,4 +1,4 @@
-"""Settings (native), the sections after Home: Study Planner, Backup (with Export and Import), Keyboard Shortcuts, Help, Report an Issue, Danger Zone and About.
+"""Settings (native), the sections after Home: Backup (with Export and Import), Keyboard Shortcuts, Help, Report an Issue, Danger Zone and About.
 Everything is the same logic as the classic page (`planner.store`, `datafiles.*`, `desktop.helpinfo`); the folder and file windows are Qt's own, and a long job (a backup, an export, an import)
 runs on a thread while the page stays alive."""
 import sys
@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QGridL
 from core import database, settings
 from qtui.widgets import Switch
 
-SECTIONS = ["Study Planner", "Backup", "Keyboard Shortcuts", "Help", "Report an Issue", "Danger Zone", "About"]
+SECTIONS = ["Backup", "Keyboard Shortcuts", "Help", "Report an Issue", "Danger Zone", "About"]
 
 
 class Task(QObject):
@@ -82,7 +82,6 @@ class MoreSettings(QWidget):
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(8)
         self._jobs = []                                                # keeps the Task objects alive
-        self._planner()
         self._backup()
         self._shortcuts()
         self._help()
@@ -97,8 +96,6 @@ class MoreSettings(QWidget):
 
     def set_colors(self, colors):
         self.colors = colors
-        self.fit.colors = colors
-        self.fit.update()
 
     def _heading(self, name):
         lab = QLabel(name)
@@ -126,93 +123,6 @@ class MoreSettings(QWidget):
         lab = _caption("")
         lab.hide()
         return lab
-
-    # ------------------------------------------------------------------ Study Planner
-    def _planner(self):
-        from planner import store, timeutil
-        from planner.models import MIN_BLOCK_RANGE, WEEKDAYS
-        import zoneinfo
-        self._heading("Study Planner")
-        self.lay.addWidget(_caption("The planner places study time only between your wake and bed times, and never in a break. The term dates and breaks are set in Calendar > Edit Schedule."))
-        self.term_line = _caption("")
-        self.lay.addWidget(self.term_line)
-        self.fit = Switch("Warn When Work Does Not Fit", settings.get_fit_warning(), self.colors)
-        self.fit.setToolTip("the warning above the Calendar when a task cannot be finished before its deadline; its Don't Show Again button turns it off")
-        self.fit.toggled.connect(lambda v: settings.set_fit_warning(bool(v)))
-        self.lay.addWidget(self.fit)
-        cfg = store.load_config()
-        zones = timeutil.zones_by_offset(zoneinfo.available_timezones())
-        self.tz = QComboBox()
-        self.tz.setEditable(True)
-        self.tz.setInsertPolicy(QComboBox.NoInsert)
-        for z in zones:
-            self.tz.addItem(timeutil.zone_label(z), z)
-        self.tz.setMinimumWidth(320)
-        self.tz.setToolTip("all planned times are kept in utc and shown in this time zone; type a place or an offset such as utc-5 to search")
-        self.block = QSpinBox()
-        self.block.setRange(*MIN_BLOCK_RANGE)
-        self.block.setSingleStep(5)
-        self.block.setFixedWidth(140)
-        row = QHBoxLayout()
-        row.addWidget(_field("Time Zone", self.tz), 2)
-        row.addWidget(_field("Minimum Study Block (Minutes)", self.block, "free time shorter than this is not used for planning"))
-        row.addStretch(1)
-        self.lay.addLayout(row)
-        awake = QLabel("<b>Awake Times</b>")
-        self.lay.addWidget(awake)
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(14)
-        self.wake, self.bed = [], []
-        for i, name in enumerate(WEEKDAYS):
-            grid.addWidget(QLabel(name), i, 0)
-            w, b = QTimeEdit(), QTimeEdit()
-            for edit, tip in ((w, f"{name.lower()}: when you wake up"), (b, f"{name.lower()}: when you go to bed")):
-                edit.setDisplayFormat("HH:mm")
-                edit.setToolTip(tip)
-                edit.setFixedWidth(130)
-            self.wake.append(w)
-            self.bed.append(b)
-            grid.addWidget(w, i, 1)
-            grid.addWidget(b, i, 2)
-        grid.setColumnStretch(3, 1)
-        self.lay.addLayout(grid)
-        self.planner_msg = self._message_label()
-        self.lay.addWidget(_button("Save Planner Setup", self._save_planner, primary=True), 0, Qt.AlignLeft)
-        self.lay.addWidget(self.planner_msg)
-        self.reload_planner()
-
-    def reload_planner(self):
-        """The saved setup into the boxes (also when the page is shown again: the Calendar may have changed the term)."""
-        from planner import store
-        from planner.models import WEEKDAYS
-        cfg = store.load_config()
-        term = cfg.term
-        self.term_line.setText(f"Term: {term.start:%b %d, %Y} to {term.classes_end:%b %d, %Y}, exams until {term.exams_end:%b %d, %Y}"
-                               + ("" if store.term_configured() else " (the app's default dates until you save yours)")
-                               + (f" · Breaks: {', '.join(b.name for b in term.breaks)}" if term.breaks else " · No breaks"))
-        index = self.tz.findData(term.tz)
-        self.tz.setCurrentIndex(max(index, 0))
-        self.block.setValue(cfg.min_block_minutes)
-        for i in range(len(WEEKDAYS)):
-            w = cfg.awake.for_weekday(i)
-            self.wake[i].setTime(QTime(w.wake.hour, w.wake.minute))
-            self.bed[i].setTime(QTime(w.bed.hour, w.bed.minute))
-
-    def _save_planner(self):
-        """Validates everything first, then saves it (nothing is saved when anything is wrong)."""
-        from planner import store
-        from planner.models import AwakeTimes, DayWindow, PlannerError
-        try:
-            awake = AwakeTimes(tuple(DayWindow(dtime(self.wake[i].time().hour(), self.wake[i].time().minute()), dtime(self.bed[i].time().hour(), self.bed[i].time().minute())) for i in range(7)))
-            tz = self.tz.currentData()
-            if tz is None:
-                raise PlannerError("Choose a time zone from the list.")
-            store.set_timezone(tz)
-            store.set_min_block(int(self.block.value()))
-            store.set_awake(awake)
-            self._say(self.planner_msg, "Planner setup saved.")
-        except PlannerError as e:
-            self._say(self.planner_msg, str(e), ok=False)
 
     # ------------------------------------------------------------------ Backup
     def _folder_row(self, caption, tip, text, browse_text="Browse", add=False):

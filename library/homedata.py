@@ -56,7 +56,7 @@ def _tasks(by_id, done):
 
 def _when(day, time):
     d = date.fromisoformat(day)
-    return f"{d.strftime('%a, %b')} {d.day}" + (f" · {time}" if time else "")
+    return f"{d.strftime('%a, %b')} {d.day}" + (f" · {settings.clock_text(time)}" if time else "")
 
 
 def _countdown(day, today):

@@ -115,6 +115,10 @@ def _chev_right(p):
     p.drawPolyline(QPolygonF([QPointF(9, 6), QPointF(15, 12), QPointF(9, 18)]))
 
 
+def _chev_left(p):
+    p.drawPolyline(QPolygonF([QPointF(15, 6), QPointF(9, 12), QPointF(15, 18)]))
+
+
 def _chev_down(p):
     p.drawPolyline(QPolygonF([QPointF(6, 9), QPointF(12, 15), QPointF(18, 9)]))
 
@@ -201,8 +205,134 @@ def _tidy(p):                                                    # lines getting
     p.drawLine(QPointF(4, 17.5), QPointF(10, 17.5))
 
 
+def _poly(p, *pts, closed=False):
+    pg = QPolygonF([QPointF(x, y) for x, y in pts])
+    p.drawPolygon(pg) if closed else p.drawPolyline(pg)
+
+
+def _merge(p):                                                   # two lines coming together into one arrow
+    _poly(p, (5, 4.5), (12, 11.5)); _poly(p, (19, 4.5), (12, 11.5)); _poly(p, (12, 11.5), (12, 20))
+    _poly(p, (8.8, 17), (12, 20.2), (15.2, 17))
+
+
+def _edit(p):                                                    # a pencil
+    _poly(p, (4, 20), (5, 15), (15.5, 4.5), (19.5, 8.5), (9, 19), closed=True)
+    p.drawLine(QPointF(13, 7), QPointF(17, 11))
+
+
+def _play(p):
+    _poly(p, (8, 5), (19, 12), (8, 19), closed=True)
+
+
+def _stop(p):
+    p.drawEllipse(QPointF(12, 12), 8.5, 8.5)
+    p.drawRoundedRect(QRectF(9, 9, 6, 6), 1, 1)
+
+
+def _upload(p):
+    _poly(p, (4, 15), (4, 20), (20, 20), (20, 15)); p.drawLine(QPointF(12, 15.5), QPointF(12, 4)); _poly(p, (7.8, 8), (12, 3.8), (16.2, 8))
+
+
+def _download(p):
+    _poly(p, (4, 15), (4, 20), (20, 20), (20, 15)); p.drawLine(QPointF(12, 3.5), QPointF(12, 15)); _poly(p, (7.8, 11), (12, 15.2), (16.2, 11))
+
+
+def _folder(p):
+    _poly(p, (3, 6.5), (9.5, 6.5), (11.5, 9), (21, 9), (21, 19.5), (3, 19.5), closed=True)
+
+
+def _close(p):
+    p.drawLine(QPointF(6, 6), QPointF(18, 18)); p.drawLine(QPointF(18, 6), QPointF(6, 18))
+
+
+def _bulb(p):
+    p.drawArc(QRectF(6.2, 3.5, 11.6, 11.6), -40 * 16, 260 * 16)
+    _poly(p, (9.2, 13.6), (9.5, 16.5), (14.5, 16.5), (14.8, 13.6)); p.drawLine(QPointF(10, 19.5), QPointF(14, 19.5))
+
+
+def _bookmark(p):
+    _poly(p, (6.5, 4), (17.5, 4), (17.5, 20.5), (12, 16.3), (6.5, 20.5), closed=True)
+
+
+def _eye(p):
+    path = QPainterPath()
+    path.moveTo(2.5, 12); path.cubicTo(7, 5, 17, 5, 21.5, 12); path.cubicTo(17, 19, 7, 19, 2.5, 12)
+    p.drawPath(path)
+    p.drawEllipse(QPointF(12, 12), 3, 3)
+
+
+def _sigma(p):                                                   # equations
+    _poly(p, (18, 5), (6.5, 5), (12.5, 12), (6.5, 19), (18, 19))
+
+
+def _select_all(p):
+    p.drawRoundedRect(QRectF(4, 4, 16, 16), 2.5, 2.5); _poly(p, (8, 12), (11, 15), (16, 9))
+
+
+def _deselect(p):
+    p.drawRoundedRect(QRectF(4, 4, 16, 16), 2.5, 2.5); p.drawLine(QPointF(9, 9), QPointF(15, 15)); p.drawLine(QPointF(15, 9), QPointF(9, 15))
+
+
+def _open_new(p):
+    _poly(p, (13.5, 4), (20, 4), (20, 10.5)); p.drawLine(QPointF(20, 4), QPointF(11, 13)); _poly(p, (17.5, 14), (17.5, 20), (4, 20), (4, 6.5), (10, 6.5))
+
+
+def _clock(p):
+    p.drawEllipse(QPointF(12, 12), 8.5, 8.5); _poly(p, (12, 7), (12, 12), (15.5, 14))
+
+
+def _timer(p):
+    p.drawEllipse(QPointF(12, 13.5), 7.5, 7.5); p.drawLine(QPointF(12, 13.5), QPointF(12, 9.5)); p.drawLine(QPointF(9.5, 3.5), QPointF(14.5, 3.5))
+
+
+def _event_busy(p):
+    p.drawRoundedRect(QRectF(3.5, 5, 17, 15.5), 2.5, 2.5); p.drawLine(QPointF(3.5, 10), QPointF(20.5, 10))
+    p.drawLine(QPointF(8, 3), QPointF(8, 6.5)); p.drawLine(QPointF(16, 3), QPointF(16, 6.5))
+    p.drawLine(QPointF(9.5, 12.8), QPointF(14.5, 17.8)); p.drawLine(QPointF(14.5, 12.8), QPointF(9.5, 17.8))
+
+
+def _lock(p):
+    p.drawRoundedRect(QRectF(5.5, 11, 13, 9), 2, 2); p.drawArc(QRectF(8, 3.5, 8, 9), 0, 180 * 16)
+
+
+def _description(p):                                             # a page with lines
+    _poly(p, (6, 3.5), (14, 3.5), (18, 7.5), (18, 20.5), (6, 20.5), closed=True)
+    p.drawLine(QPointF(9, 12), QPointF(15, 12)); p.drawLine(QPointF(9, 15.5), QPointF(15, 15.5))
+
+
+def _task_alt(p):
+    p.drawEllipse(QPointF(12, 12), 8.5, 8.5); _poly(p, (8, 12.2), (11, 15), (16, 9))
+
+
+def _fact_check(p):                                              # a clipboard with a tick
+    p.drawRoundedRect(QRectF(5, 4.5, 14, 16), 2, 2); p.drawRoundedRect(QRectF(9, 2.8, 6, 3.4), 1, 1); _poly(p, (8.5, 12.5), (11, 15), (15.5, 10))
+
+
+def _clipboard(p):                                               # a clipboard with lines
+    p.drawRoundedRect(QRectF(5, 4.5, 14, 16), 2, 2); p.drawRoundedRect(QRectF(9, 2.8, 6, 3.4), 1, 1)
+    p.drawLine(QPointF(8.5, 11), QPointF(15.5, 11)); p.drawLine(QPointF(8.5, 14.5), QPointF(15.5, 14.5)); p.drawLine(QPointF(8.5, 18), QPointF(12.5, 18))
+
+
+def _board(p):                                                   # a lecture board on a stand
+    p.drawRoundedRect(QRectF(3.5, 4, 17, 11.5), 1.5, 1.5); p.drawLine(QPointF(12, 15.5), QPointF(12, 20)); p.drawLine(QPointF(8, 20.2), QPointF(16, 20.2))
+    _poly(p, (8, 12), (11, 9), (13.5, 11), (16.5, 7.5))
+
+
+def _list(p):
+    for y in (7, 12, 17):
+        p.drawPoint(QPointF(5, y)); p.drawLine(QPointF(9, y), QPointF(20, y))
+
+
+def _undo(p):
+    p.drawArc(QRectF(5, 7.5, 14, 11), 0, 200 * 16)
+    _poly(p, (8.5, 3.8), (5.5, 7.3), (9.2, 9.8))
+
+
 DRAWERS = {"search": _search, "zoom_in": _zoom_in, "zoom_out": _zoom_out, "fit": _fit, "chev_up": _chev_up, "page": _page, "double": _double, "scroll": _scroll, "scroll2": _scroll2,
-           "plus": _plus, "sync": _sync, "trash": _trash, "sparkle": _sparkle, "tidy": _tidy, "chev_right": _chev_right, "chev_down": _chev_down, "up": _up, "check": _check, "sun": _sun, "moon": _moon, "monitor": _monitor, "Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course}
+           "plus": _plus, "sync": _sync, "trash": _trash, "sparkle": _sparkle, "tidy": _tidy, "chev_right": _chev_right, "chev_left": _chev_left, "chev_down": _chev_down, "up": _up, "check": _check, "sun": _sun, "moon": _moon, "monitor": _monitor, "Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course,
+           "merge": _merge, "edit": _edit, "play": _play, "stop": _stop, "upload": _upload, "download": _download, "folder": _folder, "close": _close, "bulb": _bulb, "bookmark": _bookmark, "eye": _eye,
+           "sigma": _sigma, "select_all": _select_all, "deselect": _deselect, "open_new": _open_new, "clock": _clock, "timer": _timer, "event_busy": _event_busy, "lock": _lock,
+           "description": _description, "task_alt": _task_alt, "fact_check": _fact_check, "clipboard": _clipboard, "board": _board, "list": _list, "undo": _undo}
 
 
 def icon(name, color="#d5d7dd", size=24):

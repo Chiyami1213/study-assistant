@@ -69,7 +69,7 @@ def get_awake():
     windows = []
     for weekday in range(7):
         r = rows.get(weekday)
-        windows.append(DayWindow(timeutil.parse_hhmm(r["wake"]), timeutil.parse_hhmm(r["bed"])) if r else DayWindow())
+        windows.append(DayWindow(timeutil.parse_hhmm(r["wake"]), timeutil.parse_hhmm(r["bed"]), timeutil.parse_hhmm(r["study"]) if r["study"] else None) if r else DayWindow())
     return AwakeTimes(tuple(windows))
 
 
@@ -78,8 +78,8 @@ def set_awake(awake):
         raise PlannerError("Awake times have to be an AwakeTimes value.")
     with database.get_conn() as conn:
         conn.execute("DELETE FROM planner_awake")
-        conn.executemany("INSERT INTO planner_awake(weekday, wake, bed) VALUES (?, ?, ?)",
-                         [(i, timeutil.fmt_hhmm(w.wake), timeutil.fmt_hhmm(w.bed)) for i, w in enumerate(awake.windows)])
+        conn.executemany("INSERT INTO planner_awake(weekday, wake, bed, study) VALUES (?, ?, ?, ?)",
+                         [(i, timeutil.fmt_hhmm(w.wake), timeutil.fmt_hhmm(w.bed), timeutil.fmt_hhmm(w.study) if w.study else None) for i, w in enumerate(awake.windows)])
         conn.commit()
 
 
@@ -118,4 +118,5 @@ def set_term_dates(start, classes_end, exams_end):
 
 def load_config():
     """The whole setup as one validated PlannerConfig."""
-    return PlannerConfig(get_term(), get_awake(), get_min_block())
+    study = settings.get_planner_study()
+    return PlannerConfig(get_term(), get_awake(), get_min_block(), study["weekends"], study["breaks"])

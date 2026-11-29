@@ -69,6 +69,56 @@ def font_family():
     return FONTS[get_font()][1]
 
 
+# The clock: 24 hour (14:30, the default) or 12 hour (2:30 PM) in every place the app writes a time.
+TIME_FORMATS = {"24h": "24 Hour", "12h": "12 Hour"}
+
+
+def get_time_format():
+    v = _load().get("time_format", "24h")
+    return v if v in TIME_FORMATS else "24h"
+
+
+def set_time_format(key):
+    data = _load()
+    data["time_format"] = key if key in TIME_FORMATS else "24h"
+    _save(data)
+
+
+def fmt_clock(hour, minute=0, hour12=None):
+    """A time of day as the chosen clock writes it: 14:05, or 2:05 PM."""
+    hour12 = get_time_format() == "12h" if hour12 is None else hour12
+    hour %= 24
+    if not hour12:
+        return f"{hour:02d}:{minute:02d}"
+    return f"{hour % 12 or 12}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+
+
+def clock_text(text):
+    """'14:05' (how times are stored) as the chosen clock writes it; anything else is returned as it is."""
+    try:
+        h, m = str(text).split(":")
+        return fmt_clock(int(h), int(m))
+    except (ValueError, TypeError):
+        return text
+
+
+def qt_time_format():
+    """The display format of a Qt time box."""
+    return "h:mm AP" if get_time_format() == "12h" else "HH:mm"
+
+
+def get_planner_study():
+    """Which days the planner may place study on: {"weekends": True, "breaks": False} (weekends are planned as any day; a break is not unless this says so)."""
+    v = _load().get("planner_study") or {}
+    return {"weekends": bool(v.get("weekends", True)), "breaks": bool(v.get("breaks", False))}
+
+
+def set_planner_study(**changes):
+    data = _load()
+    data["planner_study"] = {**get_planner_study(), **{k: bool(v) for k, v in changes.items() if k in ("weekends", "breaks")}}
+    _save(data)
+
+
 def get_color_theme():
     v = _load().get("color_theme", "graphite")
     return v if v in COLOR_THEMES else "graphite"

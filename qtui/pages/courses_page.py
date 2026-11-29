@@ -18,7 +18,7 @@ from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
 from qtui.library_dialogs import ImportDialog
 from qtui.pages.library_page import BookCard
-from qtui.widgets import Segmented
+from qtui.widgets import MenuChoice, Segmented
 from study import quizrun
 from library import importer as LI
 
@@ -305,10 +305,8 @@ class CoursesPage(QWidget):
         cat.addItems(["All Categories"] + crud.all_categories())
         cat.setCurrentText(self.category if self.category in ["All Categories"] + crud.all_categories() else "All Categories")
         cat.currentTextChanged.connect(self._set_category)
-        srt = QComboBox()
-        srt.addItems([f"Sort: {s}" for s in cd.SORTS])
-        srt.setCurrentText(f"Sort: {self.sort}")
-        srt.currentTextChanged.connect(self._set_sort)
+        srt = MenuChoice("Sort", [(s, s) for s in cd.SORTS], self.sort)                 # the list does not repeat "Sort:"
+        srt.changed.connect(self._set_sort)
         bar.addWidget(cat)
         bar.addWidget(srt)
         lay.addLayout(bar)
@@ -361,7 +359,7 @@ class CoursesPage(QWidget):
         self.show_grid()
 
     def _set_sort(self, text):
-        self.sort = text.replace("Sort: ", "")
+        self.sort = text
         self.show_grid()
 
     def add_course(self):
@@ -929,7 +927,7 @@ class CoursesPage(QWidget):
         chapters = quizrun.course_chapters(course)
         lay.addWidget(QLabel(f"{len(chapters)} chapter{'s' if len(chapters) != 1 else ''} with questions." if chapters else
                              "No quiz questions yet. Quizzes come from the conceptual checks and the Self-check section of this course's HTML notes in the Library."))
-        go = QPushButton("Open the Quizzes of This Course")
+        go = QPushButton("Open Quiz")
         go.setObjectName("primary")
         go.setEnabled(bool(chapters))
         go.clicked.connect(lambda: self.quiz_requested.emit(course["id"]))

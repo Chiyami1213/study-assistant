@@ -4,7 +4,7 @@ from datetime import date, time, timedelta
 from PySide6.QtCore import QDate, QTime
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QSpinBox, QTimeEdit, QVBoxLayout)
 
-from core import crud
+from core import crud, settings
 from planner import store, task_store, tasks as T, timeutil
 from planner.models import PlannerError
 
@@ -45,8 +45,10 @@ class TaskDialog(QDialog):
         d = due.date() if due else date.today() + timedelta(days=7)
         t = due.time().replace(second=0, microsecond=0) if due else time(23, 59)
         self.due_date = QDateEdit(QDate(d.year, d.month, d.day))
-        self.due_date.setCalendarPopup(True)
+        from qtui.widgets import pick_date
+        pick_date(self.due_date)
         self.due_time = QTimeEdit(QTime(t.hour, t.minute))
+        self.due_time.setDisplayFormat(settings.qt_time_format())
         row = QHBoxLayout()
         row.addWidget(self.has_due)
         row.addWidget(self.due_date)

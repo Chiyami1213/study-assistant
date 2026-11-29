@@ -4,7 +4,7 @@ session or an event; a block of the panel dropped on the grid adds its weekly ti
 import calendar
 from datetime import date, datetime, timedelta
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout,
                                QWidget)
@@ -13,7 +13,7 @@ from core import crud, settings
 from planner import actions as A
 from planner import commit_store, gridview, service, session_store, store as planner_store, task_store, timeutil, track_store
 from planner.models import PlannerError
-from qtui import planner_dialogs as PD
+from qtui import icons, planner_dialogs as PD
 from qtui.calendar_panel import MIME, BlocksPanel
 from qtui.pages.tasklist_page import TaskListPage
 from qtui.task_dialogs import TaskDialog
@@ -42,6 +42,7 @@ class PlannerGrid(QWidget):
     created = Signal(object, int, int)            # a day and the start and end minute of empty time that was dragged over
     dropped = Signal(str, object, int)            # a block of the panel (course:3, activity:2, event:0) dropped at a day and a minute
     delete_requested = Signal(str)
+    scaled = Signal(int)                          # the height of an hour (pixels) after the hour labels were dragged
 
     def __init__(self):
         super().__init__()
@@ -53,6 +54,11 @@ class PlannerGrid(QWidget):
         self.data = None
         self.days = []
         self.hits = []
+        self.top_offset = 0                           # how far the grid is scrolled: the day header is drawn at this height, so it stays on top
+
+    def set_top_offset(self, y):
+        self.top_offset = max(0, int(y))
+        self.update()
 
     def set_data(self, days, today, data, colors):
         self.days, self.today, self.data, self.palette_colors = days, today, data, colors
@@ -84,35 +90,6 @@ class PlannerGrid(QWidget):
         small.setPixelSize(11)
         bold = QFont(font)
         bold.setBold(True)
-        # headers and the all-day strip
-        for i, d in enumerate(self.days):
-            x, w = self._col(i)
-            today = d == self.today
-            p.setPen(accent if today else text)
-            p.setFont(small)
-            p.drawText(QRectF(x, 4, w, 16), Qt.AlignCenter, WEEKDAYS[(d.weekday() + 1) % 7])
-            p.setFont(bold)
-            if today:
-                p.setBrush(accent)
-                p.setPen(Qt.NoPen)
-                p.drawEllipse(QPointF(x + w / 2, 33), 14, 14)
-                p.setPen(QColor("#ffffff"))
-            p.drawText(QRectF(x, 20, w, 26), Qt.AlignCenter, f"{d.day:02d}")
-            y = HEAD_H + 4
-            for row in allday.get(d, []):
-                label, color = row[0], row[1]
-                r = QRectF(x + 3, y, w - 6, PILL_H)
-                p.setBrush(QColor(color))
-                p.setPen(Qt.NoPen)
-                p.drawRoundedRect(r, 5, 5)
-                p.setPen(QColor("#ffffff"))
-                p.setFont(small)
-                p.drawText(r.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(label, Qt.ElideRight, int(r.width() - 10)))
-                if len(row) > 2 and row[2]:
-                    self.pills.append((r, row[2]))
-                y += PILL_H + 3
-        p.setPen(QPen(border, 1))
-        p.drawLine(0, body_top, self.width(), body_top)
         p.setFont(small)
         # the hours
         for h in range(lo, hi):
@@ -120,7 +97,7 @@ class PlannerGrid(QWidget):
             p.setPen(QPen(border, 1))
             p.drawLine(GUTTER, y, self.width(), y)
             p.setPen(text)
-            p.drawText(QRectF(0, y - 2, GUTTER - 8, 16), Qt.AlignRight | Qt.AlignTop, f"{h:02d}:00")
+            p.drawText(QRectF(0, y - 2, GUTTER - 8, 16), Qt.AlignRight | Qt.AlignTop, settings.fmt_clock(h, 0))
         for i, d in enumerate(self.days):
             x, w = self._col(i)
             p.setPen(QPen(border, 1))
@@ -150,7 +127,48 @@ class PlannerGrid(QWidget):
         p.setPen(QPen(border, 1))
         p.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1, self.height() - 1), 10, 10)
         self._paint_ghost(p)
+        self._paint_header(p, self.top_offset, small, bold)
         p.end()
+
+    def _paint_header(self, p, y0, small, bold):
+        """The weekday names, the day numbers and the all-day strip. They stay at the top of the view while the hours scroll under them (`y0` is how far the grid is scrolled)."""
+        c = self.palette_colors
+        items, allday, off, lo, hi, now_min, free, hour_px = self.data
+        text, border, accent = QColor(c["text"]), QColor(c["border"]), QColor(c["accent"])
+        body_top = HEAD_H + self.allday_h
+        p.save()
+        p.fillRect(QRectF(1, y0 + (1 if y0 == 0 else 0), self.width() - 2, body_top - (1 if y0 == 0 else 0)), QColor(c["bg"]))
+        p.translate(0, y0)
+        # headers and the all-day strip
+        for i, d in enumerate(self.days):
+            x, w = self._col(i)
+            today = d == self.today
+            p.setPen(accent if today else text)
+            p.setFont(small)
+            p.drawText(QRectF(x, 4, w, 16), Qt.AlignCenter, WEEKDAYS[(d.weekday() + 1) % 7])
+            p.setFont(bold)
+            if today:
+                p.setBrush(accent)
+                p.setPen(Qt.NoPen)
+                p.drawEllipse(QPointF(x + w / 2, 33), 14, 14)
+                p.setPen(QColor("#ffffff"))
+            p.drawText(QRectF(x, 20, w, 26), Qt.AlignCenter, f"{d.day:02d}")
+            y = HEAD_H + 4
+            for row in allday.get(d, []):
+                label, color = row[0], row[1]
+                r = QRectF(x + 3, y, w - 6, PILL_H)
+                p.setBrush(QColor(color))
+                p.setPen(Qt.NoPen)
+                p.drawRoundedRect(r, 5, 5)
+                p.setPen(QColor("#ffffff"))
+                p.setFont(small)
+                p.drawText(r.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(label, Qt.ElideRight, int(r.width() - 10)))
+                if len(row) > 2 and row[2]:
+                    self.pills.append((r.translated(0, y0), row[2]))
+                y += PILL_H + 3
+        p.setPen(QPen(border, 1))
+        p.drawLine(0, body_top, self.width(), body_top)
+        p.restore()
 
     def _block(self, p, it, r, small, bold):
         color = QColor(it.color)
@@ -230,6 +248,22 @@ class PlannerGrid(QWidget):
             return "resize"
         return "move"
 
+    def _under_header(self, pos):
+        """The scrolled-away part of the grid that the pinned header covers (the pills of the header itself are tested before this)."""
+        return bool(self.data) and self.top_offset > 0 and self.top_offset <= pos.y() < self.top_offset + HEAD_H + self.allday_h
+
+    def _on_axis(self, pos):
+        """The strip of hour labels at the left of the grid: dragging it up or down scales the hours."""
+        return bool(self.data) and pos.x() < GUTTER and pos.y() >= self._geometry()[3]
+
+    def _scale_to(self, px):
+        items, allday, off, lo, hi, now_min, free, _old = self.data
+        px = max(settings.HOUR_PX_RANGE[0], min(settings.HOUR_PX_RANGE[1], int(px)))
+        self.data = (items, allday, off, lo, hi, now_min, free, px)
+        self.setMinimumHeight(HEAD_H + self.allday_h + (hi - lo) * px + 10)
+        self.update()
+        return px
+
     def mousePressEvent(self, e):
         if e.button() != Qt.LeftButton or not self.data:
             return
@@ -238,6 +272,11 @@ class PlannerGrid(QWidget):
             if r.contains(pos):
                 self.open_requested.emit(ref)
                 return
+        if self._under_header(pos):
+            return
+        if self._on_axis(pos):
+            self.drag = {"kind": "scale", "press": pos, "start": self._geometry()[2], "px": self._geometry()[2], "moved": False}
+            return
         for r, it, d in reversed(self.hits):
             if r.contains(pos) and it.kind != "commute":
                 kind = self._zone(it, r, pos)
@@ -254,6 +293,14 @@ class PlannerGrid(QWidget):
         if self.drag:
             self._dragging(pos)
             return
+        if self._under_header(pos):
+            self.setCursor(Qt.PointingHandCursor if any(r.contains(pos) for r, _ in self.pills) else Qt.ArrowCursor)
+            self.setToolTip("")
+            return
+        if self._on_axis(pos):
+            self.setCursor(Qt.SizeVerCursor)
+            self.setToolTip("drag up or down to change the height of an hour")
+            return
         hit = self._hit(pos)
         if hit:
             it, d = hit
@@ -267,6 +314,10 @@ class PlannerGrid(QWidget):
 
     def _dragging(self, pos):
         d = self.drag
+        if d["kind"] == "scale":
+            d["moved"] = True
+            d["px"] = self._scale_to(d["start"] + (pos.y() - d["press"].y()) * 0.5)
+            return
         if not d["moved"] and (pos - d["press"]).manhattanLength() < 5:
             return
         d["moved"] = True
@@ -303,6 +354,10 @@ class PlannerGrid(QWidget):
         d, self.drag = self.drag, None
         self.update()
         if e.button() != Qt.LeftButton or not d:
+            return
+        if d["kind"] == "scale":
+            if d["moved"]:
+                self.scaled.emit(d["px"])
             return
         if d["kind"] == "create":
             if d["moved"]:
@@ -498,6 +553,15 @@ class CalendarPage(QWidget):
         self.term.setToolTip("the term the Calendar and the lists show")
         self.term.currentIndexChanged.connect(self._term_changed)
         top.addWidget(self.term)
+        gear = QPushButton()
+        gear.setIcon(icons.themed("Settings", 20))
+        gear.setIconSize(QSize(20, 20))
+        gear.setFixedSize(40, 40)
+        gear.setCursor(Qt.PointingHandCursor)
+        gear.setToolTip("the study planner's settings: time zone, wake and bed times, the smallest study block")
+        gear.clicked.connect(self.planner_settings)
+        self.gear = gear
+        top.addWidget(gear)
         root.addLayout(top)
         self.timer_bar = TimerBar()
         self.timer_bar.changed.connect(self._timer_changed)
@@ -510,7 +574,9 @@ class CalendarPage(QWidget):
         cl = QVBoxLayout(cal)
         cl.setContentsMargins(0, 0, 0, 0)
         bar = QHBoxLayout()
-        self.fold = QPushButton("Blocks")
+        self.fold = QPushButton()                                          # a small arrow: folds and shows the panel of blocks
+        self.fold.setFixedSize(34, 34)
+        self.fold.setCursor(Qt.PointingHandCursor)
         self.fold.clicked.connect(self._fold)
         self.viewseg = Segmented([(v, v) for v in ("Day", "Week", "Month")], self.view)
         self.viewseg.changed.connect(self._set_view)
@@ -532,7 +598,10 @@ class CalendarPage(QWidget):
         for w in (self.fold, self.viewseg, prev, today, nxt, self.span):
             bar.addWidget(w)
         bar.addStretch(1)
-        for w in (sched, plan):
+        self.clear_plan = QPushButton("Clear Auto-Plan")
+        self.clear_plan.setToolTip("removes the study sessions that auto-plan made and that have not started")
+        self.clear_plan.clicked.connect(self._clear_plan)
+        for w in (sched, plan, self.clear_plan):
             bar.addWidget(w)
         cl.addLayout(bar)
         self.banner = QFrame()
@@ -569,21 +638,9 @@ class CalendarPage(QWidget):
         self.free_box = Switch("Show Free Time", True, self.colors)
         self.free_box.setToolTip("shades the time that is free for study and writes how long each stretch is")
         self.free_box.toggled.connect(self._set_free)
-        zoom_out, zoom_in = QPushButton("−"), QPushButton("+")
-        for b, tip in ((zoom_out, "show fewer pixels for an hour"), (zoom_in, "show more pixels for an hour")):
-            b.setFixedWidth(40)
-            b.setStyleSheet("padding: 7px 0;")
-            b.setToolTip(tip)
-        zoom_out.clicked.connect(lambda: self._zoom(-8))
-        zoom_in.clicked.connect(lambda: self._zoom(8))
-        self.clear_plan = QPushButton("Clear Auto-Plan")
-        self.clear_plan.setToolTip("removes the study sessions that auto-plan made and that have not started")
-        self.clear_plan.clicked.connect(self._clear_plan)
+        tools.setContentsMargins(0, 0, 0, 0)
         tools.addWidget(self.free_box)
         tools.addStretch(1)
-        tools.addWidget(zoom_out)
-        tools.addWidget(zoom_in)
-        tools.addWidget(self.clear_plan)
         rl.addLayout(tools)
         self.cstack = QStackedWidget()
         rl.addWidget(self.cstack, 1)
@@ -592,11 +649,13 @@ class CalendarPage(QWidget):
         self.grid.edited.connect(self._edited)
         self.grid.created.connect(self._created)
         self.grid.dropped.connect(self._dropped)
+        self.grid.scaled.connect(self._zoom_to)
         self.grid.delete_requested.connect(self._delete)
         self.gscroll = QScrollArea()
         self.gscroll.setWidgetResizable(True)
         self.gscroll.setFrameShape(QFrame.NoFrame)
         self.gscroll.setWidget(self.grid)
+        self.gscroll.verticalScrollBar().valueChanged.connect(self.grid.set_top_offset)            # the day header stays on top while the hours scroll
         self.cstack.addWidget(self.gscroll)
         self.mscroll = QScrollArea()
         self.mscroll.setWidgetResizable(True)
@@ -719,8 +778,14 @@ class CalendarPage(QWidget):
         self.show_free = on
         self.refresh()
 
-    def _zoom(self, delta):
-        settings.set_calendar_hour_px(settings.get_calendar_hour_px() + delta)
+    def _zoom_to(self, px):
+        settings.set_calendar_hour_px(px)
+        self.refresh()
+
+    def planner_settings(self):
+        """The gear: the study planner's settings (they were a section of Settings)."""
+        from qtui.planner_settings import PlannerSettingsDialog
+        PlannerSettingsDialog(self.colors, self.window()).exec()
         self.refresh()
 
     # ---------------------------------------------------------------- the left panel
@@ -728,6 +793,8 @@ class CalendarPage(QWidget):
         opened = settings.get_calendar_panel_open()
         self.panel.setVisible(opened)
         self.fold.setToolTip("fold the left panel" if opened else "show the left panel")
+        self.fold.setIcon(icons.themed("chev_left" if opened else "chev_right", 20))
+        self.fold.setIconSize(QSize(20, 20))
         width = settings.get_calendar_panel_width()
         self.split.setSizes([width, 1000])
 
@@ -993,9 +1060,13 @@ class CalendarPage(QWidget):
             self._done(dlg)
 
     def auto_plan(self):
-        result, report = service.auto_plan()
+        earliest = None                                                          # looking at a later week or day: plan from the start of it, not from now
+        shown = gridview._week_start(self.anchor) if self.view == "Week" else self.anchor
+        if self.view != "Month" and shown > date.today():
+            earliest = timeutil.day_bounds_utc(shown, planner_store.get_term().zone)[0]
+        result, report = service.auto_plan(earliest=earliest)
         placed, left = len(result.add), len(result.unplaced)
-        self.say((f"Planned {placed} study session{'s' if placed != 1 else ''}." if placed else "Nothing to plan: every task is already covered, or has no due date.") +
+        self.say((f"Planned {placed} study session{'s' if placed != 1 else ''}" + (" from the first day on show." if earliest else ".") if placed else "Nothing to plan: every task is already covered, or has no due date.") +
                  (f" {left} task{'s' if left != 1 else ''} do not fully fit." if left else ""))
         self.refresh()
         self.changed.emit()

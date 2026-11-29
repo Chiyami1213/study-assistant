@@ -159,3 +159,27 @@ def test_hhmm_parsing():
     for bad in ("8", "25:00", "ab:cd", None):
         with pytest.raises(ValueError):
             timeutil.parse_hhmm(bad)
+
+
+def test_a_day_can_start_studying_after_waking_and_end_after_midnight():
+    w = DayWindow(time(7, 30), time(0, 30), time(9, 30))
+    assert w.start == time(9, 30) and w.crosses_midnight and w.minutes == 15 * 60
+    assert DayWindow(time(8), time(23)).start == time(8) and not DayWindow(time(8), time(23)).crosses_midnight
+    with pytest.raises(PlannerError):
+        DayWindow(time(8), time(23), time(7))                        # studying cannot start before waking
+    with pytest.raises(PlannerError):
+        DayWindow(time(8), time(7))                                  # an early-morning bed time that is not after midnight's small hours
+    cfg = PlannerConfig(term(), AwakeTimes.uniform(time(7, 30), time(0, 30)).with_day(0, w))
+    start, end = cfg.awake_interval(date(2026, 9, 7))                # a Monday in the term
+    assert (end - start).total_seconds() == 15 * 3600 and end.date() > start.date() or end.hour != start.hour
+
+
+def test_study_on_weekends_and_in_breaks_can_be_switched():
+    t = Term(date(2026, 9, 1), date(2026, 12, 8), date(2026, 12, 18), "America/New_York", (Break("Fall Break", date(2026, 10, 12), date(2026, 10, 13)),))
+    usual = PlannerConfig(t, AwakeTimes())
+    assert usual.planning_day(date(2026, 9, 5)) and not usual.planning_day(date(2026, 10, 12))           # a Saturday is planned; a break is not
+    no_weekends = PlannerConfig(t, AwakeTimes(), weekends=False)
+    assert not no_weekends.planning_day(date(2026, 9, 5)) and no_weekends.planning_day(date(2026, 9, 4)) and no_weekends.awake_interval(date(2026, 9, 6)) is None
+    in_breaks = PlannerConfig(t, AwakeTimes(), breaks=True)
+    assert in_breaks.planning_day(date(2026, 10, 12)) and in_breaks.awake_interval(date(2026, 10, 12)) is not None
+    assert not in_breaks.planning_day(date(2027, 1, 20))                                                  # outside the term is still not planned

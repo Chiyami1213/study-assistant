@@ -96,3 +96,18 @@ def test_settings_survive_reloading_the_module():
     import importlib
     importlib.reload(store)                                              # nothing is cached in memory
     assert store.get_timezone() == "Asia/Tokyo" and store.get_min_block() == 60 and store.get_awake().for_weekday(0).wake == time(6)
+
+
+def test_the_start_of_studying_and_a_bed_time_after_midnight_are_kept(fresh_data):
+    awake = AwakeTimes.uniform(time(7, 30), time(0, 30)).with_day(2, DayWindow(time(7, 30), time(0, 30), time(9, 30)))
+    store.set_awake(awake)
+    got = store.get_awake()
+    assert got.for_weekday(2) == DayWindow(time(7, 30), time(0, 30), time(9, 30)) and got.for_weekday(2).start == time(9, 30)
+    assert got.for_weekday(0).study is None and got.for_weekday(0).bed == time(0, 30)
+
+
+def test_the_weekend_and_break_settings_reach_the_planner_config():
+    assert store.load_config().weekends is True and store.load_config().breaks is False
+    settings.set_planner_study(weekends=False, breaks=True)
+    cfg = store.load_config()
+    assert cfg.weekends is False and cfg.breaks is True

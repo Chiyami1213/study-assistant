@@ -29,6 +29,8 @@ class MainWindow(QMainWindow):
         from qtui import appicon
         self.setWindowTitle("Study Assistant")
         self.setWindowIcon(appicon.icon())
+        from qtui import buttonicons
+        buttonicons.install(QGuiApplication.instance())            # the icons of the buttons (Merge Courses, Add Course ...)
         self.resize(1440, 900)
         self.setMinimumSize(760, 520)
         self.page, self.course = "Home", None
@@ -136,7 +138,7 @@ class MainWindow(QMainWindow):
         self.page = name
         view = self.pages[name]
         if name == "Quiz":
-            self.quiz.set_course(self.course)
+            self.quiz.show_home()                            # a tile for each course (open_quiz goes on to one course)
         if name == "Calendar":
             self.calendar.reload_terms()
             self.calendar.refresh()
@@ -169,13 +171,11 @@ class MainWindow(QMainWindow):
         elif name == "Note Reader":
             self.reader.reload()
         elif name == "Quiz":
-            self.quiz.reload_courses()
-            self.quiz.set_course(self.course)
+            self.quiz.reload_courses(self.quiz.course["id"] if self.quiz.course else None)
         elif name == "Tree":
             self.tree.refresh(self.course)
         elif name == "Settings":
             self.settings_page.refresh(self._colors())
-            self.settings_page.more.reload_planner()
             self.settings_page.more.fill_recent()
         self._say("Page Refreshed")
 
@@ -241,6 +241,7 @@ class MainWindow(QMainWindow):
     def open_quiz(self, cid):
         self.course = cid
         self.show_page("Quiz")
+        self.quiz.open_course(cid)
 
     def fit_to_screen(self):
         """The first size of the window: 1280 x 820 when the screen has room, else most of the screen (a small laptop or a high scaling), and centered."""

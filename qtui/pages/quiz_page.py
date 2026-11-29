@@ -8,8 +8,10 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
-from core import crud
+from core import crud, settings
 from qtui import quizhtml
+from qtui.flow import FlowLayout
+from qtui.pages.courses_page import PhotoCard, _white
 from qtui.widgets import Segmented
 from study import htmlnotes, quizrun
 from study.quizrun import MODE_EACH, MODE_END, PART_LABEL, PASS
@@ -27,6 +29,42 @@ def _clear(layout):
             w.deleteLater()
         elif item.layout() is not None:
             _clear(item.layout())
+
+
+class QuizTile(PhotoCard):
+    """The tile of a course on the main page of Quiz: the course as on the Courses page, with what its quizzes hold; a click opens the quizzes of the course."""
+    clicked = Signal(int)
+
+    def __init__(self, course, chapters, stats):
+        super().__init__(course, 236, 236)
+        from qtui import courseicon
+        self.setCursor(Qt.PointingHandCursor)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 14, 12)
+        lay.setSpacing(2)
+        code = crud.show_code(course["code"])
+        top = QHBoxLayout()
+        top.addWidget(_white(code or course["name"], "font-size: 21px; font-weight: 700;"), 1, Qt.AlignTop)
+        pic = QLabel()
+        pic.setPixmap(courseicon.pixmap(course.get("icon"), 30, "#ffffff"))
+        pic.setStyleSheet("background: transparent;")
+        top.addWidget(pic, 0, Qt.AlignTop)
+        lay.addLayout(top)
+        if code and course["name"] and course["name"] != course["code"]:
+            lay.addWidget(_white(course["name"], "font-size: 16px; font-weight: 600;"))
+        lay.addStretch(1)
+        quizzes = sum(len(quizrun.chapter_parts(c)) for c in chapters)
+        taken = [stats[c["book"]["id"]] for c in chapters if c["book"]["id"] in stats]
+        lay.addWidget(_white(f"{len(chapters)} chapter{'s' if len(chapters) != 1 else ''} · {quizzes} quiz{'zes' if quizzes != 1 else ''}", "font-size: 13px; font-weight: 700;"))
+        if taken:
+            avg = round(sum(quizrun._pct(quizrun._unaided(s), s["last_total"]) for s in taken) / len(taken))
+            lay.addWidget(_white(f"{avg}% average unaided · {len(taken)} of {len(chapters)} taken", "font-size: 13px;"))
+        else:
+            lay.addWidget(_white("Not taken yet", "font-size: 13px;"))
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit(self.course["id"])
 
 
 class Bridge(QObject):
@@ -75,10 +113,26 @@ class QuizPage(QWidget):
         self.courses = QComboBox()
         self.courses.setMinimumWidth(320)
         self.courses.currentIndexChanged.connect(self._course_changed)
+        self.all_btn = QPushButton("All Courses")
+        self.all_btn.setToolTip("back to the main page of the quizzes, with a tile for each course")
+        self.all_btn.clicked.connect(self.show_home)
+        top.addWidget(self.all_btn)
         top.addWidget(self.courses)
         root.addLayout(top)
         self.stack = QStackedWidget()
         root.addWidget(self.stack, 1)
+        # the main page: a tile for each course that has quizzes
+        self.at_home = True
+        self.home_scroll = QScrollArea()
+        self.home_scroll.setWidgetResizable(True)
+        self.home_scroll.setFrameShape(QFrame.NoFrame)
+        self.home_body = QWidget()
+        self.home_body.setObjectName("page")
+        self.hlay = QVBoxLayout(self.home_body)
+        self.hlay.setContentsMargins(0, 0, 0, 0)
+        self.hlay.setSpacing(10)
+        self.home_scroll.setWidget(self.home_body)
+        self.stack.addWidget(self.home_scroll)
         # the list of chapters
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -148,14 +202,70 @@ class QuizPage(QWidget):
         self.timer.timeout.connect(self._tick)
         self.reload_courses()
 
-    # ---------------------------------------------------------------- courses and the list
+    # ---------------------------------------------------------------- the main page, courses and the list
     def set_colors(self, colors):
         self.colors = colors
         if self.run is None:
-            self.show_list()
+            self.show_home() if self.at_home else self.show_list()
+
+    def show_home(self):
+        """The main page of Quiz: a tile for each course that has quizzes (the same tiles as the Courses page); a click opens that course's quizzes."""
+        if self.run is not None:
+            return
+        self.timer.stop()
+        self.at_home = True
+        self.courses.hide()
+        self.all_btn.hide()
+        self.stack.setCurrentWidget(self.home_scroll)
+        _clear(self.hlay)
+        cap = QLabel("Pick a course to see its quizzes. Each chapter of a course's notes has up to four quizzes: conceptual questions, a speed round, guided practice and a closed-book round.")
+        cap.setObjectName("muted")
+        cap.setWordWrap(True)
+        self.hlay.addWidget(cap)
+        everyone = [c for s in crud.STATUSES for c in crud.courses_by_status(s)]
+        shown, without = 0, 0
+        for status in crud.STATUSES:
+            items = []
+            for c in crud.courses_by_status(status):
+                chapters = quizrun.course_chapters(c)
+                if chapters:
+                    items.append(QuizTile(c, chapters, crud.quiz_stats(c["id"])))
+                else:
+                    without += 1
+            if not items:
+                continue
+            shown += len(items)
+            h = QLabel(f"{status} ({len(items)})")
+            h.setObjectName("h2")
+            self.hlay.addWidget(h)
+            host = QWidget()
+            flow = FlowLayout(host, 16, 16)
+            for t in items:
+                t.clicked.connect(self.open_course)
+                flow.addWidget(t)
+            self.hlay.addWidget(host)
+        if not shown:
+            self.hlay.addWidget(QLabel("No quiz questions yet. Quizzes come from the conceptual checks and the Self-check section of a course's HTML notes in the Library." if everyone else "No course yet."))
+        elif without:
+            note = QLabel(f"{without} course{'s have' if without != 1 else ' has'} no quiz questions yet.")
+            note.setObjectName("muted")
+            self.hlay.addWidget(note)
+        self.hlay.addStretch(1)
+
+    def open_course(self, course_id):
+        """The quizzes of one course (from a tile, or from the Quiz tab of a course page)."""
+        if self.run is not None:
+            self._drop_run()
+        self.course = crud.get_course(course_id)
+        self.courses.blockSignals(True)
+        i = self.courses.findData(course_id)
+        if i >= 0:
+            self.courses.setCurrentIndex(i)
+        self.courses.blockSignals(False)
+        self.show_list()
 
     def reload_courses(self, select=None):
-        courses = [c for s in crud.STATUSES for c in crud.courses_by_status(s)]
+        courses = [c for s in crud.STATUSES for c in crud.courses_by_status(s) if quizrun.course_chapters(c)]          # only the courses that have quizzes
         self.courses.blockSignals(True)
         self.courses.clear()
         for c in courses:
@@ -177,10 +287,13 @@ class QuizPage(QWidget):
         self.course = crud.get_course(cid) if cid else None
         if self.run is not None:
             self._drop_run()
-        self.show_list()
+        self.show_home() if self.at_home else self.show_list()
 
     def show_list(self):
         self.timer.stop()
+        self.at_home = False
+        self.courses.show()
+        self.all_btn.show()
         self.stack.setCurrentWidget(self.scroll)
         _clear(self.llay)
         if not self.course:
@@ -470,7 +583,8 @@ class QuizPage(QWidget):
         pick = QComboBox()
         for a in attempts:
             try:
-                when = datetime.fromisoformat(a["taken_at"]).replace(tzinfo=timezone.utc).astimezone().strftime("%b %d, %Y %I:%M %p")
+                taken = datetime.fromisoformat(a["taken_at"]).replace(tzinfo=timezone.utc).astimezone()
+                when = taken.strftime("%b %d, %Y ") + settings.fmt_clock(taken.hour, taken.minute)
             except (TypeError, ValueError):
                 when = str(a["taken_at"])
             pick.addItem(f"{when} · {PART_LABEL.get(a['part'], a['part'])} · {a['correct']} / {a['total']}", a)

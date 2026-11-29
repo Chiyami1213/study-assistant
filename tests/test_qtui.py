@@ -97,7 +97,7 @@ def test_the_window_has_the_menu_the_settings_page_and_rest_now(qapp, fresh_data
     # a change on the Settings page is saved
     from PySide6.QtWidgets import QSpinBox
     spins = w.settings_page.findChildren(QSpinBox)
-    assert len(spins) == 7                                            # rest length, skips, required rest, seconds per question, midterm and final countdown days
+    assert len(spins) == 6                                            # rest length, skips, required rest, seconds per question, midterm and final countdown days
     spins[3].setValue(9)
     assert settings.get_quiz()["speed_seconds"] == 9
     settings.set_quiz(speed_seconds=5)
@@ -499,3 +499,61 @@ def test_the_font_style_of_settings_changes_the_text_font_of_the_window(qapp, fr
     assert settings.get_font() == "quicksand"
     from qtui import webfont
     assert "font-face" in webfont.css() and "Quicksand" in webfont.css()
+
+
+def test_the_quiz_main_page_has_a_tile_for_each_course_with_quizzes(qapp, fresh_data):
+    from core import crud, settings
+    from core.database import DATA_DIR, stored_path
+    from qtui.pages.quiz_page import QuizTile
+    from qtui.window import MainWindow
+    settings.set_tutorial(mode="dismissed", welcomed=True)
+    has = crud.add_course("QT 21", "Has Quizzes", "Fall 2026", 0, "Active")
+    crud.add_course("QT 22", "No Quizzes", "Fall 2026", 0, "Active")
+    f = DATA_DIR / "pdfs" / "qt_quiz_home.html"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text('<html><body><section id="s1"><h2>One</h2></section><script>const Q=[["What?",["a","b"],0,"because"]];</script></body></html>', encoding="utf-8")
+    crud.add_book("Chapter 1 Notes", "", "", stored_path(f), None, [has], "Notes", "2026", "1")
+    w = MainWindow()
+    w.show_page("Quiz")                                                           # the menu: the main page, not a course
+    assert w.quiz.at_home and w.quiz.stack.currentWidget() is w.quiz.home_scroll and not w.quiz.courses.isVisibleTo(w.quiz)
+    tiles = w.quiz.home_body.findChildren(QuizTile)
+    assert [t.course["id"] for t in tiles] == [has]                              # a course with no quiz has no tile
+    tiles[0].clicked.emit(has)
+    assert not w.quiz.at_home and w.quiz.course["id"] == has and w.quiz.stack.currentWidget() is w.quiz.scroll
+    w.quiz.all_btn.click()
+    assert w.quiz.at_home
+    w.open_quiz(has)                                                              # the Quiz tab of a course goes straight to its quizzes
+    assert w.page == "Quiz" and not w.quiz.at_home and w.quiz.course["id"] == has
+
+
+def test_task_list_boxes_are_edited_where_they_stand(qapp, fresh_data):
+    from datetime import datetime, timezone
+    from core import crud, settings
+    from planner import task_store, tasks as T, timeutil
+    from qtui.pages.tasklist_page import EditCell, TaskListPage, parse_minutes
+    settings.set_tutorial(mode="dismissed", welcomed=True)
+    assert [parse_minutes(x) for x in ("2h 30m", "2 h 30 min", "1.5h", "90", "2:30", "abc", "")] == [150, 150, 90, 90, 150, None, None]
+    cid = crud.add_course("QT 31", "Edit Cells", "Fall 2026", 0, "Active")
+    tid = task_store.add_task("Read it", cid, "Homework", datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc), 120)
+    page = TaskListPage()
+    page.refresh()
+    cells = page.findChildren(EditCell)
+    assert len(cells) == 3                                                             # category, due date, time still needed
+    category, due, need = cells
+    category.start()
+    category.editor.setCurrentText("Exam")
+    category.close_editor(True)
+    assert task_store.get_task(tid).category == "Exam"
+    page.refresh()
+    need = page.findChildren(EditCell)[2]
+    need.start()
+    need.editor.setText("3 h")
+    need.close_editor(True)
+    assert task_store.get_task(tid).estimate_minutes == 180
+    page.refresh()
+    due = page.findChildren(EditCell)[1]
+    due.start()
+    from PySide6.QtCore import QDate
+    due.editor.setDate(QDate(2026, 12, 22))
+    due.close_editor(True)
+    assert timeutil.to_local(task_store.get_task(tid).due, timeutil.zone("America/New_York")).day == 22

@@ -48,3 +48,13 @@ def test_zones_are_listed_from_west_to_east():
 
 
 
+
+
+def test_the_clock_is_24_hour_unless_12_hour_is_chosen(fresh_data):
+    from core import settings
+    assert settings.get_time_format() == "24h" and settings.fmt_clock(14, 5) == "14:05" and settings.clock_text("09:30") == "09:30"
+    settings.set_time_format("12h")
+    assert settings.fmt_clock(14, 5) == "2:05 PM" and settings.fmt_clock(0, 30) == "12:30 AM" and settings.clock_text("23:59") == "11:59 PM" and settings.clock_text("none") == "none"
+    assert settings.qt_time_format() == "h:mm AP"
+    settings.set_time_format("bad")
+    assert settings.get_time_format() == "24h"
