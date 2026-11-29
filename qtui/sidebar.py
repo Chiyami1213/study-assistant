@@ -1,7 +1,7 @@
 """The menu on the left: a rail of icons that opens to the full menu when the mouse is over it. Courses has its list below it (Active, Self-Study, Completed) beside thin grey lines."""
 from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from core import crud, settings
 from qtui import courseicon, icons
@@ -46,10 +46,22 @@ class CourseList(QWidget):
             head.setObjectName("navsec")
             head.setCursor(Qt.PointingHandCursor)
             head.setToolTip("click to fold or unfold this list")
+            head.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
             head.clicked.connect(lambda _=False, s=status: self._on_section(s))
+            arrow = QPushButton()                                  # the arrow beside the name: > while the list is folded, v while it is open
+            arrow.setObjectName("navarrow")
+            arrow.setCursor(Qt.PointingHandCursor)
+            arrow.setToolTip("click to fold or unfold this list")
+            arrow.setFixedSize(24, 24)
+            arrow.setIcon(icons.icon("chev_right" if status in collapsed else "chev_down", SIDEBAR["muted"], 16))
+            arrow.setIconSize(QSize(16, 16))
+            arrow.clicked.connect(lambda _=False, s=status: self._on_section(s))
             row = QWidget()
             row.setFixedHeight(32)
-            h = QHBoxLayout(row); h.setContentsMargins(47, 0, 8, 0); h.addWidget(head)
+            h = QHBoxLayout(row); h.setContentsMargins(47, 0, 8, 0); h.setSpacing(0)
+            h.addWidget(head)
+            h.addWidget(arrow)
+            h.addStretch(1)
             self.lay.addWidget(row)
             if status in collapsed:
                 continue
@@ -109,7 +121,7 @@ class Sidebar(QFrame):
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)       # the mouse wheel still scrolls
         body = QWidget()
         lay = QVBoxLayout(body)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(1, 1, 4, 1)                # room for the outline of the current item: the scroll area clips its last pixel row and column (more so at a fractional display scale)
         lay.setSpacing(4)
         for name in TOP:
             lay.addWidget(self._nav(name, lambda _=False, n=name: self._go(n)))

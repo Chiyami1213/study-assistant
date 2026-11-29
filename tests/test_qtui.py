@@ -411,3 +411,19 @@ def test_the_note_reader_shows_notes_with_tabs_and_a_pdf_and_remembers_them(qapp
     assert len(page.windows) == 3 and not page.add.isEnabled() and [w["id"] for w in settings.get_lab()["windows"]] == ["r1", "n1", "r2"]
     page._close("r2")
     assert len(page.windows) == 2 and page.add.isEnabled()
+
+
+def test_each_section_of_the_menu_has_an_arrow_that_folds_its_courses(qapp, fresh_data):
+    from PySide6.QtWidgets import QPushButton
+    from core import crud, settings
+    from qtui.sidebar import Sidebar
+    crud.add_course("QT 70", "Menu Course", "Fall 2026", 0, "Active")
+    crud.add_course("QT 71", "Self Course", "Fall 2026", 0, "Self-Study")
+    bar = Sidebar()
+    bar.refresh_courses()
+    arrows = bar.courses.findChildren(QPushButton, "navarrow")
+    assert len(arrows) == 2 and len(bar.courses.course_buttons) == 2
+    arrows[0].click()                                                       # the first section (Active) is folded: its course is gone from the list
+    assert "Active" in settings.get_collapsed() and len(bar.courses.course_buttons) == 1
+    bar.courses.findChildren(QPushButton, "navarrow")[0].click()            # and unfolded again
+    assert "Active" not in settings.get_collapsed() and len(bar.courses.course_buttons) == 2

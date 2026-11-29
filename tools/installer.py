@@ -842,7 +842,8 @@ def build_install_wizard():
         else:
             wiz.label(f, "Setup did not finish.", size=10, bold=True, color="#b00020", pady=(0, 6))
             wiz.label(f, state["error"] or "Something went wrong.", size=10, pady=(0, 6))
-            wiz.label(f, "Nothing of your own was changed. Close Study Assistant if it is open, then run the installer again.", size=10, color="#555")
+            wiz.label(f, "Nothing of your own was changed. Close Study Assistant if it is open, then run the installer again. "
+                      "If the message says the folder is being used by another process, close every window that has that folder open too (File Explorer, a terminal, a code editor) and run the installer again.", size=10, color="#555")
             notice(wiz, f, "Was it your antivirus?", "If an antivirus program removed or blocked a file, Study Assistant is not harmful (its source code is public on GitHub). "
                    "Allow it in your antivirus, extract the zip again if a file is missing, and run the setup again.")
         help_links(wiz, f, "Need help, or want to know more?")

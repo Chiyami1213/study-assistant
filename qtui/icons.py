@@ -111,7 +111,15 @@ def _up(p):
     p.drawLine(QPointF(12, 8), QPointF(12, 18))
 
 
-DRAWERS = {"up": _up, "check": _check, "sun": _sun, "moon": _moon, "monitor": _monitor, "Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course}
+def _chev_right(p):
+    p.drawPolyline(QPolygonF([QPointF(9, 6), QPointF(15, 12), QPointF(9, 18)]))
+
+
+def _chev_down(p):
+    p.drawPolyline(QPolygonF([QPointF(6, 9), QPointF(12, 15), QPointF(18, 9)]))
+
+
+DRAWERS = {"chev_right": _chev_right, "chev_down": _chev_down, "up": _up, "check": _check, "sun": _sun, "moon": _moon, "monitor": _monitor, "Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course}
 
 
 def icon(name, color="#d5d7dd", size=24):
