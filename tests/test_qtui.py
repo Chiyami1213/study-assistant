@@ -457,3 +457,45 @@ def test_f5_reads_the_open_page_again(qapp, fresh_data):
     for name in ("Home", "Calendar", "Library", "Note Reader", "Quiz", "Tree", "Settings"):
         win.show_page(name)
         win.refresh_page()                                                       # every page can be refreshed
+
+
+def test_a_task_is_renamed_by_clicking_its_name(qapp, fresh_data):
+    from PySide6.QtWidgets import QLineEdit
+    from planner import task_store
+    from qtui.pages.tasklist_page import NameCell, TaskListPage
+    task_id = task_store.add_task("Old Name", None, "Homework", None, 60, None, personal=True)
+    page = TaskListPage()
+    page.resize(1200, 700)
+    page.show()
+    page.refresh()
+    cell = page.findChildren(NameCell)[0]
+    cell.start()
+    cell.edit.setText("New Name")
+    cell.edit.editingFinished.emit()                                         # Enter, or leaving the box
+    assert task_store.get_task(task_id).title == "New Name"
+    page.refresh()
+    cell = page.findChildren(NameCell)[0]
+    cell.start()
+    cell.edit.setText("   ")
+    cell.edit.editingFinished.emit()                                         # an empty name is not saved
+    assert task_store.get_task(task_id).title == "New Name"
+
+
+def test_the_font_style_of_settings_changes_the_text_font_of_the_window(qapp, fresh_data):
+    from PySide6.QtWidgets import QLabel
+    from core import settings
+    from qtui import theme
+    from qtui.window import MainWindow
+    settings.set_tutorial(mode="dismissed", welcomed=True)
+    assert settings.get_font() == "quicksand" and theme.colors()["font"] == "Quicksand"              # the default
+    win = MainWindow()
+    for key, family in (("atkinson", "Atkinson Hyperlegible"), ("source", "Source Sans Pro"), ("quicksand", "Quicksand")):
+        settings.set_font(key)
+        win.apply_theme()
+        label = win.home.findChildren(QLabel)[0]
+        label.ensurePolished()
+        assert label.font().family() == family, (key, label.font().family())                 # the family the style sheet asks for (the font files are loaded by the program, not by the tests)
+    settings.set_font("nonsense")
+    assert settings.get_font() == "quicksand"
+    from qtui import webfont
+    assert "font-face" in webfont.css() and "Quicksand" in webfont.css()

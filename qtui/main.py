@@ -42,7 +42,7 @@ def run(argv=None):
     web.setAttribute(QWebEngineSettings.WebAttribute.WebGLEnabled, True)
     from PySide6.QtGui import QFontDatabase
     from pathlib import Path
-    for pattern in ("Quicksand-*.ttf", "SourceSansPro-*.otf"):          # the text font of the interface (Quicksand) and the font of the old interface (Source Sans), both SIL Open Font License
+    for pattern in ("Quicksand-*.ttf", "SourceSansPro-*.otf", "AtkinsonHyperlegible-*.ttf"):          # the text font of the interface (Quicksand) and the font of the old interface (Source Sans), both SIL Open Font License
         for f in sorted((Path(__file__).parent / "fonts").glob(pattern)):
             QFontDatabase.addApplicationFont(str(f))
     startup()

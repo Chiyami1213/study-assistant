@@ -11,6 +11,7 @@ packages declare in their own metadata (versions: the ones the release was built
 | [Pillow](https://python-pillow.org) | 13.0.0 | MIT-CMU | images and covers |
 | [pillow-heif](https://github.com/bigcat88/pillow_heif) | 1.8.1 | BSD-3-Clause for its code; its binary wheels also carry libheif and libde265 (LGPL-3.0) and x265 (GPL-2.0) | HEIC photos |
 | [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) | 3.x | SIL Open Font License 1.1 (Copyright The Quicksand Project Authors) | the text font of every page (`qtui/fonts/Quicksand-*.ttf`, instances of the variable font; `QuicksandVF.ttf` for the web pages) |
+| [Atkinson Hyperlegible](https://github.com/googlefonts/atkinson-hyperlegible) | 2020 | SIL Open Font License 1.1 (Copyright Braille Institute of America, Inc.) | a font style of Settings (`qtui/fonts/AtkinsonHyperlegible-*.ttf`) |
 | [Source Sans Pro](https://github.com/adobe-fonts/source-sans) | 2.x | SIL Open Font License 1.1 (Copyright Adobe) | the font of the earlier interface, kept as the next font of the list (`qtui/fonts/SourceSansPro-*.otf`) |
 | [tzdata](https://github.com/python/tzdata) | 2026.6 | Apache-2.0 | time zones (Windows) |
 | [three.js](https://threejs.org) r128 | r128 | MIT | the 3D parts of study guides (a copy in `study/vendor/`) |

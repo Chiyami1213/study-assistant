@@ -49,6 +49,26 @@ def theme_colors(key, mode="dark"):
     return colors
 
 
+# Font styles: key -> (name shown in Settings, font family). The files are in qtui/fonts (SIL Open Font License); Quicksand is the default.
+FONTS = {"quicksand": ("Quicksand", "Quicksand"), "source": ("Source Sans", "Source Sans Pro"), "atkinson": ("Atkinson Hyperlegible", "Atkinson Hyperlegible")}
+
+
+def get_font():
+    v = _load().get("font_style", "quicksand")
+    return v if v in FONTS else "quicksand"
+
+
+def set_font(key):
+    data = _load()
+    data["font_style"] = key if key in FONTS else "quicksand"
+    _save(data)
+
+
+def font_family():
+    """The font family of the chosen font style."""
+    return FONTS[get_font()][1]
+
+
 def get_color_theme():
     v = _load().get("color_theme", "graphite")
     return v if v in COLOR_THEMES else "graphite"

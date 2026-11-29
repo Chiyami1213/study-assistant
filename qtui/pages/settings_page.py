@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollA
 from core import settings
 from qtui.flow import FlowLayout
 from qtui.pages.settings_more import MoreSettings
-from qtui.widgets import OptionCards, Switch, ThemeCard, TopButton
+from qtui.widgets import FontCard, OptionCards, Switch, ThemeCard, TopButton
 
 APPEARANCE = [("light", "Light", "sun"), ("dark", "Dark", "moon"), ("device", "Use Device Settings", "monitor")]
 OWN_SECTIONS = ["Appearance", "Eye Rest", "Quizzes", "Home"]
@@ -119,6 +119,17 @@ class SettingsPage(QScrollArea):
         root.addLayout(cards)
         root.addWidget(self._label("Graphite is the original look. The theme changes the colors of the surfaces and of the buttons you press; Light, Dark or the device's setting stay as chosen above."))
 
+        root.addWidget(QLabel("<b>Font Style</b>"))
+        fonts = QHBoxLayout()
+        fonts.setSpacing(12)
+        chosen = settings.get_font()
+        for key, (name, family) in settings.FONTS.items():
+            card = FontCard(key, name, family, key == chosen)
+            card.clicked.connect(self._set_font)
+            fonts.addWidget(card, 1)
+        root.addLayout(fonts)
+        root.addWidget(self._label("The text of every page. Quicksand is the default. Pages that are already open (a guide, a helper, a quiz) change the next time they are opened."))
+
         # Eye Rest
         root.addWidget(self._heading("Eye Rest"))
         root.addWidget(self._label("A reminder to look away from the screen after every 20 minutes of studying."))
@@ -220,4 +231,8 @@ class SettingsPage(QScrollArea):
 
     def _set_theme(self, key):
         settings.set_color_theme(key)
+        self.appearance_changed.emit()
+
+    def _set_font(self, key):
+        settings.set_font(key)
         self.appearance_changed.emit()

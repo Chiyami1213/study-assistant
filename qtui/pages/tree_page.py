@@ -103,7 +103,7 @@ class Bubble(QGraphicsItem):
 
     def _branch_text(self, p, lv, d, color):
         size = SIZES[lv]
-        font = QFont(self.colors.get("font", "Segoe UI"))
+        font = QFont(self.colors.get("font", "Quicksand"))
         font.setPixelSize(size)
         font.setBold(True)
         p.setFont(font)
@@ -137,7 +137,7 @@ class Bubble(QGraphicsItem):
         name_lines = CT._lines(name, 14, 3)[:max(0, 4 - len(code_lines))]
         total = len(code_lines) + len(name_lines)
         y = -(total - 1) * 7 - 7
-        big, small = QFont(self.colors.get("font", "Segoe UI")), QFont(self.colors.get("font", "Segoe UI"))
+        big, small = QFont(self.colors.get("font", "Quicksand")), QFont(self.colors.get("font", "Quicksand"))
         big.setPixelSize(15)
         big.setWeight(QFont.ExtraBold)
         small.setPixelSize(11)

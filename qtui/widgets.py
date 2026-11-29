@@ -107,6 +107,34 @@ class OptionCards(QWidget):
             lay.addWidget(card, 1)
 
 
+class FontCard(QFrame):
+    """A card of the font styles: a sample in the font itself and its name; `clicked(key)`."""
+    clicked = Signal(str)
+
+    def __init__(self, key, name, family, chosen):
+        super().__init__()
+        self.key = key
+        self.setObjectName("optcard")
+        self.setProperty("chosen", chosen)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setFixedHeight(120)
+        lay = QVBoxLayout(self)
+        lay.setAlignment(Qt.AlignCenter)
+        lay.setSpacing(6)
+        sample = QLabel("Aa  Study 0123")
+        sample.setAlignment(Qt.AlignCenter)
+        sample.setStyleSheet(f"font-family: '{family}'; font-size: 24px; font-weight: 600; background: transparent;")
+        label = QLabel(name)
+        label.setAlignment(Qt.AlignCenter)
+        label.setStyleSheet(f"font-family: '{family}'; font-size: 13px; background: transparent;")
+        lay.addWidget(sample)
+        lay.addWidget(label)
+
+    def mousePressEvent(self, e):
+        self.clicked.emit(self.key)
+
+
 class ThemeCard(QWidget):
     """A color theme as the classic page shows it: a strip of four colors with the name under it; the chosen one has a blue frame. A click chooses it."""
     clicked = Signal(str)

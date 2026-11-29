@@ -64,15 +64,11 @@ class ReaderWindow(QFrame):
         self.file.setMinimumContentsLength(6)
         for box in (self.course, self.kind, self.file):       # the boxes shrink with the window (long names are cut), so a window can be made narrow
             box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            box.setMinimumContentsLength(5)
+            box.setMinimumContentsLength(3)
         self.kind.setVisible(win["type"] == "reference")
-        reference = win["type"] == "reference"
         for w in (self.course, self.kind):
             bar.addWidget(w)
-        if reference:
-            bar.addStretch(1)                                   # a Reference window has the file on a row of its own, so the window can be made narrow
-        else:
-            bar.addWidget(self.file, 1)
+        bar.addWidget(self.file, 1)
         close = QToolButton()
         close.setText("✕")
         close.setToolTip("close this window")
@@ -80,8 +76,6 @@ class ReaderWindow(QFrame):
         close.clicked.connect(lambda: self.close_requested.emit(win["id"]))
         bar.addWidget(close)
         lay.addLayout(bar)
-        if reference:
-            lay.addWidget(self.file)
         self.tabs = QTabBar()
         self.tabs.setExpanding(False)
         self.tabs.setVisible(win["type"] == "notes")

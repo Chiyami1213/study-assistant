@@ -3,7 +3,7 @@ Importing tasks from a syllabus or a calendar and the default estimates are in `
 from datetime import datetime, timezone
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QStackedLayout, QToolButton, QVBoxLayout, QWidget)
 
 from core import crud, settings
 from planner import linkdone, service, session_store, store as planner_store, task_store, timeutil, track_store
@@ -37,6 +37,53 @@ def _tint(color, alpha):
     from PySide6.QtGui import QColor
     c = QColor(color)
     return f"rgba({c.red()}, {c.green()}, {c.blue()}, {alpha})"
+
+
+class NameCell(QWidget):
+    """The name of a task: a click turns it into a box to type in; Enter or leaving the box saves the new name, Esc keeps the old one. `renamed(text)` is emitted only when the name really changed."""
+    renamed = Signal(str)
+
+    def __init__(self, text, done=False):
+        super().__init__()
+        self.text = text
+        self.stack = QStackedLayout(self)
+        self.stack.setContentsMargins(0, 0, 0, 0)
+        self.label = QLabel(f"<s>{text}</s>" if done else text)
+        self.label.setStyleSheet("font-size: 16px; font-weight: 700; background: transparent;" + (" opacity: 0.6;" if done else ""))
+        self.label.setCursor(Qt.IBeamCursor)
+        self.label.setToolTip("click to rename")
+        self.label.mousePressEvent = lambda e: self.start()
+        self.edit = QLineEdit(text)
+        self.edit.setStyleSheet("font-size: 16px; font-weight: 700; padding: 4px 8px; min-height: 0;")
+        self.edit.editingFinished.connect(self._finish)
+        self.edit.installEventFilter(self)
+        self.stack.addWidget(self.label)
+        self.stack.addWidget(self.edit)
+        self._open = False
+
+    def start(self):
+        self._open = True
+        self.edit.setText(self.text)
+        self.stack.setCurrentWidget(self.edit)
+        self.edit.setFocus()
+        self.edit.selectAll()
+
+    def eventFilter(self, obj, event):
+        from PySide6.QtCore import QEvent
+        if obj is self.edit and event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
+            self._open = False                                            # Esc: keep the old name
+            self.stack.setCurrentWidget(self.label)
+            return True
+        return False
+
+    def _finish(self):
+        if not self._open:
+            return
+        self._open = False
+        new = self.edit.text().strip()
+        self.stack.setCurrentWidget(self.label)
+        if new and new != self.text:
+            self.renamed.emit(new)
 
 
 class SideRow(QPushButton):
@@ -304,8 +351,8 @@ class TaskListPage(QWidget):
         box.toggled.connect(lambda on, task=t: self._done(task, on))
         box.setFixedWidth(34)
         h.addWidget(box)
-        title = QLabel(f"<s>{t.title}</s>" if t.is_done else t.title)
-        title.setStyleSheet("font-size: 16px; font-weight: 700; background: transparent;" + (" opacity: 0.6;" if t.is_done else ""))
+        title = NameCell(t.title, t.is_done)
+        title.renamed.connect(lambda name, task=t: self._rename(task, name))
         h.addWidget(title, COLUMNS[0][1])
         course = QLabel(TL.course_label(courses, t) or "-")
         course.setStyleSheet(f"font-size: 15px; font-weight: 600; color: {color}; background: transparent;")
@@ -350,6 +397,11 @@ class TaskListPage(QWidget):
         h.addWidget(menu)
         frame.setFixedHeight(58)
         return frame
+
+    def _rename(self, task, name):
+        task_store.update_task(task.id, title=name)
+        self.refresh()
+        self.changed.emit()
 
     def _done(self, task, on):
         task_store.set_done(task.id, on)

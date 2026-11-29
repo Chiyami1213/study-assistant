@@ -598,7 +598,6 @@ class PdfReader(QWidget):
             if n:
                 bar.addStretch(1)
             bar.addWidget(w)
-        lay.addLayout(bar)
         bar2 = QHBoxLayout()
         bar2.setSpacing(6)
         self.find = QLineEdit()
@@ -616,7 +615,8 @@ class PdfReader(QWidget):
         bar2.addWidget(prev)
         bar2.addWidget(nxt)
         bar2.addWidget(self.hits)
-        lay.addLayout(bar2)
+        lay.addLayout(bar2)                                     # the search row first, then the page, the zoom and the layout
+        lay.addLayout(bar)
         self.tools = QWidget()
         tl = FlowLayout(self.tools, h=4, v=4)
         tl.setContentsMargins(0, 0, 0, 0)

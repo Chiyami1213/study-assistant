@@ -17,6 +17,7 @@ def colors(appearance=None, theme=None, system_dark=True):
     mode = resolve_mode(appearance or settings.get_appearance(), system_dark)
     c = settings.theme_colors(theme or settings.get_color_theme(), mode)
     c["mode"] = mode
+    c["font"] = settings.font_family()                                   # the font style chosen in Settings
     return c
 
 
@@ -48,7 +49,7 @@ QDateEdit::down-arrow, QComboBox::down-arrow {{ image: url({down}); width: 14px;
 def stylesheet(c, arrows=None):
     """The Qt style sheet for a palette (`arrows`: the paths of the flat arrow pictures, see `arrow_rules`)."""
     return arrow_rules(c, arrows) + f"""
-* {{ font-family: "Quicksand", "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 15px; }}
+* {{ font-family: "{c.get('font', 'Quicksand')}", "Quicksand", "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 15px; }}
 QWidget {{ color: {c['text']}; }}
 QMainWindow, QWidget#content, QWidget#page, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {c['bg']}; border: none; }}
 QLabel {{ background: transparent; }}
