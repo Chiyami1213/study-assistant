@@ -93,6 +93,8 @@ class MainWindow(QMainWindow):
         self.sidebar.rest_now.connect(self.rest.rest_now)
         QShortcut(QKeySequence("F2"), self, activated=self.save_screenshot)          # a picture of the window in <data folder>/screenshots
         QShortcut(QKeySequence("F11"), self, activated=self.toggle_full_screen)
+        QShortcut(QKeySequence("F5"), self, activated=self.refresh_page)               # reads the data of the open page again
+        QShortcut(QKeySequence("Ctrl+F5"), self, activated=lambda: self.refresh_page(True))
         QShortcut(QKeySequence("Esc"), self, activated=lambda: self.isFullScreen() and self.showNormal())
         first = crud.courses_by_status("Active")
         self.course = first[0]["id"] if first else None
@@ -111,6 +113,9 @@ class MainWindow(QMainWindow):
         from qtui import arrows
         self.setStyleSheet(theme.stylesheet(c, arrows.files(c)))
         self.settings_page.refresh(c)
+        from qtui.pdfreader import PdfReader
+        for reader in self.findChildren(PdfReader):
+            reader.refresh_icons()
         self.quiz.set_colors(c)
         self.viewer.set_colors(c)
         self.tree.set_colors(c)
@@ -138,6 +143,39 @@ class MainWindow(QMainWindow):
             self.home.refresh()                              # what was done elsewhere shows at once
         self.stack.setCurrentWidget(view)
         self.sidebar.set_current({"Tree": "Courses"}.get(name, name), self.course)
+
+    def refresh_page(self, hard=False):
+        """F5: the open page reads what is in the database and the files again (a change made by another copy of the app, a file added outside, a calendar feed read in the background); Ctrl+F5 also draws
+        the web pages again."""
+        name = self.page
+        self.sidebar.refresh_courses()
+        if self.stack.currentWidget() is self.viewer:                       # a file is open: it is opened again (its helper, its notes)
+            book = self.viewer.book and crud.get_book(self.viewer.book["id"])
+            if book:
+                self.viewer.show_book(book)
+        elif name == "Home":
+            self.home.refresh()
+        elif name == "Calendar":
+            self.calendar.reload_terms()
+            self.calendar.refresh()
+        elif name == "Library":
+            self.library.refresh()
+        elif name == "Courses":
+            if self.courses.course:
+                self.courses.refresh_current_tab()
+            else:
+                self.courses.show_grid()
+        elif name == "Note Reader":
+            self.reader.reload()
+        elif name == "Quiz":
+            self.quiz.reload_courses()
+            self.quiz.set_course(self.course)
+        elif name == "Tree":
+            self.tree.refresh(self.course)
+        elif name == "Settings":
+            self.settings_page.refresh(self._colors())
+            self.settings_page.more.reload_planner()
+            self.settings_page.more.fill_recent()
 
     def save_screenshot(self):
         """F2: the window as it looks now, saved as 'Study Assistant <date> <time>.png' in the screenshots folder (the Report an Issue page offers these pictures)."""

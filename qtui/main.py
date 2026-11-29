@@ -35,10 +35,16 @@ def run(argv=None):
     folder.mkdir(parents=True, exist_ok=True)
     profile.setPersistentStoragePath(str(folder))
     profile.setCachePath(str(folder / "cache"))
+    from PySide6.QtWebEngineCore import QWebEngineSettings
+    web = profile.settings()                                           # smooth, animated mouse-wheel scrolling like a browser has (off by default in Qt, which made the wheel move in steps), and the graphics card for animations and canvas
+    web.setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, True)
+    web.setAttribute(QWebEngineSettings.WebAttribute.Accelerated2dCanvasEnabled, True)
+    web.setAttribute(QWebEngineSettings.WebAttribute.WebGLEnabled, True)
     from PySide6.QtGui import QFontDatabase
     from pathlib import Path
-    for f in sorted((Path(__file__).parent / "fonts").glob("*.otf")):      # the text font of the old interface (Source Sans, SIL Open Font License)
-        QFontDatabase.addApplicationFont(str(f))
+    for pattern in ("Quicksand-*.ttf", "SourceSansPro-*.otf"):          # the text font of the interface (Quicksand) and the font of the old interface (Source Sans), both SIL Open Font License
+        for f in sorted((Path(__file__).parent / "fonts").glob(pattern)):
+            QFontDatabase.addApplicationFont(str(f))
     startup()
     from qtui.window import MainWindow
     win = MainWindow()

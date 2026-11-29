@@ -4,7 +4,7 @@ import html
 import json
 import re
 
-from qtui import webchannel
+from qtui import webchannel, webfont
 from study import quizrun
 
 _MATH = re.compile(r"(\$\$.+?\$\$|\$.+?\$)", re.S)
@@ -30,7 +30,7 @@ def md(text):
 
 CSS = """
 :root { --bg:%(bg)s; --bg2:%(bg2)s; --text:%(text)s; --border:%(border)s; --card:%(card)s; --accent:%(accent)s; --primary:%(primary)s; --input:%(input)s; }
-html, body { background: var(--bg); color: var(--text); font-family: "Segoe UI", "Source Sans 3", Arial, sans-serif; font-size: 15px; margin: 0; }
+html, body { background: var(--bg); color: var(--text); font-family: "Quicksand", "Segoe UI", "Source Sans 3", Arial, sans-serif; font-size: 15px; margin: 0; }
 body { padding: 6px 4px 40px 4px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 0 0 14px 0; }
 .qtext { font-size: 16px; line-height: 1.5; }
@@ -67,7 +67,7 @@ function setCard(i, h) { var e = document.getElementById('q' + i); if (!e) retur
 
 def page(colors, body):
     css = CSS % {k: colors[k] for k in ("bg", "bg2", "text", "border", "card", "accent", "primary", "input")}
-    return (f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style>'
+    return (f'<!doctype html><html><head><meta charset="utf-8"><style>{webfont.css()}{css}</style>'
             + webchannel.script_tag() +
             f'<script>window.MathJax = {{tex: {{inlineMath: [["$","$"]], displayMath: [["$$","$$"]]}}, svg: {{fontCache: "global"}}}};</script>'
             f'<script async src="{MATHJAX}"></script><script>{JS}</script></head><body>{body}</body></html>')

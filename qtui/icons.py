@@ -119,7 +119,90 @@ def _chev_down(p):
     p.drawPolyline(QPolygonF([QPointF(6, 9), QPointF(12, 15), QPointF(18, 9)]))
 
 
-DRAWERS = {"chev_right": _chev_right, "chev_down": _chev_down, "up": _up, "check": _check, "sun": _sun, "moon": _moon, "monitor": _monitor, "Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course}
+def _circle_glass(p, cx=10.5, cy=10.5, r=6.5):
+    p.drawEllipse(QPointF(cx, cy), r, r)
+    p.drawLine(QPointF(cx + r * 0.72, cy + r * 0.72), QPointF(20.5, 20.5))
+
+
+def _search(p):
+    _circle_glass(p)
+
+
+def _zoom_in(p):
+    _circle_glass(p)
+    p.drawLine(QPointF(7.5, 10.5), QPointF(13.5, 10.5))
+    p.drawLine(QPointF(10.5, 7.5), QPointF(10.5, 13.5))
+
+
+def _zoom_out(p):
+    _circle_glass(p)
+    p.drawLine(QPointF(7.5, 10.5), QPointF(13.5, 10.5))
+
+
+def _fit(p):                                                     # fit to width: two bars with an arrow between them
+    p.drawLine(QPointF(4, 5), QPointF(4, 19))
+    p.drawLine(QPointF(20, 5), QPointF(20, 19))
+    p.drawLine(QPointF(7.5, 12), QPointF(16.5, 12))
+    p.drawPolyline(QPolygonF([QPointF(10.5, 8.5), QPointF(7, 12), QPointF(10.5, 15.5)]))
+    p.drawPolyline(QPolygonF([QPointF(13.5, 8.5), QPointF(17, 12), QPointF(13.5, 15.5)]))
+
+
+def _chev_up(p):
+    p.drawPolyline(QPolygonF([QPointF(6, 15), QPointF(12, 9), QPointF(18, 15)]))
+
+
+def _page(p):                                                    # one page
+    p.drawRoundedRect(QRectF(7, 3.5, 10, 17), 1.5, 1.5)
+
+
+def _double(p):                                                  # two pages side by side
+    p.drawRoundedRect(QRectF(3, 5, 8.5, 14), 1.2, 1.2)
+    p.drawRoundedRect(QRectF(12.5, 5, 8.5, 14), 1.2, 1.2)
+
+
+def _scroll(p):                                                  # pages one under the other
+    p.drawRoundedRect(QRectF(4, 3.5, 16, 7.5), 1.5, 1.5)
+    p.drawRoundedRect(QRectF(4, 13, 16, 7.5), 1.5, 1.5)
+
+
+def _scroll2(p):                                                 # two columns
+    p.drawRoundedRect(QRectF(4, 3.5, 7, 17), 1.5, 1.5)
+    p.drawRoundedRect(QRectF(13, 3.5, 7, 17), 1.5, 1.5)
+
+
+def _plus(p):
+    p.drawLine(QPointF(12, 5), QPointF(12, 19))
+    p.drawLine(QPointF(5, 12), QPointF(19, 12))
+
+
+def _sync(p):
+    p.drawArc(QRectF(4.5, 4.5, 15, 15), 40 * 16, 220 * 16)
+    p.drawArc(QRectF(4.5, 4.5, 15, 15), 220 * 16, 220 * 16)
+    p.drawPolyline(QPolygonF([QPointF(15.5, 3.5), QPointF(18.5, 7), QPointF(14.5, 8.5)]))
+    p.drawPolyline(QPolygonF([QPointF(8.5, 20.5), QPointF(5.5, 17), QPointF(9.5, 15.5)]))
+
+
+def _trash(p):
+    p.drawLine(QPointF(4.5, 7), QPointF(19.5, 7))
+    p.drawPolyline(QPolygonF([QPointF(9, 7), QPointF(9, 4.5), QPointF(15, 4.5), QPointF(15, 7)]))
+    p.drawPolyline(QPolygonF([QPointF(6.5, 7), QPointF(7.5, 20), QPointF(16.5, 20), QPointF(17.5, 7)]))
+
+
+def _sparkle(p):
+    path = QPainterPath()
+    path.moveTo(12, 3.5); path.cubicTo(12.8, 8.5, 15.5, 11.2, 20.5, 12); path.cubicTo(15.5, 12.8, 12.8, 15.5, 12, 20.5)
+    path.cubicTo(11.2, 15.5, 8.5, 12.8, 3.5, 12); path.cubicTo(8.5, 11.2, 11.2, 8.5, 12, 3.5)
+    p.drawPath(path)
+
+
+def _tidy(p):                                                    # lines getting shorter: tidying up
+    p.drawLine(QPointF(4, 6.5), QPointF(20, 6.5))
+    p.drawLine(QPointF(4, 12), QPointF(15, 12))
+    p.drawLine(QPointF(4, 17.5), QPointF(10, 17.5))
+
+
+DRAWERS = {"search": _search, "zoom_in": _zoom_in, "zoom_out": _zoom_out, "fit": _fit, "chev_up": _chev_up, "page": _page, "double": _double, "scroll": _scroll, "scroll2": _scroll2,
+           "plus": _plus, "sync": _sync, "trash": _trash, "sparkle": _sparkle, "tidy": _tidy, "chev_right": _chev_right, "chev_down": _chev_down, "up": _up, "check": _check, "sun": _sun, "moon": _moon, "monitor": _monitor, "Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course}
 
 
 def icon(name, color="#d5d7dd", size=24):
@@ -136,3 +219,15 @@ def icon(name, color="#d5d7dd", size=24):
     p.end()
     pm.setDevicePixelRatio(scale)
     return QIcon(pm)
+
+
+def text_color():
+    """The text color of the page for the open appearance (what the window uses), for icons on buttons and menus."""
+    from PySide6.QtGui import QGuiApplication
+    from qtui import theme
+    return theme.colors(system_dark=QGuiApplication.styleHints().colorScheme().name == "Dark")["text"]
+
+
+def themed(name, size=20):
+    """An icon in the text color of the page."""
+    return icon(name, text_color(), size)

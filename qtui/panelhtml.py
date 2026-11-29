@@ -7,7 +7,7 @@ import re
 
 from core import crud
 from core.database import data_path
-from qtui import webchannel
+from qtui import webchannel, webfont
 from library import viewerdata as vd
 from study import gradereport, hwassist, solcrop
 
@@ -39,8 +39,9 @@ def wrap(body, c):
 }})();
 </script>
 <style>
+{webfont.css()}
 :root {{ color-scheme: {'dark' if dark else 'light'}; }}
-body {{ margin: 0; padding: 14px 16px 30px; background: {c['bg']}; color: {c['text']}; font: 15px/1.5 "Source Sans 3", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }}
+body {{ margin: 0; padding: 14px 16px 30px; background: {c['bg']}; color: {c['text']}; font: 15px/1.5 "Quicksand", "Source Sans 3", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }}
 h2 {{ font-size: 20px; margin: 0 0 8px; }} h3 {{ font-size: 24px; margin: 8px 0; }}
 .cap {{ font-size: 13px; opacity: .8; margin: 6px 0 10px; }}
 .card {{ border: 1px solid {c['border']}; border-radius: 10px; padding: 10px 14px; margin: 10px 0; background: {c['card']}; }}

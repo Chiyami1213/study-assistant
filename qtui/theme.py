@@ -48,7 +48,7 @@ QDateEdit::down-arrow, QComboBox::down-arrow {{ image: url({down}); width: 14px;
 def stylesheet(c, arrows=None):
     """The Qt style sheet for a palette (`arrows`: the paths of the flat arrow pictures, see `arrow_rules`)."""
     return arrow_rules(c, arrows) + f"""
-* {{ font-family: "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 15px; }}
+* {{ font-family: "Quicksand", "Source Sans Pro", "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 15px; }}
 QWidget {{ color: {c['text']}; }}
 QMainWindow, QWidget#content, QWidget#page, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {c['bg']}; border: none; }}
 QLabel {{ background: transparent; }}
@@ -120,6 +120,16 @@ QPushButton#nav[current="true"] {{ border: 1px solid rgba(255,255,255,0.9); }}
 QFrame#sidebar[rail="true"] QWidget {{ color: transparent; }}
 QPushButton#navsec {{ background: transparent; border: none; text-align: left; color: {SIDEBAR['muted']}; padding: 8px 0 4px 0; font-size: 13px; }}
 QPushButton#navsec:hover {{ color: {SIDEBAR['text']}; }}
+QPushButton#sidebtn {{ background: transparent; border: 1px solid transparent; border-radius: 10px; text-align: left; }}
+QPushButton#sidebtn:hover {{ background: {c['hover']}; }}
+QPushButton#sidebtn[chosen="true"] {{ background: {c['input']}; }}
+QPushButton#linkbtn {{ background: transparent; border: none; color: {c['accent']}; font-weight: 700; padding: 4px 2px; }}
+QPushButton#linkbtn:hover {{ color: {c['text']}; }}
+QPushButton#groupchip {{ background: {c['input']}; border: none; border-radius: 10px; padding: 9px 18px; font-size: 16px; font-weight: 700; }}
+QPushButton#groupchip:hover {{ background: {c['hover']}; color: {c['text']}; }}
+QFrame#trow {{ background: transparent; border: none; border-bottom: 1px solid {c['border']}; }}
+QFrame#thead {{ background: transparent; border: none; border-bottom: 1px solid {c['border']}; }}
+QFrame#thead QLabel {{ background: transparent; }}
 QPushButton#navarrow {{ background: transparent; border: none; padding: 0; border-radius: 6px; }}
 QPushButton#navarrow:hover {{ background: {SIDEBAR['hover']}; }}
 QPushButton#navsub {{ background: transparent; border: 1px solid transparent; border-radius: 10px; text-align: left; padding: 9px 0; font-size: 14px; }}

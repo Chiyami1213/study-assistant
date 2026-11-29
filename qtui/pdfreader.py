@@ -7,9 +7,11 @@ from pathlib import Path
 from PySide6.QtCore import QModelIndex, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtPdf import QPdfDocument, QPdfSearchModel
-from PySide6.QtWidgets import QAbstractScrollArea, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSpinBox, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractScrollArea, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget
 
 from core.database import data_path
+from qtui import icons
+from qtui.flow import FlowLayout
 from study import annotations
 
 MODES = [("scroll", "Scroll"), ("page", "One Page"), ("double", "Two Pages"), ("scroll2", "Scroll, Two Wide")]
@@ -542,23 +544,29 @@ class PdfReader(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*margins)
         lay.setSpacing(6)
-        bar = QHBoxLayout()
+        head = QHBoxLayout()                                   # the title takes the width that is left (it wraps), so a narrow window (a Reference window of the Note Reader) can shrink
         if has_back:
             back = QPushButton("‹ Back")
             back.clicked.connect(self.back_requested.emit)
-            bar.addWidget(back)
+            head.addWidget(back)
         self.title = QLabel()
         self.title.setStyleSheet("font-size: 17px; font-weight: 700; background: transparent;")
-        bar.addWidget(self.title, 1)
+        self.title.setWordWrap(True)
+        self.title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        head.addWidget(self.title, 1)
+        lay.addLayout(head)
+        bar = QHBoxLayout()                                     # one row, the controls evenly spaced: the page box, zoom out, zoom in, fit, the page layout (icons only, the tooltips say what they are)
+        bar.setSpacing(0)
         self.page = QSpinBox()
         self.page.setMinimum(1)
-        self.page.setFixedWidth(90)
+        self.page.setFixedWidth(66)
+        self.page.setToolTip("the page")
         self.total = QLabel("/ 1")
         self.page.valueChanged.connect(lambda n: self.canvas.go(n))
-        zoom_out, zoom_in, fit = QPushButton("−"), QPushButton("+"), QPushButton("Fit")
-        zoom_out.setFixedWidth(40)
-        zoom_in.setFixedWidth(40)
-        for small in (zoom_out, zoom_in):
+        zoom_out, zoom_in, fit = QPushButton(), QPushButton(), QPushButton()                  # icons, like the old reader (zoom out, zoom in, fit to the width)
+        self.icon_buttons = [(zoom_out, "zoom_out"), (zoom_in, "zoom_in"), (fit, "fit")]
+        for small in (zoom_out, zoom_in, fit):
+            small.setFixedWidth(38)
             small.setStyleSheet("padding: 7px 0;")
         zoom_out.setToolTip("zoom out")
         zoom_in.setToolTip("zoom in")
@@ -567,34 +575,51 @@ class PdfReader(QWidget):
         zoom_in.clicked.connect(lambda: self.canvas.set_zoom(self.canvas.zoom * 1.15))
         fit.clicked.connect(lambda: self.canvas.set_zoom(1.0))
         self.mode = QComboBox()
+        self.mode.setFixedWidth(62)
+        self.mode.setIconSize(QSize(20, 20))
         for key, label in MODES:
-            self.mode.addItem(label, key)
-        self.mode.setToolTip("how the pages are laid out")
-        self.mode.currentIndexChanged.connect(lambda _=0: self.canvas.set_mode(self.mode.currentData()))
-        for w in (QLabel("Page"), self.page, self.total, zoom_out, zoom_in, fit, self.mode):
+            self.mode.addItem(icons.themed(key), "", key)                            # icon only; the tooltip of the item and of the box names the layout
+            self.mode.setItemData(self.mode.count() - 1, label.lower(), Qt.ToolTipRole)
+
+        def mode_changed(_=0):
+            self.mode.setToolTip("page layout: " + dict(MODES)[self.mode.currentData()].lower())
+            self.canvas.set_mode(self.mode.currentData())
+
+        self.mode.currentIndexChanged.connect(mode_changed)
+        self.mode.setToolTip("page layout: " + dict(MODES)[self.mode.currentData()].lower())
+        pages = QWidget()                                       # the page box and the page count stay together
+        pl = QHBoxLayout(pages)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setSpacing(6)
+        pl.addWidget(self.page)
+        pl.addWidget(self.total)
+        items = (pages, zoom_out, zoom_in, fit, self.mode)
+        for n, w in enumerate(items):
+            if n:
+                bar.addStretch(1)
             bar.addWidget(w)
         lay.addLayout(bar)
         bar2 = QHBoxLayout()
+        bar2.setSpacing(6)
         self.find = QLineEdit()
         self.find.setPlaceholderText("Find in the file")
-        self.find.setFixedWidth(220)
         self.find.setClearButtonEnabled(True)
         self.find.setToolTip("search the text of the file; Enter goes to the next match")
         self.hits = QLabel("")
-        prev, nxt = QPushButton("‹"), QPushButton("›")
+        prev, nxt = QPushButton(), QPushButton()
+        self.icon_buttons += [(prev, "chev_up"), (nxt, "chev_down")]
         for b, tip in ((prev, "previous match"), (nxt, "next match")):
-            b.setFixedWidth(40)
+            b.setFixedWidth(38)
             b.setStyleSheet("padding: 7px 0;")
             b.setToolTip(tip)
-        bar2.addWidget(self.find)
+        bar2.addWidget(self.find, 1)
         bar2.addWidget(prev)
         bar2.addWidget(nxt)
         bar2.addWidget(self.hits)
-        bar2.addStretch(1)
+        lay.addLayout(bar2)
         self.tools = QWidget()
-        tl = QHBoxLayout(self.tools)
+        tl = FlowLayout(self.tools, h=4, v=4)
         tl.setContentsMargins(0, 0, 0, 0)
-        tl.setSpacing(4)
         self.tool_buttons = {}
         for key, label, tip in (("pen", "Pen", "draw on the page"), ("hl", "Highlighter", "highlight lines of text"), ("eraser", "Eraser", "erase what you drew")):
             b = QToolButton()
@@ -613,8 +638,7 @@ class PdfReader(QWidget):
         undo.clicked.connect(lambda: self.canvas.undo_last())
         tl.addWidget(self.color)
         tl.addWidget(undo)
-        bar2.addWidget(self.tools)
-        lay.addLayout(bar2)
+        lay.addWidget(self.tools)
         self.canvas = PdfCanvas()
         lay.addWidget(self.canvas, 1)
         self.canvas.page_changed.connect(self._shown)
@@ -625,6 +649,14 @@ class PdfReader(QWidget):
         prev.clicked.connect(lambda: self._step(-1))
         nxt.clicked.connect(lambda: self._step(1))
         self.tools.hide()
+        self.refresh_icons()
+
+    def refresh_icons(self):
+        """The icons of the toolbar in the text color of the page (also after Light / Dark was changed)."""
+        for button, name in self.icon_buttons:
+            button.setIcon(icons.themed(name, 20))
+        for i in range(self.mode.count()):
+            self.mode.setItemIcon(i, icons.themed(self.mode.itemData(i), 20))
 
     @property
     def doc(self):

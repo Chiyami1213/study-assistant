@@ -1,7 +1,7 @@
 """Small widgets the pages share: a switch, a segmented choice, a theme card."""
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter
-from PySide6.QtCore import QEvent, QObject
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QButtonGroup, QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 
@@ -179,3 +179,78 @@ class TopButton(QToolButton):
         if event.type() == QEvent.Resize:
             self._place()
         return False
+
+
+class GradePie(QWidget):
+    """A donut of what each part of the grade is worth (the syllabus weights), one chart color for each part (`colors['s1'..'s8']`, then they repeat); the letter grade and the percent in its middle.
+    `rows` = [{'item', 'percent'}]; a slice names itself in its tooltip."""
+    SIZE = 180
+
+    def __init__(self, rows, top, bottom, colors):
+        super().__init__()
+        self.rows, self.top, self.bottom, self.colors = rows, top, bottom, colors
+        self.setFixedSize(self.SIZE, self.SIZE)
+        self.setMouseTracking(True)
+
+    def slice_color(self, i):
+        return QColor(self.colors.get(f"s{i % 8 + 1}", "#3987e5"))
+
+    def _spans(self):
+        total = sum(r["percent"] for r in self.rows) or 1
+        start = 90.0                                                  # twelve o'clock, going clockwise
+        for i, r in enumerate(self.rows):
+            sweep = r["percent"] / total * 360.0
+            yield i, start, sweep
+            start -= sweep
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        box = QRectF(6, 6, self.SIZE - 12, self.SIZE - 12)
+        ring = (self.SIZE - 12) / 2 - 54 / 84 * (self.SIZE - 12) / 2         # the donut is 30 of 84 thick, like the web chart
+        for i, start, sweep in self._spans():
+            path = QPainterPath()
+            path.arcMoveTo(box, start)
+            path.arcTo(box, start, -sweep)
+            inner = box.adjusted(ring, ring, -ring, -ring)
+            path.arcTo(inner, start - sweep, sweep)
+            path.closeSubpath()
+            p.setPen(QPen(QColor(self.colors["bg"]), 2.5))
+            p.setBrush(self.slice_color(i))
+            p.drawPath(path)
+        p.setPen(QColor(self.colors["text"]))
+        f = p.font()
+        f.setPixelSize(26)
+        f.setBold(True)
+        p.setFont(f)
+        p.drawText(QRectF(0, self.SIZE / 2 - 34, self.SIZE, 36), Qt.AlignCenter, self.top)
+        f.setPixelSize(12)
+        f.setBold(False)
+        p.setFont(f)
+        p.setOpacity(0.7)
+        p.drawText(QRectF(0, self.SIZE / 2 + 2, self.SIZE, 20), Qt.AlignCenter, self.bottom)
+        p.end()
+
+    def event(self, e):
+        from PySide6.QtWidgets import QToolTip
+        if e.type() == QEvent.ToolTip:
+            import math
+            dx, dy = e.pos().x() - self.SIZE / 2, self.SIZE / 2 - e.pos().y()
+            radius = math.hypot(dx, dy)
+            if 50 <= radius <= self.SIZE / 2:                           # on the ring, not in the hole or outside
+                angle = math.degrees(math.atan2(dy, dx))
+                for i, start, sweep in self._spans():
+                    if (start - angle) % 360 <= sweep:
+                        r = self.rows[i]
+                        QToolTip.showText(e.globalPos(), f"{r['item'].lower()}: {r['percent']:g}% of the grade", self)
+                        return True
+            QToolTip.hideText()
+            return True
+        return super().event(e)
+
+
+def page_colors():
+    """The palette of the open appearance (what the window uses), for a page that draws with colors of its own."""
+    from PySide6.QtGui import QGuiApplication
+    from qtui import theme
+    return theme.colors(system_dark=QGuiApplication.styleHints().colorScheme().name == "Dark")

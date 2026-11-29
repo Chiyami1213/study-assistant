@@ -67,6 +67,13 @@ def _white(text, css=""):
     return lab
 
 
+def _chart_colors():
+    """The palette of the chart colors (s1 to s8) and the page color for the open appearance (what the window uses)."""
+    from PySide6.QtGui import QGuiApplication
+    from qtui import theme
+    return theme.colors(system_dark=QGuiApplication.styleHints().colorScheme().name == "Dark")
+
+
 class PhotoCard(QFrame):
     """A rounded card in the color of a course, with its photo showing through a tint (the tile of the list and the banner of a course page)."""
 
@@ -502,6 +509,48 @@ class CoursesPage(QWidget):
         return r
 
     # ---- Overview
+    def _goals(self, lay, data, homework, events, assumed):
+        """What the work still to come must average to finish with an A or a B (the cutoffs of the syllabus)."""
+        scale = {r["grade"]: r["min"] for r in data.get("scale") or [] if r.get("min") is not None} or dict(syllabus.DEFAULT_SCALE)
+        left_hw = sum(1 for h in homework if h.get("score") is None)
+        left_ex = sum(1 for e in events if e.get("score") is None)
+        rows, hw_avg = [], None
+
+        def show(x):
+            if x is None:
+                return "None"
+            if x <= 0:
+                return "Already secured"
+            return f"{x:.0%}" if x <= 1 else f"Not reachable ({x:.0%} needed)"
+
+        for grade in ("A", "B"):
+            if grade not in scale:
+                continue
+            got = syllabus.needed(data, homework, events, scale[grade] / 100)
+            if not got:
+                return
+            every, exams_only, hw_avg = got
+            rows.append((f"{grade} ({scale[grade]:g}% or more)", show(every), show(exams_only)))
+        if not rows:
+            return
+        table = QTableWidget(len(rows), 3)
+        table.setHorizontalHeaderLabels(["To Finish With", "Least on Every Remaining Item", "Least on Remaining Exams" + (f"{chr(10)}if Homework Stays at {hw_avg:.0%}" if hw_avg is not None else "")])
+        table.verticalHeader().hide()
+        table.setEditTriggers(QTableWidget.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        for r, row in enumerate(rows):
+            for c, text in enumerate(row):
+                table.setItem(r, c, QTableWidgetItem(text))
+        table.horizontalHeader().setFixedHeight(52)
+        table.setFixedHeight(56 + 30 * len(rows))
+        lay.addWidget(table)
+        note = QLabel(f"Still to come: {left_hw} homework, {left_ex} exam{'' if left_ex == 1 else 's'}, and any other part of the grade not yet graded. Each remaining item counts the same within its part."
+                      + (" The syllabus lists no cutoffs, so 90 / 80 is assumed." if assumed else ""))
+        note.setObjectName("caption")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+
     def _tab_overview(self, lay, course):
         homework, exams = cd._homework_items(course), cd._exam_items(course)
         data = cd._syllabus_data(course)
@@ -540,11 +589,19 @@ class CoursesPage(QWidget):
                 lay.addWidget(QLabel("Nothing is due soon."))
         lay.addWidget(self._h("Grades"))
         hw_avg, ex_avg = cd._percent(homework), cd._percent(exams)
+        cols = QHBoxLayout()                                                    # as on the old page: what you have and what is needed on the left, what each part is worth on the right
+        cols.setSpacing(30)
+        left, right = QVBoxLayout(), QVBoxLayout()
+        left.setSpacing(10)
+        cols.addLayout(left, 3)
+        cols.addLayout(right, 2)
+        lay.addLayout(cols)
         if hw_avg is None and ex_avg is None:
-            lay.addWidget(QLabel("No grades yet. Homework and exam grades appear here."))
+            left.addWidget(QLabel("No grades yet. Homework and exam grades appear here."))
         else:
             g = QHBoxLayout()
             items = [("Homework Average", f"{hw_avg:.0%}" if hw_avg is not None else "None"), ("Exam Average", f"{ex_avg:.0%}" if ex_avg is not None else "None")]
+            assumed = False
             if est:
                 grade, assumed = syllabus.letter(est[0], data)
                 items.append(("Estimated Letter Grade", f"{grade}  ({est[0]:.1f}%)"))
@@ -557,8 +614,16 @@ class CoursesPage(QWidget):
                 big.setStyleSheet("font-size: 22px; font-weight: 700; background: transparent;")
                 bl.addWidget(big)
                 g.addWidget(box)
-            lay.addLayout(g)
+            left.addLayout(g)
+            if est:
+                self._goals(left, data, homework, exams, assumed)
+        left.addStretch(1)
         if data and data.get("rows"):
+            from PySide6.QtGui import QIcon
+            from qtui.widgets import GradePie
+            top, bottom = ("100%", "of the grade") if not est else (syllabus.letter(est[0], data)[0], f"{est[0]:.1f}% now")
+            pie = GradePie(data["rows"], top, bottom, _chart_colors())
+            right.addWidget(pie, 0, Qt.AlignHCenter)                           # the donut of what each part is worth, the table under it (one color for each part)
             t = QTableWidget(len(data["rows"]), 3)
             t.setHorizontalHeaderLabels(["Part of the Grade", "Weight", "Your Score So Far"])
             t.verticalHeader().hide()
@@ -571,9 +636,15 @@ class CoursesPage(QWidget):
             for i, r in enumerate(data["rows"]):
                 got = syllabus.score(r.get("kind"), homework, exams)
                 for c, text in enumerate((r["item"], f"{r['percent']:g}%", f"{got:.0%}" if got is not None else ("Not graded" if r.get("kind") else "None"))):
-                    t.setItem(i, c, QTableWidgetItem(text))
+                    item = QTableWidgetItem(text)
+                    if c == 0:
+                        sw = QPixmap(14, 14)
+                        sw.fill(pie.slice_color(i))
+                        item.setIcon(QIcon(sw))
+                    t.setItem(i, c, item)
             t.setFixedHeight(34 + 30 * len(data["rows"]))
-            lay.addWidget(t)
+            right.addWidget(t)
+            right.addStretch(1)
         lay.addWidget(self._h("Syllabus"))
         files = [b for b in crud.list_books() if course["id"] in b["course_ids"] and b["kind"] == "Syllabus" and crud.in_part(b["title"], course.get("part"))]
         row = QHBoxLayout()

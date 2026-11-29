@@ -427,3 +427,33 @@ def test_each_section_of_the_menu_has_an_arrow_that_folds_its_courses(qapp, fres
     assert "Active" in settings.get_collapsed() and len(bar.courses.course_buttons) == 1
     bar.courses.findChildren(QPushButton, "navarrow")[0].click()            # and unfolded again
     assert "Active" not in settings.get_collapsed() and len(bar.courses.course_buttons) == 2
+
+
+def test_the_grade_donut_gives_each_part_its_own_chart_color_and_a_share_of_the_circle(qapp):
+    from qtui import theme
+    from qtui.widgets import GradePie
+    rows = [{"item": "Homework", "percent": 40}, {"item": "Midterms", "percent": 30}, {"item": "Final", "percent": 30}]
+    c = theme.colors(system_dark=True)
+    pie = GradePie(rows, "B", "85.3% now", c)
+    spans = list(pie._spans())
+    assert [round(s[2]) for s in spans] == [144, 108, 108] and abs(sum(s[2] for s in spans) - 360) < 1e-6
+    assert pie.slice_color(0).name() == c["s1"] and pie.slice_color(1).name() == c["s2"] and pie.slice_color(8).name() == c["s1"]      # eight colors, then they repeat
+    assert not pie.grab().isNull()
+
+
+def test_f5_reads_the_open_page_again(qapp, fresh_data):
+    from PySide6.QtGui import QShortcut
+    from core import crud, settings
+    from qtui.window import MainWindow
+    settings.set_tutorial(mode="dismissed", welcomed=True)                       # no welcome window
+    win = MainWindow()
+    keys = {s.key().toString() for s in win.findChildren(QShortcut)}
+    assert "F5" in keys and "Ctrl+F5" in keys
+    win.show_page("Courses")
+    before = len(win.sidebar.courses.course_buttons)
+    crud.add_course("QT 80", "Added Elsewhere", "Fall 2026", 0, "Active")       # a change the window was not told about
+    win.refresh_page()                                                           # what F5 does
+    assert len(win.sidebar.courses.course_buttons) == before + 1
+    for name in ("Home", "Calendar", "Library", "Note Reader", "Quiz", "Tree", "Settings"):
+        win.show_page(name)
+        win.refresh_page()                                                       # every page can be refreshed

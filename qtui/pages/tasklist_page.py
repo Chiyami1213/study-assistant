@@ -29,6 +29,46 @@ def _cushion_text(minutes):
     return ("+" if minutes > 0 else "") + plan_grid.fmt_minutes(minutes)
 
 
+COLUMNS = [("Name", 5), ("Course/Activity", 2), ("Category", 2), ("Due", 2), ("Still Needed", 3), ("Cushion", 2)]     # the header and every row use the same stretch, so the columns line up
+SORT_COLUMN = {"Title": "Name", "Course": "Course/Activity", "Category": "Category", "Due Date": "Due", "Time Left": "Still Needed", "Cushion": "Cushion"}
+
+
+def _tint(color, alpha):
+    from PySide6.QtGui import QColor
+    c = QColor(color)
+    return f"rgba({c.red()}, {c.green()}, {c.blue()}, {alpha})"
+
+
+class SideRow(QPushButton):
+    """One entry of the list on the left: All Tasks, a course in its color with the number of its open tasks in a round badge, or Other."""
+
+    def __init__(self, key, text, count, color, colors):
+        super().__init__()
+        self.key = key
+        self.setCursor(Qt.PointingHandCursor)
+        self.setObjectName("sidebtn")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(14, 0, 12, 0)
+        label = QLabel(text)
+        label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        label.setStyleSheet(f"font-size: 16px; font-weight: 700; color: {color or colors['text']}; background: transparent;")
+        h.addWidget(label, 1)
+        if count is not None:
+            badge = QLabel(str(count))
+            badge.setAttribute(Qt.WA_TransparentForMouseEvents)
+            badge.setAlignment(Qt.AlignCenter)
+            badge.setFixedSize(24, 24)
+            base = color or colors["text"]
+            badge.setStyleSheet(f"background: {_tint(base, 0.22)}; color: {base}; border-radius: 12px; font-size: 12px; font-weight: 700;")
+            h.addWidget(badge)
+        self.setFixedHeight(42)
+
+    def set_chosen(self, chosen):
+        self.setProperty("chosen", chosen)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+
 class TaskListPage(QWidget):
     changed = Signal()
 
@@ -38,37 +78,50 @@ class TaskListPage(QWidget):
         self.which = "all"
         self.group, self.sort, self.desc, self.query = "None", "Due Date", False, ""
         self.open_done = False
+        self.folded = set()
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(18)
-        self.side = QListWidget()
-        self.side.setFixedWidth(230)
-        self.side.currentRowChanged.connect(self._pick)
-        root.addWidget(self.side)
+        self.side_scroll = QScrollArea()                                    # the courses on the left, as in Shovel: All Tasks, then each course in its own color with its count
+        self.side_scroll.setWidgetResizable(True)
+        self.side_scroll.setFrameShape(QFrame.NoFrame)
+        self.side_scroll.setFixedWidth(250)
+        self.side_body = QWidget()
+        self.side_body.setObjectName("page")
+        self.side_lay = QVBoxLayout(self.side_body)
+        self.side_lay.setContentsMargins(0, 0, 6, 0)
+        self.side_lay.setSpacing(2)
+        self.side_scroll.setWidget(self.side_body)
+        root.addWidget(self.side_scroll)
         main = QVBoxLayout()
         main.setSpacing(8)
         head = QHBoxLayout()
+        head.setSpacing(14)
         self.title = QLabel()
-        self.title.setObjectName("h2")
-        head.addWidget(self.title, 1)
+        self.title.setObjectName("h1")
+        head.addWidget(self.title)
+        add = QPushButton("+ Add New Task")
+        add.setObjectName("linkbtn")
+        add.setCursor(Qt.PointingHandCursor)
+        add.clicked.connect(self.add_task)
+        head.addWidget(add, 0, Qt.AlignBottom)
+        head.addStretch(1)
         self.group_box = QComboBox()
-        self.group_box.addItems([f"Group: {g}" for g in TL.GROUPS])
-        self.group_box.currentTextChanged.connect(lambda t: self._set("group", t.replace("Group: ", "")))
+        for g in TL.GROUPS:
+            self.group_box.addItem(f"Group By: {'All' if g == 'None' else g}", g)
+        self.group_box.currentIndexChanged.connect(lambda _=0: self._set("group", self.group_box.currentData()))
         self.sort_box = QComboBox()
-        self.sort_box.addItems([f"Sort: {s}" for s in TL.SORTS])
-        self.sort_box.currentTextChanged.connect(lambda t: self._set("sort", t.replace("Sort: ", "")))
+        for sname in TL.SORTS:
+            self.sort_box.addItem(f"Sort By: {sname}", sname)
+        self.sort_box.currentIndexChanged.connect(lambda _=0: self._set("sort", self.sort_box.currentData()))
         self.desc_btn = QPushButton("↑")
         self.desc_btn.setFixedWidth(40)
         self.desc_btn.setToolTip("reverse the order")
         self.desc_btn.clicked.connect(self._reverse)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search Tasks")
-        self.search.setFixedWidth(200)
+        self.search.setFixedWidth(180)
         self.search.textChanged.connect(lambda t: self._set("query", t))
-        add = QPushButton("Add New Task")
-        add.setObjectName("primary")
-        add.setMinimumWidth(140)
-        add.clicked.connect(self.add_task)
         more = QToolButton()
         more.setText("Import and Defaults")
         more.setProperty("tour", "tk_import")
@@ -81,15 +134,18 @@ class TaskListPage(QWidget):
         menu.addSeparator()
         menu.addAction("Default Estimates…", self.default_estimates)
         more.setMenu(menu)
-        for combo in (self.group_box, self.sort_box):
-            combo.setMinimumWidth(150)
-        head.addWidget(add)
         main.addLayout(head)
         tools = QHBoxLayout()
+        tools.setSpacing(8)
+        tools.addStretch(1)
+        for combo in (self.group_box, self.sort_box):
+            combo.setMinimumWidth(170)
         for w in (self.group_box, self.sort_box, self.desc_btn, self.search, more):
             tools.addWidget(w)
-        tools.addStretch(1)
         main.addLayout(tools)
+        self.header = QFrame()                                              # the names of the columns above the rows
+        self.header.setObjectName("thead")
+        self.header_lay = QHBoxLayout(self.header)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
@@ -97,7 +153,7 @@ class TaskListPage(QWidget):
         self.body.setObjectName("page")
         self.lay = QVBoxLayout(self.body)
         self.lay.setContentsMargins(0, 0, 14, 0)
-        self.lay.setSpacing(4)
+        self.lay.setSpacing(0)
         self.scroll.setWidget(self.body)
         main.addWidget(self.scroll, 1)
         root.addLayout(main, 1)
@@ -108,21 +164,20 @@ class TaskListPage(QWidget):
         if due is None:
             return "No due date"
         local = timeutil.to_local(due, tz)
-        return f"{local:%b} {local.day}, {local:%I:%M %p}".replace(" 0", " ")
+        return f"{local:%b} {local.day}" + ("" if (local.hour, local.minute) == (23, 59) else f", {local:%I:%M %p}".replace(" 0", " "))
 
     def _set(self, name, value):
+        if self._filling:
+            return
         setattr(self, name, value)
         self.refresh()
 
     def _reverse(self):
         self.desc = not self.desc
-        self.desc_btn.setText("↓" if self.desc else "↑")
         self.refresh()
 
-    def _pick(self, row):
-        if self._filling or row < 0:
-            return
-        self.which = self.side.item(row).data(Qt.UserRole)
+    def _pick(self, key):
+        self.which = key
         self.refresh()
 
     def _term_courses(self, courses):
@@ -131,26 +186,53 @@ class TaskListPage(QWidget):
         named = {cid: c for cid, c in active.items() if term and (c.get("semester") or "").strip().lower() == term["name"].strip().lower()}
         return named or active
 
+    def _fill_side(self, shown_courses, open_tasks, colors):
+        _clear(self.side_lay)
+        rows = [("all", "All Tasks", None, None)]
+        rows += [(f"course:{cid}", crud.show_code(c["code"]) or c["name"], sum(1 for t in open_tasks if t.course_id == cid), crud.course_color(c)) for cid, c in shown_courses.items()]
+        rows.append(("personal", "Other", sum(1 for t in open_tasks if t.personal or t.course_id is None), None))
+        if self.which not in [r[0] for r in rows]:
+            self.which = "all"
+        for n, (key, text, count, color) in enumerate(rows):
+            if n == 1 or key == "personal":
+                lab = QLabel("Courses" if n == 1 else "Personal")
+                lab.setStyleSheet("font-size: 14px; font-weight: 700; padding: 14px 14px 4px 14px; background: transparent;")
+                self.side_lay.addWidget(lab)
+            row = SideRow(key, text, count, color, colors)
+            row.clicked.connect(lambda _=False, k=key: self._pick(k))
+            row.set_chosen(key == self.which)
+            self.side_lay.addWidget(row)
+        self.side_lay.addStretch(1)
+
+    def _fill_header(self, colors):
+        _clear(self.header_lay)
+        self.header_lay.setContentsMargins(12, 0, 12, 0)
+        self.header_lay.addSpacing(34)
+        column = SORT_COLUMN.get(self.sort)
+        for label, stretch in COLUMNS:
+            arrow = (" ↓" if self.desc else " ↑") if label == column else ""
+            lab = QLabel(label + arrow)
+            lab.setStyleSheet("font-size: 14px; font-weight: 700; background: transparent;")
+            self.header_lay.addWidget(lab, stretch)
+        self.header_lay.addSpacing(30)
+        self.header.setFixedHeight(40)
+
     def refresh(self):
+        from qtui.widgets import page_colors
+        colors = page_colors()
         courses = {c["id"]: c for c in crud.list_courses(section=None)}
         shown_courses = self._term_courses(courses)
         tasks = task_store.list_tasks()
         open_tasks = [t for t in tasks if not t.is_done]
+        prefs = settings.get_block_colors()
         self._filling = True
-        self.side.clear()
-        entries = [("all", f"All Tasks ({len(open_tasks)})"), ("personal", f"Personal / No Course ({sum(1 for t in open_tasks if t.personal or t.course_id is None)})")]
-        entries += [(f"course:{cid}", f"{crud.show_code(c['code']) or c['name']} ({sum(1 for t in open_tasks if t.course_id == cid)})") for cid, c in shown_courses.items()]
-        if self.which not in [k for k, _ in entries]:
-            self.which = "all"
-        for key, label in entries:
-            it = QListWidgetItem(label)
-            it.setData(Qt.UserRole, key)
-            self.side.addItem(it)
-            if key == self.which:
-                self.side.setCurrentItem(it)
+        self._fill_side(shown_courses, open_tasks, colors)
+        self.group_box.setCurrentIndex(max(0, self.group_box.findData(self.group)))
+        self.sort_box.setCurrentIndex(max(0, self.sort_box.findData(self.sort)))
+        self.desc_btn.setText("↓" if self.desc else "↑")
         self._filling = False
         course_id = int(self.which.split(":")[1]) if self.which.startswith("course:") else None
-        self.title.setText("Personal / No Course" if self.which == "personal" else (crud.show_code(courses[course_id]["code"]) or courses[course_id]["name"]) if course_id else "All Tasks")
+        self.title.setText("Other" if self.which == "personal" else (crud.show_code(courses[course_id]["code"]) or courses[course_id]["name"]) if course_id else "All Tasks")
         try:
             report = service.cushion_report()
         except Exception:
@@ -159,64 +241,102 @@ class TaskListPage(QWidget):
         tz = planner_store.get_term().zone
         now = datetime.now(timezone.utc)
         sessions = session_store.list_sessions()
-        _clear(self.lay)
         shown = TL.sort_tasks(TL.filter_tasks(tasks, courses, self.which, self.query, False), self.sort, self.desc, courses, {k: v.cushion_minutes for k, v in cushions.items()})
         finished = TL.sort_tasks([t for t in TL.filter_tasks(tasks, courses, self.which, self.query, True) if t.is_done], "Due Date", True, courses)
+        self.header.setParent(None)                                          # _clear would delete it with the rows
+        _clear(self.lay)
+        self._fill_header(colors)
         if not shown and not finished:
-            self.lay.addWidget(QLabel("No tasks here. Add one with Add New Task, or read them from a course syllabus with Import and Defaults." if not tasks else "No task matches."))
-        prefs = settings.get_block_colors()
+            self.lay.addWidget(QLabel("No tasks here. Add one with + Add New Task, or read them from a course syllabus with Import and Defaults." if not tasks else "No task matches."))
+        else:
+            self.lay.addWidget(self.header)
         for heading, rows in TL.group_tasks(shown, self.group, courses, tz, timeutil.local_day(now, tz)):
-            if heading:
-                h = QLabel(f"<b>{heading}</b> · {len(rows)}")
-                self.lay.addWidget(h)
-            for t in rows:
-                self.lay.addWidget(self._row(t, courses, prefs, cushions, sessions, tz, now, course_id is None))
+            name = heading or "All"
+            self.lay.addWidget(self._group_chip(name, len(rows)))
+            if name not in self.folded:
+                for t in rows:
+                    self.lay.addWidget(self._row(t, courses, prefs, cushions, sessions, tz, now))
         if finished:
-            head = QToolButton()
-            head.setStyleSheet("QToolButton { border: none; background: transparent; font-weight: 700; font-size: 15px; padding: 8px 0; }")
-            head.setText(f"{'▾' if self.open_done else '▸'}  Completed ({len(finished)} task{'s' if len(finished) != 1 else ''})")
-            head.clicked.connect(self._toggle_done)
-            self.lay.addWidget(head, 0, Qt.AlignLeft)
+            self.lay.addWidget(self._group_chip("Completed", len(finished), folded=not self.open_done))
             if self.open_done:
                 for t in finished:
-                    self.lay.addWidget(self._row(t, courses, prefs, cushions, sessions, tz, now, course_id is None))
+                    self.lay.addWidget(self._row(t, courses, prefs, cushions, sessions, tz, now))
         self.lay.addStretch(1)
+
+    def _group_chip(self, name, count, folded=None):
+        """The heading of a group: an arrow, its name and its number of tasks, in a soft rounded box; a click folds the group."""
+        folded = name in self.folded if folded is None else folded
+        chip = QPushButton(f"{'›' if folded else '⌄'}   {name} ({count} task{'s' if count != 1 else ''})")
+        chip.setObjectName("groupchip")
+        chip.setCursor(Qt.PointingHandCursor)
+        chip.clicked.connect(lambda _=False, k=name: self._fold(k))
+        wrap = QWidget()
+        h = QHBoxLayout(wrap)
+        h.setContentsMargins(0, 10, 0, 6)
+        h.addWidget(chip)
+        h.addStretch(1)
+        return wrap
+
+    def _fold(self, key):
+        if key == "Completed":
+            self.open_done = not self.open_done
+        elif key in self.folded:
+            self.folded.discard(key)
+        else:
+            self.folded.add(key)
+        self.refresh()
 
     def _toggle_done(self):
         self.open_done = not self.open_done
         self.refresh()
 
-    def _row(self, t, courses, prefs, cushions, sessions, tz, now, show_course):
+    def _row(self, t, courses, prefs, cushions, sessions, tz, now):
         frame = QFrame()
-        frame.setObjectName("card")
+        frame.setObjectName("trow")
         h = QHBoxLayout(frame)
-        h.setContentsMargins(12, 6, 10, 6)
-        box = QCheckBox()
+        h.setContentsMargins(12, 0, 12, 0)
+        color = prefs.get(f"task:{t.id}") or (crud.course_color(courses[t.course_id]) if t.course_id in courses else "#6b7280")
+        box = QCheckBox()                                                    # a round check in the color of the course
         box.setChecked(t.is_done)
         box.setToolTip("open it again" if t.is_done else "mark it done")
+        box.setStyleSheet(f"QCheckBox::indicator {{ width: 20px; height: 20px; border-radius: 12px; border: 2px solid {color}; background: transparent; }}"
+                          f"QCheckBox::indicator:checked {{ background: {color}; }} QCheckBox::indicator:hover {{ background: {_tint(color, 0.25)}; }}")
         box.toggled.connect(lambda on, task=t: self._done(task, on))
+        box.setFixedWidth(34)
         h.addWidget(box)
-        color = prefs.get(f"task:{t.id}") or (crud.course_color(courses[t.course_id]) if t.course_id in courses else "#6b7280")
-        title = QLabel(f"<span style='color:{color}'>●</span> " + (f"<s>{t.title}</s>" if t.is_done else f"<b>{t.title}</b>"))
-        h.addWidget(title, 4)
-        if show_course:
-            h.addWidget(QLabel(f"<span style='color:{color}'>●</span> {TL.course_label(courses, t) or '–'}"), 2)
-        h.addWidget(QLabel(t.category), 1)
-        h.addWidget(QLabel(self._fmt_due(t.due, tz)), 2)
+        title = QLabel(f"<s>{t.title}</s>" if t.is_done else t.title)
+        title.setStyleSheet("font-size: 16px; font-weight: 700; background: transparent;" + (" opacity: 0.6;" if t.is_done else ""))
+        h.addWidget(title, COLUMNS[0][1])
+        course = QLabel(TL.course_label(courses, t) or "-")
+        course.setStyleSheet(f"font-size: 15px; font-weight: 600; color: {color}; background: transparent;")
+        h.addWidget(course, COLUMNS[1][1])
+        h.addWidget(QLabel(t.category or "-"), COLUMNS[2][1])
+        h.addWidget(QLabel(self._fmt_due(t.due, tz)), COLUMNS[3][1])
         planned = sum(s.minutes for s in sessions if s.task_id == t.id and s.end > now)
-        time_text = plan_grid.fmt_minutes(t.remaining_minutes) + " left" + (f"<br>{plan_grid.fmt_minutes(planned)} planned" if planned else "") + (f"<br>{plan_grid.fmt_minutes(t.logged_minutes)} used" if t.logged_minutes else "")
-        h.addWidget(QLabel(time_text), 2)
+        left = (plan_grid.fmt_minutes(t.remaining_minutes) if t.remaining_minutes else "0 min") + " left"
+        need = QLabel(left)
+        if planned or t.logged_minutes:
+            need.setToolTip((f"{plan_grid.fmt_minutes(planned)} planned" if planned else "") + (" · " if planned and t.logged_minutes else "") + (f"{plan_grid.fmt_minutes(t.logged_minutes)} used" if t.logged_minutes else ""))
+        h.addWidget(need, COLUMNS[4][1])
         c = cushions.get(t.id)
         if c is not None and not t.is_done:
             pill = QLabel(_cushion_text(c.cushion_minutes))
-            pill.setStyleSheet(f"background: {plan_grid.LEVEL_COLORS[c.level]}; color: #ffffff; border-radius: 11px; padding: 1px 10px; font-size: 13px; font-weight: 700;")
+            pill.setAlignment(Qt.AlignCenter)
+            pill.setFixedHeight(24)
+            pill.setStyleSheet(f"background: {plan_grid.LEVEL_COLORS[c.level]}; color: #ffffff; border-radius: 12px; padding: 0 12px; font-size: 13px; font-weight: 700;")
             pill.setToolTip("the free time left before the deadline, after the work that is due by then")
-            h.addWidget(pill, 1)
+            cell = QWidget()
+            cl = QHBoxLayout(cell)
+            cl.setContentsMargins(0, 0, 0, 0)
+            cl.addWidget(pill)
+            cl.addStretch(1)
+            h.addWidget(cell, COLUMNS[5][1])
         else:
-            h.addWidget(QLabel(f"{t.start_ahead_days} days ahead" if t.start_ahead_days is not None else ""), 1)
+            h.addWidget(QLabel(f"{t.start_ahead_days} days ahead" if t.start_ahead_days is not None else ""), COLUMNS[5][1])
         menu = QToolButton()
         menu.setText("···")
         menu.setPopupMode(QToolButton.InstantPopup)
+        menu.setFixedWidth(30)
         menu.setStyleSheet("QToolButton { border: none; background: transparent; font-size: 16px; } QToolButton::menu-indicator { image: none; }")
         pop = QMenu(menu)
         pop.addAction("Edit Task…", lambda task=t: self.edit_task(task.id))
@@ -228,6 +348,7 @@ class TaskListPage(QWidget):
         pop.addAction("Delete Task…", lambda task=t: self.delete_task(task))
         menu.setMenu(pop)
         h.addWidget(menu)
+        frame.setFixedHeight(58)
         return frame
 
     def _done(self, task, on):
