@@ -1,4 +1,4 @@
-"""Prompts for the student's own AI chat (Claude, ChatGPT or Gemini): one prompt for each kind of page the app reads, built from the student's course. No Streamlit here.
+"""Prompts for the student's own AI chat (Claude, ChatGPT or Gemini): one prompt for each kind of page the app reads, built from the student's course. No Qt here.
 
 The pieces are in study/prompts/: `study_guide_rules.md` and `homework_exam_pages.md` (the style and the contents of the pages) and `app_format.md` (what the app needs to recognize a page: the file
 name, the section ids, the problem cards, the comment badges, the link texts). A prompt is the pieces that belong to one kind of page, with the course and the number filled in.

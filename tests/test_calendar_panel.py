@@ -3,15 +3,14 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from core import crud
 from planner import commit_store as cs
 from planner import freetime as F
 from planner import service, session_store as ss, store, task_store as ts, timeutil
 from planner.models import AwakeTimes
-from views import plan_grid as G
-from views import planner_ui
+from planner import plan_grid as G
+from planner import actions as planner_ui
 
 pytestmark = pytest.mark.usefixtures("fresh_data")
 NY = "America/New_York"
@@ -32,14 +31,6 @@ def due(days, hh=23, mm=59):
     return timeutil.to_utc(TODAY + timedelta(days=days), time(hh, mm), NY)
 
 
-def run(**state):
-    at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["page"] = "Calendar"
-    at.session_state["cal_view"] = "Week"
-    for k, v in state.items():
-        at.session_state[k] = v
-    at.run()
-    return at
 
 
 # ---------- free time in the grid ----------
@@ -63,28 +54,8 @@ def test_free_areas_are_drawn_behind_the_blocks_and_do_not_widen_the_grid():
 
 
 # ---------- the panel ----------
-def test_panel_lists_dragable_blocks_for_tasks_courses_activities_and_an_event():
-    t = G.Item  # (unused name kept short)
-    from planner import tasks as T
-    courses = {1: {"id": 1, "code": "AE 6765", "name": "Kinetics", "is_active": 1, "section": "courses", "color": "#336699", "category": None},
-               2: {"id": 2, "code": "OLD 1", "name": "Old", "is_active": 0, "section": "courses", "color": None, "category": None}}
-    task = T.Task(5, "HW <6>", 1, "Homework", datetime(2026, 9, 10, tzinfo=timezone.utc), 120)
-    report = F.CushionReport((F.Cushion(5, task.due, -30, 0, 30, task.due, F.RED),), (), True)
-    html = planner_ui.panel_html([task], courses, [{"id": 9, "name": "Gym", "color": "#0f766e"}], report, {5: 90})
-    for part in ('data-drag="event:0"', 'data-drag="course:1"', 'data-drag="activity:9"', "Custom Event", "AE 6765", "Gym"):
-        assert part in html
-    assert 'data-drag="task:' not in html and "HW" not in html                  # tasks are in the Task List, not in the panel
-    assert 'data-drag="course:2"' not in html                                  # a finished course is not offered
-    assert "No active courses." in planner_ui.panel_html([], {}, [], F.CushionReport((), (), False), {})
 
 
-def test_the_panel_is_on_the_page_and_free_time_can_be_hidden(seeded):
-    ts.add_task("HW 6", seeded, "Homework", due=due(3), estimate=120)
-    at = run()
-    html = " ".join(m.value for m in at.markdown)
-    assert 'data-drag="course:' in html and 'class="wk-free"' in html and not at.exception
-    at.toggle(key="cal_free").set_value(False); at.run()
-    assert 'class="wk-free"' not in " ".join(m.value for m in at.markdown)
 
 
 # ---------- dropping ----------
@@ -99,56 +70,14 @@ def test_how_long_a_dropped_study_session_is(seeded):
     assert planner_ui._drop_duration(small) == 30                                  # nothing left to plan: the minimum block
 
 
-def test_dropping_a_task_adds_a_manual_study_session_at_that_time(seeded):
-    tid = ts.add_task("HW 6", seeded, "Homework", due=due(4), estimate=90)
-    day = TODAY + timedelta(days=1)
-    at = run(cal_anchor=day)
-    at.text_input(key="cal_sink").set_value(f"drop|task:{tid}|{day.isoformat()}|600|1"); at.run()                  # 10:00
-    (s,) = ss.list_sessions()
-    local = timeutil.to_local(s.start, timeutil.zone(NY))
-    assert (s.task_id, local.strftime("%H:%M"), local.date(), s.minutes, s.source) == (tid, "10:00", day, 90, "manual") and not at.exception
 
 
-def test_dropping_a_task_onto_a_class_asks_before_placing(seeded):
-    tid = ts.add_task("HW 6", seeded, "Homework", due=due(4), estimate=60)
-    day = TODAY + timedelta(days=1)
-    cs.add_course_meeting(seeded, {day.weekday()}, time(10), time(11))
-    at = run(cal_anchor=day)
-    at.text_input(key="cal_sink").set_value(f"drop|task:{tid}|{day.isoformat()}|600|1"); at.run()
-    assert ss.list_sessions() == [] and any("Place It Anyway" in str(b.label) for b in at.button)                # nothing placed yet; the question is open
 
 
-def test_dropping_the_custom_event_block_opens_the_event_form_and_a_course_block_the_weekly_time_form(seeded):
-    day = TODAY + timedelta(days=1)
-    at = run(cal_anchor=day)
-    at.text_input(key="cal_sink").set_value(f"drop|event:0|{day.isoformat()}|840|1"); at.run()
-    assert not at.exception and at.button(key="cr_add_event") is not None and at.text_input(key="cr_title") is not None
-    at = run(cal_anchor=day)
-    at.text_input(key="cal_sink").set_value(f"drop|course:{seeded}|{day.isoformat()}|660|2"); at.run()
-    assert not at.exception
-    assert at.multiselect(key=f"mt2_days_course_{seeded}").value == [day.weekday()]                  # the day it was dropped on is ticked
-    assert at.button(key=f"mt2_save_course_{seeded}") is not None
-    assert planner_ui.save_meeting("course", seeded, [day.weekday(), (day.weekday() + 2) % 7], time(11), time(12, 15)) is None
-    meetings = crud.list_meetings(seeded)
-    assert len(meetings) == 1 and set(meetings[0]["days"].split(",")) == {str(day.weekday()), str((day.weekday() + 2) % 7)} and meetings[0]["start_time"] == "11:00"
 
 
-def test_dropping_an_activity_block_adds_its_weekly_time(seeded):
-    aid = cs.add_activity("Gym")
-    day = TODAY + timedelta(days=1)
-    at = run(cal_anchor=day)
-    at.text_input(key="cal_sink").set_value(f"drop|activity:{aid}|{day.isoformat()}|1080|1"); at.run()
-    assert not at.exception and at.button(key=f"mt2_save_activity_{aid}") is not None
-    assert planner_ui.save_meeting("activity", aid, [day.weekday()], time(18), time(19)) is None
-    series = [s for s in cs.load_series() if s.kind == "activity"]
-    assert len(series) == 1 and series[0].meetings[0].days == frozenset({day.weekday()}) and series[0].meetings[0].start == time(18)
 
 
-def test_bad_drops_are_ignored(seeded):
-    at = run()
-    for text in ("drop|task:9999|2026-01-01|600|1", "drop|nonsense|2026-01-01|600|1", "drop|task:1|not-a-date|600|1", "drop|course:abc|2026-01-01|600|1", "drop|task:1|2026-01-01|x|1"):
-        at.text_input(key="cal_sink").set_value(text); at.run()
-        assert not at.exception, text
 
 
 def test_a_weekly_time_that_makes_no_sense_is_refused_with_the_reason(seeded):

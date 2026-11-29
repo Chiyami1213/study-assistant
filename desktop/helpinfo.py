@@ -91,24 +91,23 @@ FAQ = [
     ("How do I install or update Study Assistant?",
      "**Windows:** download the Windows installer zip from the [Releases page](" + REPO_URL + "/releases), extract it, and run *Install Study Assistant.exe*. "
      "If Study Assistant is already installed, the installer offers to update it, to uninstall the older version first, or to keep both. Your files are never replaced.\n\n"
-     "**macOS:** download the macOS disk image (`.dmg`), open it and drag *Study Assistant* into *Applications*. To update, drag the new one over the old one and choose Replace."),
+     "There is no version for a Mac yet."),
     ("Windows or my antivirus warns about the app",
      "A new, unsigned app can trigger *Windows protected your PC* (SmartScreen) or an antivirus warning. It is a false alarm: choose *More info*, then *Run anyway*, "
-     "or allow the app in your antivirus. On a Mac, if it says the app cannot be opened because the developer cannot be verified, right-click (or Control-click) "
-     "the app, choose *Open*, then *Open* again. You only need to do this once."),
+     "or allow the app in your antivirus."),
     ("Where are my files?",
      "Everything you add (the Library, notes, grades, settings, backups) is kept apart from the program, so updating or reinstalling never touches it. "
-     "On Windows it is in `%APPDATA%\\Study Assistant`; on a Mac it is in `~/Library/Application Support/Study Assistant`. On this computer: `{files}`."),
+     "On Windows it is in `%APPDATA%\\Study Assistant`. On this computer: `{files}`."),
     ("How do I back up my files or move them to another computer?",
      "Settings > Backup keeps a copy of your Library. *Export My Files* makes one zip of your files; on the other computer install Study Assistant and use *Import* in the same place."),
-    ("The window says Connection error, or stopped responding",
-     "Close the window and open Study Assistant again; your files are safe. The installed app keeps a log in the `logs` folder of your data folder: include its last lines when you report the problem."),
+    ("The window closed or stopped responding",
+     "Open Study Assistant again; your files are safe. The app keeps a log in the `logs` folder of your data folder (`crash.log` says where a hard crash happened): include its last lines when you report the problem."),
     ("Keyboard shortcuts",
-     "F2 saves a screenshot, F5 refreshes the page, F11 turns full screen on and off, **m** hides the menu bar, and with the menu bar shown a letter opens a page. "
-     "On a Mac laptop hold the **fn** key with F2, F5 and F11 (or turn on *Use F1, F2, etc. keys as standard function keys* in System Settings). All of them are listed under Keyboard Shortcuts above."),
+     "F2 saves a screenshot, F11 turns full screen on and off (Esc leaves it), and in the reader of homework and exam files d, p, h, e and Ctrl + Z draw, highlight, erase and undo. "
+     "All the keys that can be changed are listed under Keyboard Shortcuts above."),
     ("How do I uninstall it?",
      "**Windows:** Settings > Apps > Installed apps > Study Assistant > Uninstall. It asks whether to keep your files (the default) or remove everything. "
-     "**macOS:** drag *Study Assistant* from Applications to the Bin. Your files stay in the data folder until you delete it."),
+     "Your files stay in the data folder until you delete it."),
 ]
 
 

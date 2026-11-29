@@ -36,13 +36,12 @@ side, and let the app keep track of deadlines, grades and outlines. It runs on y
 
 ## Under the hood
 
-- **Stack:** Python with [Streamlit](https://streamlit.io) for the pages, SQLite for the data, [pywebview](https://pywebview.flowrl.com) for the desktop window, PyMuPDF and pypdf for PDFs, Pillow and pillow-heif for images (`requirements.txt`).
-- **Folders:** `core/` the database, queries and settings; `library/` file details, covers, naming, merge and outlines; `study/` notes, quizzes, equation sheets, errata and the PDF reader; `planner/` the study planner
-  (its scheduling logic is pure Python with no database or UI, so it is easy to test); `views/` every page; `datafiles/` backup, export and import; `desktop/` the screenshot, folder picker and help; `tools/` the build scripts and the installer.
+- **Stack:** Python with [PySide6](https://doc.qt.io/qtforpython-6/) (Qt) for every window, SQLite for the data, PyMuPDF and pypdf for PDFs, Pillow and pillow-heif for images (`requirements.txt`).
+- **Folders:** `core/` the database, queries and settings; `library/` file details, covers, naming, import, merge and outlines; `study/` notes, quizzes, equation sheets, errata and the tutorial; `planner/` the study planner
+  (its scheduling logic is pure Python with no database or UI, so it is easy to test); `qtui/` every page, window and dialog; `datafiles/` backup, export and import; `desktop/` help and report; `tools/` the build scripts and the installer; `tests/`.
 - **Your data is kept apart from the program:** the database and your files live in a data folder in your user profile, so updating or reinstalling never touches them.
-- **Packaging:** PyInstaller builds the Windows app, and `tools/installer.py` is a tkinter setup wizard (update, uninstall or keep both versions, shortcuts, an uninstaller). On a Mac, `tools/build_mac.py` builds an app and a disk image.
-- **CI:** `.github/workflows/build-macos.yml` builds the Apple Silicon and Intel disk images when a release is published, starts each built app to check it answers, and attaches the images and their SHA-256 files to the release.
-- **Tests:** 743 tests in 40 files (`python -m pytest`), run against a temporary data folder, never the real one.
+- **Packaging:** PyInstaller builds the Windows app, and `tools/installer.py` is a tkinter setup wizard (update, uninstall or keep both versions, shortcuts, an uninstaller). There is no Mac build yet.
+- **Tests:** about 700 tests in 40 files (`python -m pytest`), run against a temporary data folder, never the real one.
 
 ## How it was built
 
@@ -56,25 +55,21 @@ you share must be shared with its source under the same license. The software it
 
 ## Get it
 
-- **Choose your computer** and follow its steps (the download is on the [Releases](https://github.com/Chiyami1213/study-assistant/releases) page):
-  - **Windows 10 or 11:** [install on Windows](docs/INSTALL.md#install-on-windows-10-or-11)
-  - **Mac with Apple silicon** (M1 or newer) or **Mac with an Intel processor:** [install on a Mac](docs/INSTALL.md#install-on-a-mac), which also shows how to tell which Mac you have
-  - Not sure? [Choose your device](docs/INSTALL.md#choose-your-device)
-- Your antivirus, Windows SmartScreen or macOS may warn about the app: **Study Assistant does not contain a virus** (see the note on the Install tab).
-- **Check your download (optional):** every release has a `SHA256SUMS.txt` with the fingerprint of the file. In PowerShell run `Get-FileHash <file>` (on a Mac `shasum -a 256 <file>`); if the result equals the
-  line in the checksum file, the file is exactly the one published here. The Windows zip is checked against `SHA256SUMS.txt`; each Mac disk image has its own file,
-  `SHA256SUMS-macOS-Apple-Silicon.txt` or `SHA256SUMS-macOS-Intel.txt`.
+- **Windows 10 or 11:** download `StudyAssistant-<version>-Windows-Installer.zip` from the [Releases](https://github.com/Chiyami1213/study-assistant/releases) page and follow [install on Windows](docs/INSTALL.md#install-on-windows-10-or-11). There is no Mac version at the moment.
+- Your antivirus or Windows SmartScreen may warn about the app: **Study Assistant does not contain a virus** (see the note on the Install tab).
+- **Check your download (optional):** every release has a `SHA256SUMS.txt` with the fingerprint of the file. In PowerShell run `Get-FileHash <file>`; if the result equals the line in the checksum file, the file is exactly the one published here.
 - Problems, questions or ideas: the [Help](docs/HELP.md) tab, or Settings > Report an Issue inside the app.
 
 ## Help
 
-Questions about installing, antivirus warnings, your files, backups, shortcuts and connection problems are answered on the [Help tab](docs/HELP.md).
+Questions about installing, antivirus warnings, your files, backups and shortcuts are answered on the [Help tab](docs/HELP.md).
 
 ## What's new
 
 **1.2.0**
-- **A native window.** Study Assistant now runs as a native desktop program (Qt) instead of a web page in a window: faster to open and to move around in, with the same data folder as before. Native: the menu, Home, Calendar (week, day, month, auto-plan) and Task List, Library with a PDF reader, Note Reader (up to three windows, highlights kept), Courses, Quiz and Settings. The few parts that are not native yet (the course tree, merging, the syllabus and outline editors, dragging blocks in the Calendar and the tutorial) open inside the same window.
-- Install it with `StudyAssistant-Native-1.2.0-Windows-Installer.zip`; `python run_qt.py` starts it from the source.
+- **A native program.** Study Assistant is now a native desktop program (Qt) instead of a web page in a window: it opens and moves faster, works the same on every device, and uses the same data folder as before. Every page is native, including the Calendar with dragging, resizing and dropping, the PDF reader with drawing, helpers and grade pages beside the paper, the tree of knowledge, merging courses, the syllabus and outline editors, the tour and all of Settings.
+- **Exam countdown on Home** in the course's color (midterms from 2 weeks, finals from 3 weeks before the first final, set in Settings > Home) and the days to the last lecture; a **Not Graded** list in the Homework tab; a **quiz check** whenever a study guide is replaced.
+- Install it with `StudyAssistant-1.2.0-Windows-Installer.zip`; `python run.py` starts it from the source. The Mac builds stopped with the web interface (the last one is 1.1.3).
 
 **1.1.3**
 - **Up to four quizzes for every chapter** in the course Quiz tab: conceptual questions, a timed speed round, guided numerical practice and a closed-book round of equations to write from memory, taken separately and counted together in the chapter's total. Guides may have any mix of them.

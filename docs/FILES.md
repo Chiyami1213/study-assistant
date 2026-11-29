@@ -6,8 +6,7 @@
 
 ## Where your files go
 
-Everything you add (database, settings, imported PDFs and notes, covers, photos, drawings) is kept in `%APPDATA%\Study Assistant` on Windows and in
-`~/Library/Application Support/Study Assistant` on a Mac, created empty on first run. Imports are always copies; your original files are never changed or deleted.
+Everything you add (database, settings, imported PDFs and notes, covers, photos, drawings) is kept in `%APPDATA%\Study Assistant` on Windows and in, created empty on first run. Imports are always copies; your original files are never changed or deleted.
 
 ## Backup and moving to another computer
 

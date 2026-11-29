@@ -1,0 +1,114 @@
+"""Native Settings, the sections after Home: planner setup, backup folders, report, danger zone, shortcuts."""
+import os
+
+import pytest
+
+pytest.importorskip("PySide6")
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+@pytest.fixture
+def more(qapp, fresh_data):
+    from qtui import theme
+    from qtui.pages.settings_more import MoreSettings
+    return MoreSettings(theme.colors(system_dark=True))
+
+
+def test_every_section_has_a_heading_for_the_top_bar(more):
+    from qtui.pages.settings_more import SECTIONS
+    assert list(more.headings) == SECTIONS
+
+
+def test_planner_setup_is_saved_and_a_bad_one_is_refused(more):
+    from PySide6.QtCore import QTime
+    from planner import store
+    more.block.setValue(45)
+    more.wake[0].setTime(QTime(7, 30))
+    more.bed[0].setTime(QTime(22, 15))
+    more._save_planner()
+    assert "saved" in more.planner_msg.text()
+    cfg = store.load_config()
+    assert cfg.min_block_minutes == 45 and cfg.awake.for_weekday(0).wake.hour == 7 and cfg.awake.for_weekday(0).bed.minute == 15
+    more.wake[1].setTime(QTime(23, 0))                                   # wake after bed: nothing is saved
+    more.bed[1].setTime(QTime(8, 0))
+    more.block.setValue(60)
+    more._save_planner()
+    assert store.load_config().min_block_minutes == 45 and more.planner_msg.text() != "Planner setup saved."
+
+
+def test_backup_folders_are_kept_and_a_missing_one_is_warned_about(more, tmp_path):
+    from core import settings
+    more.backup_dir.setText(str(tmp_path / "bk"))
+    more.backup_dir.editingFinished.emit()
+    more.sources.setPlainText(str(tmp_path) + "\n" + str(tmp_path / "nowhere"))
+    cfg = settings.get_backup()
+    assert cfg["dir"] == str(tmp_path / "bk") and cfg["sources"] == [str(tmp_path), str(tmp_path / "nowhere")]
+    assert not more.bad_sources.isHidden() and "nowhere" in more.bad_sources.text()
+
+
+def test_the_report_needs_a_summary_and_details_and_shows_a_preview(more):
+    assert not more.open_btn.isEnabled()
+    more.summary.setText("The quiz page stays empty")
+    more.details.setPlainText("I opened Quiz and nothing showed.")
+    assert more.open_btn.isEnabled()
+    assert "The quiz page stays empty" in more._title and "nothing showed" in more.preview_body.toPlainText()
+
+
+def test_clear_library_needs_the_words_typed(more):
+    assert not more.clear_btn.isEnabled()
+    more.clear_confirm.setText("clear library")
+    assert not more.clear_btn.isEnabled()
+    more.clear_confirm.setText("CLEAR LIBRARY")
+    assert more.clear_btn.isEnabled()
+
+
+def test_the_settings_page_jumps_to_a_section(qapp, fresh_data):
+    from qtui import theme
+    from qtui.pages.settings_page import SettingsPage
+    page = SettingsPage(theme.colors(system_dark=True))
+    page.resize(1000, 500)
+    page.show()
+    qapp.processEvents()
+    page.jump("About")
+    assert page.verticalScrollBar().value() > 0
+    assert "Appearance" in page.headings and "Backup" in page.more.headings
+
+
+def test_the_reader_keys_are_saved_checked_and_reset(more):
+    from core import settings
+    more.key_edits["pen"].setText("x")
+    assert settings.get_keys()["reader"]["pen"] == "x"
+    more.key_edits["undo"].setText("not a key")
+    assert not more.key_note.isHidden() and settings.get_keys()["reader"]["undo"] == "ctrl+z"          # a wrong one is not saved
+    more.key_edits["undo"].setText("ctrl+z")
+    more.key_edits["eraser"].setText("x")                                                                  # the same key twice is warned about
+    assert "same key" in more.key_note.text()
+    more._keys_reset()
+    assert settings.get_keys()["reader"]["pen"] == "p" and more.key_edits["pen"].text() == "p"
+
+
+def test_the_reader_obeys_the_drawing_keys(qapp, fresh_data):
+    from core import crud
+    from core.database import DATA_DIR
+    import pymupdf
+    from qtui.pages.pdf_page import PdfPage
+    folder = DATA_DIR / "pdfs"
+    folder.mkdir(exist_ok=True)
+    doc = pymupdf.open()
+    doc.new_page()
+    doc.save(str(folder / "k.pdf"))
+    cid = crud.add_course("AE 1", "C", "F", 0, "Active")
+    bid = crud.add_book("HW 1", None, None, "pdfs/k.pdf", 1, [cid], "Homework")
+    page = PdfPage()
+    page.open(crud.get_book(bid))
+    page._key("d")
+    assert page.canvas.tool == "pen"
+    page._key("h")
+    assert page.canvas.tool == "hl"
+    page._key("e")
+    assert page.canvas.tool == "eraser"
+    page._key("esc")
+    assert page.canvas.tool is None
+    page._key("p")
+    page._key("d")                                                                                          # draw again turns drawing off
+    assert page.canvas.tool is None

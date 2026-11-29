@@ -1,15 +1,16 @@
 """The Task List (native): every task in one list, by course, grouped and sorted, with a check to mark it done (the homework or exam of Home follows), the time left and the cushion before the deadline.
-Importing tasks from a syllabus or a calendar and the default estimates are still on the classic page."""
+Importing tasks from a syllabus or a calendar and the default estimates are in `qtui/import_dialogs.py` and `qtui/planner_dialogs.py`."""
 from datetime import datetime, timezone
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget)
 
 from core import crud, settings
-from planner import linkdone, service, session_store, store as planner_store, task_store, timeutil
+from planner import linkdone, service, session_store, store as planner_store, task_store, timeutil, track_store
+from planner.models import PlannerError
 from planner import tasklist as TL
 from qtui.task_dialogs import TaskDialog
-from views import plan_grid
+from planner import plan_grid
 
 
 def _clear(layout):
@@ -66,17 +67,36 @@ class TaskListPage(QWidget):
         self.search.textChanged.connect(lambda t: self._set("query", t))
         add = QPushButton("Add New Task")
         add.setObjectName("primary")
+        add.setMinimumWidth(140)
         add.clicked.connect(self.add_task)
-        for w in (self.group_box, self.sort_box, self.desc_btn, self.search, add):
-            head.addWidget(w)
+        more = QToolButton()
+        more.setText("Import and Defaults")
+        more.setProperty("tour", "tk_import")
+        more.setPopupMode(QToolButton.InstantPopup)
+        more.setCursor(Qt.PointingHandCursor)
+        more.setStyleSheet("QToolButton { border: 1px solid rgba(128,128,128,0.5); border-radius: 8px; padding: 7px 16px; } QToolButton::menu-indicator { image: none; }")
+        menu = QMenu(more)
+        menu.addAction("Import From Syllabus…", self.import_syllabus)
+        menu.addAction("Import From Calendar…", self.import_calendar)
+        menu.addSeparator()
+        menu.addAction("Default Estimates…", self.default_estimates)
+        more.setMenu(menu)
+        for combo in (self.group_box, self.sort_box):
+            combo.setMinimumWidth(150)
+        head.addWidget(add)
         main.addLayout(head)
+        tools = QHBoxLayout()
+        for w in (self.group_box, self.sort_box, self.desc_btn, self.search, more):
+            tools.addWidget(w)
+        tools.addStretch(1)
+        main.addLayout(tools)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
         self.body = QWidget()
         self.body.setObjectName("page")
         self.lay = QVBoxLayout(self.body)
-        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setContentsMargins(0, 0, 14, 0)
         self.lay.setSpacing(4)
         self.scroll.setWidget(self.body)
         main.addWidget(self.scroll, 1)
@@ -143,7 +163,7 @@ class TaskListPage(QWidget):
         shown = TL.sort_tasks(TL.filter_tasks(tasks, courses, self.which, self.query, False), self.sort, self.desc, courses, {k: v.cushion_minutes for k, v in cushions.items()})
         finished = TL.sort_tasks([t for t in TL.filter_tasks(tasks, courses, self.which, self.query, True) if t.is_done], "Due Date", True, courses)
         if not shown and not finished:
-            self.lay.addWidget(QLabel("No tasks here. Add one with Add New Task, or read them from a course syllabus on the classic page." if not tasks else "No task matches."))
+            self.lay.addWidget(QLabel("No tasks here. Add one with Add New Task, or read them from a course syllabus with Import and Defaults." if not tasks else "No task matches."))
         prefs = settings.get_block_colors()
         for heading, rows in TL.group_tasks(shown, self.group, courses, tz, timeutil.local_day(now, tz)):
             if heading:
@@ -189,7 +209,7 @@ class TaskListPage(QWidget):
         c = cushions.get(t.id)
         if c is not None and not t.is_done:
             pill = QLabel(_cushion_text(c.cushion_minutes))
-            pill.setStyleSheet(f"background: {plan_grid.LEVEL_COLORS[c.level]}; color: #ffffff; border-radius: 10px; padding: 1px 10px; font-weight: 600;")
+            pill.setStyleSheet(f"background: {plan_grid.LEVEL_COLORS[c.level]}; color: #ffffff; border-radius: 11px; padding: 1px 10px; font-size: 13px; font-weight: 700;")
             pill.setToolTip("the free time left before the deadline, after the work that is due by then")
             h.addWidget(pill, 1)
         else:
@@ -200,6 +220,9 @@ class TaskListPage(QWidget):
         menu.setStyleSheet("QToolButton { border: none; background: transparent; font-size: 16px; } QToolButton::menu-indicator { image: none; }")
         pop = QMenu(menu)
         pop.addAction("Edit Task…", lambda task=t: self.edit_task(task.id))
+        start = pop.addAction("Start Timer", lambda task=t: self.start_timer(task.id))
+        start.setEnabled(track_store.running_timer() is None and not t.is_done)
+        pop.addAction("Log Time…", lambda task=t: self.log_time(task.id))
         if planned:
             pop.addAction("Remove Planned Sessions", lambda task=t: self._unplan(task.id))
         pop.addAction("Delete Task…", lambda task=t: self.delete_task(task))
@@ -229,6 +252,43 @@ class TaskListPage(QWidget):
             task_store.delete_task(task.id)
             self.refresh()
             self.changed.emit()
+
+    def start_timer(self, task_id):
+        try:
+            service.start_timer(task_id)
+        except PlannerError as e:
+            QMessageBox.warning(self.window(), "Timer", str(e))
+            return
+        self.refresh()
+        self.changed.emit()
+
+    def log_time(self, task_id):
+        from qtui.planner_dialogs import LogTimeDialog
+        dlg = LogTimeDialog(task_id, self.window())
+        dlg.exec()
+        if dlg.changed:
+            self.refresh()
+            self.changed.emit()
+
+    def import_syllabus(self):
+        from qtui.import_dialogs import SyllabusImportDialog
+        dlg = SyllabusImportDialog(self.window())
+        dlg.exec()
+        if dlg.changed:
+            self.refresh()
+            self.changed.emit()
+
+    def import_calendar(self):
+        from qtui.import_dialogs import CalendarImportDialog
+        dlg = CalendarImportDialog(self.window())
+        dlg.exec()
+        if dlg.changed:
+            self.refresh()
+            self.changed.emit()
+
+    def default_estimates(self):
+        from qtui.planner_dialogs import DefaultsDialog
+        DefaultsDialog(self.window()).exec()
 
     def _unplan(self, task_id):
         service.unplan_task(task_id)

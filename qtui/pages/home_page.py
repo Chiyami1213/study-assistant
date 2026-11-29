@@ -1,13 +1,15 @@
-"""Home (native): the week of the term, the progress of each course, the work that is due next (a check marks it done, in the Task List too) and what was completed lately.
-The getting-started tutorial is still the classic page's (a button opens it there)."""
+"""Home (native): the getting-started checklist of a new student, the week of the term, the countdown tiles of the exams, the progress of each course, the work that is due next (a check marks it
+done, in the Task List too) and what was completed lately. The checklist starts the guided tour (`qtui/tour.py`)."""
 from datetime import date
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QTimer, Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 from core import crud, settings
 from library import homedata as hd
+from qtui import icons
 from qtui.flow import FlowLayout
+from study import tutorialdata as TD
 
 PILL = {"late": "#d64545", "open": "#3b82f6"}
 
@@ -26,7 +28,7 @@ def _clear(layout):
 
 class HomePage(QWidget):
     course_requested = Signal(int)
-    classic_requested = Signal(str)
+    tutorial_requested = Signal(object)                    # the step of the checklist to start the tour from, or None for the welcome
     changed = Signal()
 
     def __init__(self):
@@ -34,16 +36,16 @@ class HomePage(QWidget):
         self.setObjectName("page")
         self.open_completed = False
         root = QVBoxLayout(self)
-        root.setContentsMargins(40, 28, 40, 16)
+        root.setContentsMargins(40, 76, 40, 16)
         top = QHBoxLayout()
         title = QLabel("Home")
         title.setObjectName("h1")
         top.addWidget(title)
         top.addStretch(1)
-        tut = QPushButton("Show the Tutorial")
-        tut.setToolTip("the getting-started tutorial (classic page)")
-        tut.clicked.connect(lambda: self.classic_requested.emit("tutorial"))
-        top.addWidget(tut)
+        self.tut = QPushButton("Show the Tutorial")
+        self.tut.setToolTip("the getting-started checklist and the guided tour")
+        self.tut.clicked.connect(self._reopen_tutorial)
+        top.addWidget(self.tut)
         root.addLayout(top)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -51,7 +53,7 @@ class HomePage(QWidget):
         self.body = QWidget()
         self.body.setObjectName("page")
         self.lay = QVBoxLayout(self.body)
-        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setContentsMargins(0, 0, 14, 0)
         self.lay.setSpacing(10)
         self.scroll.setWidget(self.body)
         root.addWidget(self.scroll, 1)
@@ -62,21 +64,126 @@ class HomePage(QWidget):
         lab.setObjectName("h2")
         return lab
 
+    def _reopen_tutorial(self):
+        settings.set_tutorial(mode="active", welcomed=True)
+        self.refresh()
+
+    def _welcome(self):
+        box = QMessageBox(self.window())
+        box.setWindowTitle("Welcome to Study Assistant")
+        box.setText("Study Assistant keeps your courses, files, notes, homework and study schedule in one place. A short guided tour shows you where to click for the first things to do; "
+                    "it takes a few minutes, and the checklist on this page ticks each step off when you have done it.\n\nYou can skip it now and start it again later from Home or Settings > Help.")
+        start = box.addButton("Start the Tour", QMessageBox.AcceptRole)
+        skip = box.addButton("Skip the Tutorial", QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is start:
+            self.tutorial_requested.emit(None)
+        elif box.clickedButton() is skip:
+            settings.set_tutorial(mode="dismissed")
+            self.refresh()
+
+    def _checklist(self):
+        """The getting-started checklist: a chain of seven steps with a tick for each one that is done (counted from the student's own data), and a Show Me button for each."""
+        state = TD.ensure_state()
+        self.tut.setVisible(state.get("mode") != "active")
+        if state.get("mode") != "active":
+            return
+        if not state.get("welcomed"):
+            settings.set_tutorial(welcomed=True)
+            QTimer.singleShot(0, self._welcome)
+        flags = TD.done_flags(TD.facts())
+        done = sum(flags.values())
+        card = QFrame()
+        card.setObjectName("card")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(16, 12, 16, 14)
+        head = QHBoxLayout()
+        title = QLabel("Getting Started")
+        title.setObjectName("h2")
+        head.addWidget(title, 1)
+        tour, skip = QPushButton("Start the Tour"), QPushButton("Close Tutorial")
+        tour.setObjectName("primary")
+        tour.setToolTip("the guided tour: it shows you where to click")
+        skip.setToolTip("hide this checklist; it can be shown again from home or in settings > help")
+        tour.clicked.connect(lambda: self.tutorial_requested.emit(None))
+        skip.clicked.connect(self._skip)
+        head.addWidget(tour)
+        head.addWidget(skip)
+        cl.addLayout(head)
+        first_open = next((k for k, *_ in TD.STEPS if not flags[k]), None)
+        chain = QHBoxLayout()
+        for n, (key, _title, _why, _button, short) in enumerate(TD.STEPS, 1):
+            state_ = "done" if flags[key] else "now" if key == first_open else "todo"
+            color = {"done": "#2e9e5b", "now": "#3b82f6", "todo": "#6b7280"}[state_]
+            dot = QLabel("✓" if state_ == "done" else str(n))
+            dot.setAlignment(Qt.AlignCenter)
+            dot.setFixedSize(26, 26)
+            dot.setStyleSheet(f"background: {color}; color: #ffffff; border-radius: 13px; font-weight: 700;")
+            name = QLabel(short)
+            name.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: 600; background: transparent;")
+            col = QVBoxLayout()
+            col.setSpacing(2)
+            col.addWidget(dot, 0, Qt.AlignHCenter)
+            col.addWidget(name, 0, Qt.AlignHCenter)
+            chain.addLayout(col)
+            if n < len(TD.STEPS):
+                line = QFrame()
+                line.setFixedHeight(2)
+                line.setStyleSheet(f"background: {'#2e9e5b' if flags[key] else '#6b7280'}; border: none;")
+                chain.addWidget(line, 1)
+        cl.addLayout(chain)
+        count = QLabel(f"{done} of {len(TD.STEPS)} steps done")
+        count.setObjectName("muted")
+        cl.addWidget(count)
+        for number, (key, step_title, why, button, _short) in enumerate(TD.STEPS, 1):
+            row = QHBoxLayout()
+            mark = QLabel("✓" if flags[key] else str(number))
+            mark.setAlignment(Qt.AlignCenter)
+            mark.setFixedSize(24, 24)
+            mark.setStyleSheet(f"background: {'#2e9e5b' if flags[key] else 'rgba(128,128,128,0.35)'}; color: #ffffff; border-radius: 12px; font-weight: 700;")
+            text = QLabel(f"<b>{step_title}</b>" + (" · done" if flags[key] else "") + f"<br><span style='font-size:12px'>{why}</span>")
+            text.setWordWrap(True)
+            go = QPushButton("Show Me" if not flags[key] else "Show Me Again")
+            go.setToolTip(button.lower())
+            if key == first_open:
+                go.setObjectName("primary")
+            go.clicked.connect(lambda _=False, k=key: self.tutorial_requested.emit(k))
+            row.addWidget(mark)
+            row.addWidget(text, 1)
+            row.addWidget(go)
+            cl.addLayout(row)
+        if done == len(TD.STEPS):
+            ok = QLabel("Everything is set up. Open the Note Reader to read your guides next to their slides, and use Home to see what is due.")
+            ok.setStyleSheet("color: #3fb870; background: transparent;")
+            ok.setWordWrap(True)
+            close = QPushButton("Close Tutorial")
+            close.setObjectName("primary")
+            close.clicked.connect(self._skip)
+            cl.addWidget(ok)
+            cl.addWidget(close, 0, Qt.AlignLeft)
+        self.lay.addWidget(card)
+
+    def _skip(self):
+        settings.set_tutorial(mode="dismissed")
+        self.refresh()
+
     def refresh(self):
         _clear(self.lay)
         today = date.today()
+        self._checklist()
         if settings.semester_set():
             row = QHBoxLayout()
             for big, small in hd._term_stats(today):
                 box = QFrame()
-                box.setObjectName("card")
+                box.setObjectName("statchip")
                 bl = QVBoxLayout(box)
-                bl.setContentsMargins(16, 8, 16, 8)
+                bl.setContentsMargins(18, 10, 18, 10)
+                bl.setSpacing(0)
                 b = QLabel(big)
-                b.setStyleSheet("font-size: 22px; font-weight: 700; background: transparent;")
+                b.setStyleSheet("font-size: 26px; font-weight: 700; background: transparent;")
                 bl.addWidget(b)
                 s = QLabel(small)
-                s.setObjectName("muted")
+                s.setStyleSheet("font-size: 12px; font-weight: 600; background: transparent;")
                 bl.addWidget(s)
                 row.addWidget(box)
             row.addStretch(1)
@@ -98,11 +205,12 @@ class HomePage(QWidget):
                 bl = QVBoxLayout(box)
                 bl.setContentsMargins(16, 8, 16, 8)
                 b = QLabel(f["big"])
-                b.setStyleSheet("font-size: 22px; font-weight: 700; background: transparent; color: #ffffff;")
+                b.setStyleSheet("font-size: 26px; font-weight: 700; background: transparent; color: #ffffff;")
                 bl.addWidget(b)
+                bl.setSpacing(0)
                 for text in (f["small"], f["when"]):
                     s = QLabel(text)
-                    s.setStyleSheet("background: transparent; color: rgba(255, 255, 255, 0.88);")
+                    s.setStyleSheet("font-size: 12px; font-weight: 600; background: transparent; color: rgba(255, 255, 255, 0.88);")
                     bl.addWidget(s)
                 row.addWidget(box)
             self.lay.addWidget(holder)
@@ -116,10 +224,12 @@ class HomePage(QWidget):
         cols = QHBoxLayout()
         cols.setSpacing(30)
         left, right = QVBoxLayout(), QVBoxLayout()
+        left.setSpacing(2)
         left.addWidget(self._h("Progress"))
         for c, done, total in hd.progress(courses, homework):
             text = f"{c['code']}: {c['name']} · {done}/{total} homework" if total else f"{c['code']}: {c['name']} · no homework yet"
             lab = QLabel(text)
+            lab.setStyleSheet("font-size: 14px; font-weight: 600;")
             lab.setCursor(Qt.PointingHandCursor)
             lab.mousePressEvent = lambda e, cid=c["id"]: self.course_requested.emit(cid)
             bar = QProgressBar()
@@ -129,14 +239,26 @@ class HomePage(QWidget):
             bar.setFixedHeight(8)
             left.addWidget(lab)
             left.addWidget(bar)
+            left.addSpacing(16)
         left.addStretch(1)
         right.addWidget(self._h("Upcoming Work"))
         items = hd.upcoming_items(courses, homework, today)
         if not items:
             right.addWidget(QLabel("Nothing due. Enjoy the free time."))
         else:
-            for day, time, title, kind, c, covers, item_id in items[:hd.SHOWN]:
-                right.addWidget(self._item(day, time, title, kind, c, covers, item_id, today))
+            box = QFrame()                                                     # one box with a thin line between the rows, as the old page drew it
+            box.setObjectName("box")
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(0, 0, 0, 0)
+            bl.setSpacing(0)
+            shown = items[:hd.SHOWN]
+            for n, (day, time, title, kind, c, covers, item_id) in enumerate(shown):
+                bl.addWidget(self._item(day, time, title, kind, c, covers, item_id, today))
+                if n < len(shown) - 1:
+                    line = QFrame()
+                    line.setObjectName("rowline")
+                    bl.addWidget(line)
+            right.addWidget(box)
             if len(items) > hd.SHOWN:
                 more = QLabel(f"{len(items) - hd.SHOWN} more in the Calendar and on each course page.")
                 more.setObjectName("muted")
@@ -151,9 +273,8 @@ class HomePage(QWidget):
     def _item(self, day, time, title, kind, course, covers, item_id, today):
         label, css = hd._countdown(day, today)
         frame = QFrame()
-        frame.setObjectName("card")
         h = QHBoxLayout(frame)
-        h.setContentsMargins(14, 8, 10, 8)
+        h.setContentsMargins(18, 14, 14, 14)
         col = QVBoxLayout()
         col.setSpacing(2)
         name = QLabel(f"<b>{title}</b>")
@@ -163,11 +284,13 @@ class HomePage(QWidget):
         meta = QHBoxLayout()
         color = crud.course_color(course)
         chip = QLabel(crud.show_code(course["code"]) or course["name"])
-        chip.setStyleSheet(f"background: {color}; color: #ffffff; border-radius: 9px; padding: 1px 9px; font-size: 11px; font-weight: 600;")
+        chip.setStyleSheet(f"background: {color}; color: #ffffff; border-radius: 10px; padding: 0 10px; font-size: 12px; font-weight: 700;")
+        chip.setFixedHeight(20)
         meta.addWidget(chip)
         if kind != "Homework":
             k = QLabel(kind)
-            k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 9px; padding: 1px 8px; font-size: 11px;")
+            k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 10px; padding: 0 9px; font-size: 12px;")
+            k.setFixedHeight(20)
             meta.addWidget(k)
         when = QLabel(hd._when(day, time))
         when.setObjectName("muted")
@@ -180,10 +303,13 @@ class HomePage(QWidget):
             col.addWidget(c)
         h.addLayout(col, 1)
         pill = QLabel(label)
-        pill.setStyleSheet(f"border: 1px solid {PILL[css]}; color: {PILL[css]}; border-radius: 10px; padding: 1px 10px; font-size: 12px;")
+        pill.setStyleSheet(f"border: 1px solid {PILL[css]}; color: {PILL[css]}; border-radius: 10px; padding: 0 9px; font-size: 12px; font-weight: 600;")
+        pill.setFixedHeight(21)
         h.addWidget(pill)
-        check = QPushButton("✓")
-        check.setFixedWidth(40)
+        check = QPushButton()
+        check.setObjectName("circle")
+        check.setIcon(icons.icon("check", "#e8e9ec", 20))
+        check.setFixedSize(36, 36)
         check.setToolTip(f"mark this {kind.lower()} as complete")
         check.clicked.connect(lambda _=False, k=kind, i=item_id: self._complete(k, i))
         h.addWidget(check)

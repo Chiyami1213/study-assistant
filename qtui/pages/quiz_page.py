@@ -65,7 +65,7 @@ class QuizPage(QWidget):
         self.mode = MODE_END
         self.notice = ""
         root = QVBoxLayout(self)
-        root.setContentsMargins(40, 28, 40, 16)
+        root.setContentsMargins(40, 76, 40, 16)
         root.setSpacing(8)
         top = QHBoxLayout()
         title = QLabel("Quiz")

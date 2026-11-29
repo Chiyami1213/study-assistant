@@ -1,4 +1,4 @@
-"""The quizzes of a course, without Streamlit and without Qt: which chapters and parts a note has, how a quiz is started, scored and saved for later. The classic page (`views/quiz_view.py`) and the native one
+"""The quizzes of a course, without Qt: which chapters and parts a note has, how a quiz is started, scored and saved for later. The classic page (`views/quiz_view.py`) and the native one
 (`qtui/pages/quiz_page.py`) both use it. See quiz_view.py for what the quizzes do (modes, notes and hints, the three scores)."""
 import hashlib
 import json

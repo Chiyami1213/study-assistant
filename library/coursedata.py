@@ -1,4 +1,4 @@
-"""What the course pages show, without Streamlit and without Qt: the order of courses, homework and exams with their dates and files, what is due next, the syllabus data. The classic page
+"""What the course pages show, without Qt: the order of courses, homework and exams with their dates and files, what is due next, the syllabus data. The classic page
 (`views/courses_view.py`) and the native one (`qtui/pages/courses_page.py`) both use it."""
 import re
 from datetime import date

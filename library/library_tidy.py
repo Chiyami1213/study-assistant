@@ -1,4 +1,4 @@
-"""Library tidy: files that are the same file, and titles that can be written the Library's way. No Streamlit here; the window is in views/library_view.py.
+"""Library tidy: files that are the same file, and titles that can be written the Library's way. No Qt here; the window is in qtui/library_tools.py.
 
 Nothing is changed before the student confirms. Before anything is removed the database is copied to <data folder>\\Backups\\Before Tidy <time>. Only the Library's own stored copies
 are removed (never a file on the student's own drives)."""
@@ -98,11 +98,6 @@ def remove_books(ids):
         try:
             from library import covers
             covers.remove_cover(b["id"])
-        except Exception:
-            pass
-        try:
-            from study import hlstore
-            hlstore.mirror(b["id"], None)
         except Exception:
             pass
         if not any(x["pdf_path"] == b["pdf_path"] for x in crud.list_books()) and database.DATA_DIR in path.parents:

@@ -3,14 +3,13 @@ from datetime import date, time, timedelta
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from core import crud
 from planner import commit_store as cs
 from planner import store, timeutil
 from planner.models import AwakeTimes
-from views import plan_grid as G
-from views import planner_ui as P
+from planner import plan_grid as G
+from planner import actions as P
 
 pytestmark = pytest.mark.usefixtures("fresh_data")
 NY = "America/New_York"
@@ -46,14 +45,6 @@ def local(b):
     return timeutil.to_local(b.start, timeutil.zone(NY)).strftime("%H:%M")
 
 
-def run(**state):
-    at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["page"] = "Calendar"
-    at.session_state["cal_view"] = "Week"
-    for k, v in state.items():
-        at.session_state[k] = v
-    at.run()
-    return at
 
 
 # ---------- the grid: classes and activities open on a click ----------
@@ -167,41 +158,12 @@ def test_activities_work_the_same_way_and_can_be_edited_or_deleted(seeded):
 
 
 # ---------- the page ----------
-def test_clicking_a_class_opens_its_compact_dialog_for_this_day_or_every_week(seeded):
-    cid, mid, *_ = seeded
-    at = run(cal_anchor=TUE)
-    at.text_input(key="cal_sink").set_value(f"click|occ:course:{mid}:{TUE.isoformat()}|1"); at.run()
-    assert not at.exception
-    key = f"oc_course_{mid}_{TUE.isoformat()}"
-    assert any("dlg-banner" in m.value for m in at.markdown)                                      # the title bar in the course's color
-    for suffix in ("_del", "_cancel", "_save"):                                                   # Delete (skip this day), Cancel, Save
-        assert at.button(key=key + suffix) is not None, suffix
-    assert at.button(key=key + "_del").label == "Delete"
-    assert not [b for b in at.button if b.key == key + "_restore"]                                # nothing to go back to yet
-    at.get("segmented_control")[-1].set_value("Every Week") if False else None
 
 
-def test_the_dialog_of_an_activity_also_offers_the_activity_itself(seeded):
-    cid, mid, aid, amid = seeded
-    at = run(cal_anchor=TUE)
-    at.text_input(key="cal_sink").set_value(f"click|occ:activity:{amid}:{TUE.isoformat()}|1"); at.run()
-    key = f"oc_activity_{amid}_{TUE.isoformat()}"
-    assert not at.exception and at.button(key=key + "_asave") is not None and at.button(key=key + "_adel").disabled
 
 
-def test_a_changed_day_enables_back_to_usual(seeded):
-    cid, mid, *_ = seeded
-    P.skip_this("course", mid, TUE)
-    at = run(cal_anchor=TUE)
-    at.text_input(key="cal_sink").set_value(f"click|occ:course:{mid}:{TUE.isoformat()}|1"); at.run()
-    assert at.button(key=f"oc_course_{mid}_{TUE.isoformat()}_restore") is not None                  # a skipped day offers Back to Usual
 
 
-def test_clicks_on_a_removed_meeting_or_a_bad_reference_do_not_crash(seeded):
-    at = run(cal_anchor=TUE)
-    for text in ("click|occ:course:9999:2026-01-01|1", "click|occ:nonsense|2", "click|occ:course:abc:2026-01-01|3", "click|occ:course:1:not-a-date|4"):
-        at.text_input(key="cal_sink").set_value(text); at.run()
-        assert not at.exception, text
 
 
 # ---------------------------------------------------------------- Deleting a repeating event: this one, this and the following on this weekday, this and all following, all
@@ -257,16 +219,6 @@ def test_delete_all_events_and_a_series_with_nothing_before_is_deleted(seeded):
         cs.delete_occurrences("course", other, day, "nonsense")
 
 
-def test_the_bin_of_a_tile_asks_before_it_deletes(seeded):
-    cid, mid, *_ = seeded
-    at = run(cal_anchor=TUE)
-    at.text_input(key="cal_sink").set_value(f"delete|occ:course:{mid}:{TUE.isoformat()}|1"); at.run()
-    assert not at.exception and any("od_this" in str(getattr(b, "key", "")) for b in at.button) and crud.list_meetings(cid)         # the choices are shown; nothing is deleted yet
-    eid = cs.add_event("Dentist", timeutil.to_utc(TUE, time(10), NY), timeutil.to_utc(TUE, time(11), NY), False, "", 0, 0, True, None)
-    at = run(cal_anchor=TUE)
-    assert 'class="wk-del"' in " ".join(m.value for m in at.markdown) and 'class="wk-pin"' in " ".join(m.value for m in at.markdown)
-    at.text_input(key="cal_sink").set_value(f"delete|event:{eid}|2"); at.run()
-    assert not at.exception and at.button(key=f"cd_yes_event_{eid}") is not None and cs.list_events(TUE, TUE)
 
 
 # ---------------------------------------------------------------- Changing a repeating event after a drag
@@ -299,13 +251,3 @@ def test_a_skipped_day_stays_skipped_when_following_days_change(seeded):
     assert not any(b.kind == "class" and b.owner_id == cid for b in cs.commitments(skipped, skipped))
 
 
-def test_dragging_a_class_asks_what_to_change_and_changes_nothing_until_answered(seeded):
-    cid, mid, *_ = seeded
-    at = run(cal_anchor=TUE)
-    at.text_input(key="cal_sink").set_value(f"move|occ:course:{mid}:{TUE.isoformat()}|{TUE.isoformat()}|720|1"); at.run()
-    assert not at.exception and any(str(getattr(b, "key", "")).startswith("oc_this_") for b in at.button)
-    assert cs.exception_on("course", mid, TUE) is None                                                          # nothing changed yet
-    at = run(cal_anchor=TUE)
-    at.text_input(key="cal_sink").set_value(f"move|occ:course:{mid}:{TUE.isoformat()}|{(TUE + timedelta(days=1)).isoformat()}|720|2"); at.run()
-    assert not at.exception and not any(str(getattr(b, "key", "")).startswith("oc_this_") for b in at.button)       # another day: only a message
-    assert 'class="wk-moved"' not in " ".join(m.value for m in at.markdown)

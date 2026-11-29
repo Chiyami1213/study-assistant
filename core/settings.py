@@ -1,4 +1,4 @@
-"""User preferences (appearance) persisted to data/settings.json and the Streamlit theme config."""
+"""User preferences (appearance, color theme, eye rest, quizzes ...) persisted to settings.json in the data folder."""
 import json
 import os
 import shutil
@@ -13,7 +13,7 @@ SETTINGS_BACKUP = DATA_DIR / "settings.json.bak"
 
 THEMES = ("light", "dark", "device")
 
-# CSS variables for the app's own UI (sidebar, cards) and the Streamlit override palette
+# The colors of the app's own UI (the page, cards, fields, lines) in Light and Dark
 PALETTES = {
     "dark": "--bg:#0e1117;--bg2:#1b1c20;--input:#262730;--border:#2a2c33;--text:#e8e9ec;--hover:#23252c;"
             "--active:#252d42;--active-text:#fff;--card:#22242a;--accent:#4c8dff;--qcard:#141b2a;--qline:#2c3550;"
@@ -38,95 +38,6 @@ COLOR_THEMES = {
 }
 
 COLOR_THEMES = {k: (n, (d + _S) if d else None, light, primary) for k, (n, d, light, primary) in COLOR_THEMES.items()}          # every theme has the chart colors too
-
-# Streamlit has no runtime theme API, so explicit Light/Dark are applied by overriding its surfaces.
-OVERRIDE = """
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {background: var(--bg) !important;}
-.stApp, .stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-.stApp [data-testid="stMetricValue"], .stApp [data-testid="stMetricLabel"],
-.stApp [data-testid="stWidgetLabel"] p, .stApp button p {color: var(--text) !important;}
-.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="textarea"],
-.stApp [data-baseweb="select"] > div, .stApp textarea, .stApp input {
-    background: var(--input) !important; color: var(--text) !important;}
-.stApp button[data-testid^="stBaseButton-secondary"], .stApp [data-testid="stDownloadButton"] button,
-.stApp [data-testid="stFormSubmitButton"] button {
-    background: var(--bg) !important; border: 1px solid var(--border) !important;}
-.stApp [data-testid="stProgressBarTrack"] {background: var(--border) !important;}
-.stApp [data-testid="stCode"], .stApp pre {background: var(--input) !important;}
-[data-baseweb="popover"] *, [data-baseweb="menu"] {background-color: var(--bg2) !important; color: var(--text) !important;}
-[data-testid="stVerticalBlockBorderWrapper"] {border-color: var(--border) !important;}
-[data-testid="stTabs"] button p {color: var(--text) !important;}
-/* filter pills (segmented controls) and primary buttons follow the explicit theme */
-.stApp button[data-variant="segmented_control"][aria-checked="false"] {background: var(--bg) !important; border-color: var(--border) !important;}
-.stApp button[data-variant="segmented_control"][aria-checked="false"] p {color: var(--text) !important;}
-.stApp button[data-testid^="stBaseButton-primary"] p {color: #fff !important;}
-/* the whole select box (including the arrow part) follows the theme */
-/* text, number, date and select frames: the whole frame (not just the inner field) follows the theme,
-   in the page and in pop-up windows */
-:is(.stApp, [role="dialog"]) :is([data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"],
-    [data-testid="stSelectbox"] [role="group"], [data-testid="stMultiSelect"] [role="group"],
-    [data-testid="stMultiSelect"] [data-baseweb="select"] > div, [data-testid="stTextAreaRootElement"], [data-testid="stDateInputField"], [data-testid="stFileUploaderDropzone"]) {
-    background: var(--input) !important; border-color: var(--border) !important;}
-:is(.stApp, [role="dialog"]) :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) :is(button, button svg) {color: var(--text) !important;}
-/* time pickers and any other inputs inside pop-up windows follow the theme */
-[role="dialog"] [data-baseweb="input"], [role="dialog"] [data-baseweb="base-input"], [role="dialog"] input {
-    background: var(--input) !important; color: var(--text) !important; border-color: var(--border) !important;}
-[role="dialog"] [data-testid="stTimeInput"] svg {color: var(--text) !important;}
-[data-testid="stTimeInputTimeDisplay"] {background: var(--input) !important; color: var(--text) !important;}
-/* placeholder text and the pop-up close button stay readable on the themed surface */
-:is(.stApp, [role="dialog"]) :is(input, textarea)::placeholder {color: #8b90a0 !important; opacity: 1 !important;}
-[role="dialog"] button[aria-label="Close"], [role="dialog"] button[aria-label="Close"] svg {color: var(--text) !important;}
-/* disabled buttons keep a visible gray edge */
-:is(.stApp, [role="dialog"]) button:disabled {border: 1px solid var(--border) !important; background: transparent !important;
-    opacity: 0.7;}
-:is(.stApp, [role="dialog"]) button:disabled p {color: var(--text) !important;}
-/* select dropdown lists render outside .stApp in their own virtual list */
-[data-testid="stSelectboxVirtualDropdown"] {background: var(--bg2) !important;}
-[data-testid="stSelectboxVirtualDropdown"] [role="option"] {color: var(--text) !important;}
-[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover,
-[data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"] {background: var(--hover) !important;}
-/* only one highlighted row: while the mouse is on another option, the selected one loses its highlight */
-[data-testid="stSelectboxVirtualDropdown"]:has([role="option"]:hover) [role="option"][aria-selected="true"]:not(:hover) {
-    background: transparent !important;}
-/* the selected Light/Dark/Device card is a primary button on a light tint: keep its text dark */
-.stApp .st-key-appearance button[data-testid^="stBaseButton-primary"] p {color: var(--active-text) !important;}
-/* dialogs render outside .stApp, so they need their own filter-pill rules */
-[role="dialog"] button[data-variant="segmented_control"][aria-checked="false"] {background: var(--bg2) !important; border-color: var(--border) !important;}
-[role="dialog"] button[data-variant="segmented_control"][aria-checked="false"] p {color: var(--text) !important;}
-[role="dialog"] {background: var(--bg2) !important;}
-[role="dialog"] p, [role="dialog"] label, [role="dialog"] h2, [role="dialog"] span {color: var(--text) !important;}
-[role="dialog"] input, [role="dialog"] [data-baseweb="select"] > div, [role="dialog"] [data-testid="stFileUploaderDropzone"] {
-    background: var(--input) !important; color: var(--text) !important;}
-[role="dialog"] button[data-testid^="stBaseButton-secondary"] {background: var(--bg2) !important; border: 1px solid var(--border) !important;}
-"""
-
-
-# Switches: the off track was a faint grey on white in Light (almost invisible); it gets a track that shows on the page and a thumb with an edge, in every appearance and theme.
-SWITCH_CSS = (".stApp label:has(input[role='switch']:not(:checked)) > div:first-of-type {background-color: color-mix(in srgb, var(--text) 38%, var(--bg)) !important;}"
-              ".stApp label:has(input[role='switch']) > div:first-of-type > div {box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.3) !important;}")
-
-
-def _primary_css(color):
-    """The color of the primary buttons, the chosen pills, switches and tabs for a theme other than Graphite (Graphite keeps Streamlit's own red)."""
-    return (f":root{{--primary:{color};}}"
-            f".stApp button[data-testid^='stBaseButton-primary'] {{background: {color} !important; border-color: {color} !important;}}"
-            f".stApp button[data-variant='segmented_control'][aria-checked='true'] {{border-color: {color} !important;}}"
-            f".stApp button[data-variant='segmented_control'][aria-checked='true'] p {{color: {color} !important;}}"
-            f".stApp [data-baseweb='tab-highlight'] {{background-color: {color} !important;}}"
-            f".stApp label:has(input[role='switch']:checked) > div:first-of-type {{background-color: {color} !important;}}"
-            f".stApp .stProgress [data-testid='stProgressBarFill'], .stApp [data-testid='stProgressBar'] > div > div {{background-color: {color} !important;}}")
-
-
-def css_vars(choice, theme="graphite"):
-    """The CSS of the appearance (light, dark or the device's) in a color theme."""
-    name, dark, light, primary = COLOR_THEMES.get(theme) or COLOR_THEMES["graphite"]
-    palettes = {"dark": dark or PALETTES["dark"], "light": PALETTES["light"] + light}
-    extra = SWITCH_CSS + (_primary_css(primary) if theme in COLOR_THEMES and theme != "graphite" else "")
-    if choice == "device":
-        return (f":root{{{palettes['dark']}}}"
-                f"@media (prefers-color-scheme: light){{:root{{{palettes['light']}}}}}" + (OVERRIDE if theme in COLOR_THEMES and theme != "graphite" else "") + extra)       # Graphite leaves the surfaces to Streamlit, as it always did
-    return f":root{{{palettes[choice]}color-scheme:{choice};}}" + OVERRIDE + extra
-
 
 def theme_colors(key, mode="dark"):
     """The variables of a theme in Light or Dark as a dict (without the leading --): the base palette with the theme's own values over it."""
@@ -304,30 +215,6 @@ def set_fit_warning(show):
     _save(data)
 
 
-PERFORMANCE_MODES = ("auto", "light", "full")
-
-
-def get_performance():
-    """"auto" (the usual: the app turns the effects off by itself on a slow device), "light" (always off) or "full" (always on)."""
-    mode = _load().get("performance", "auto")
-    return mode if mode in PERFORMANCE_MODES else "auto"
-
-
-def set_performance(mode):
-    data = _load()
-    data["performance"] = mode if mode in PERFORMANCE_MODES else "auto"
-    _save(data)
-
-
-def get_menu_hidden():
-    """True when the menu bar (the rail on the left) is hidden: it then shows only while the pointer rests at the left edge."""
-    return bool(_load().get("menu_hidden", False))
-
-
-def set_menu_hidden(hidden):
-    data = _load()
-    data["menu_hidden"] = bool(hidden)
-    _save(data)
 
 
 def get_keys():

@@ -1,22 +1,22 @@
 """An HTML study guide for a native web view: the same page the classic reader shows (`study/htmlnotes.safe_html`: the app's theme, the link guard, the guide's quiz questions), with the highlights kept inside the
 stored page like in the classic reader (`study/hlstore.py`), but reported through Qt WebChannel instead of the hidden box of the web page.
-What the classic reader gets from its parent page and this one does not: the links between windows (slides of a lecture, the source of an equation in the textbook) and the errata marks on a PDF."""
+The links between windows (slides of a lecture, the source of an equation) arrive through the bridge (`message`); not native: the errata marks on a PDF."""
 import json
 import random
 
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, Signal, Slot
 
 from study import hlstore, htmlnotes, quizrun
 
 _SEED = random.randint(1, 10 ** 9)           # the order of the quiz questions: the same all session, another next time
 
-_HL = r"""<script src="qrc:///qtwebchannel/qwebchannel.js"></script><script>
+_HL = r"""__WEBCHANNEL__<script>
 (function () {
   var BOOK = "__BOOK__", RESTORED = __RESTORED__, KEYRE = /^sg:.*:highlights$/, ls;
   try { ls = window.localStorage; } catch (e) { return; }
   var setItem = Storage.prototype.setItem, removeItem = Storage.prototype.removeItem, timer = null, pending = null, sent = null, restored = null, bridge = null;
   if (RESTORED && RESTORED.key && typeof RESTORED.value === 'string') { setItem.call(ls, RESTORED.key, RESTORED.value); restored = RESTORED.value; sent = RESTORED.value; }
-  try { if (window.qt && qt.webChannelTransport && window.QWebChannel) new QWebChannel(qt.webChannelTransport, function (ch) { bridge = ch.objects.bridge; }); } catch (e) {}
+  try { if (window.qt && qt.webChannelTransport && window.QWebChannel) new QWebChannel(qt.webChannelTransport, function (ch) { bridge = ch.objects.bridge; window.__saSend = function (m) { bridge.act(m); }; }); } catch (e) {}
   function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
   function send(key, value) {
     if (value === sent) return; sent = value;
@@ -31,8 +31,21 @@ _HL = r"""<script src="qrc:///qtwebchannel/qwebchannel.js"></script><script>
 </script>"""
 
 
+def _snippet(book, saved):
+    """The bridge script for the page of `book` (with the Qt WebChannel script inside it, and the highlights saved with the page)."""
+    from qtui import webchannel
+    restored = json.dumps(saved).replace("</", "<\\/") if saved else "null"
+    return _HL.replace("__WEBCHANNEL__", webchannel.script_tag()).replace("__BOOK__", str(int(book["id"]))).replace("__RESTORED__", restored)
+
+
 class HighlightBridge(QObject):
-    """The page of a guide tells Python what was highlighted; it is kept inside the stored page."""
+    """The page of a guide tells Python what was highlighted; it is kept inside the stored page. A click on a link or a card of a helper or grade page arrives as `message("note:2:s2-1")`
+    (the same words the classic page writes into its hidden box: note:<lecture>:<id>, doc:<link text>, mark:p3, mark:c5)."""
+    message = Signal(str)
+
+    @Slot(str)
+    def act(self, text):
+        self.message.emit(text)
 
     @Slot(str, str)
     def highlight(self, book_id, b64):
@@ -42,12 +55,19 @@ class HighlightBridge(QObject):
 def note_html(book, text, section=None, anchor="win"):
     """The page of a note of the Library as the native reader shows it, opened at `section`."""
     clean, saved = hlstore.split(text)
-    try:
-        hlstore.mirror(book["id"], saved)
-    except OSError:
-        pass
     own_quiz = 'id="qBox"' in clean                                         # a note with its own quiz script runs it as it is
     questions = None if own_quiz else quizrun.book_questions(book, _SEED)
-    page = htmlnotes.safe_html(clean, section, questions=questions, anchor=anchor)
-    snippet = _HL.replace("__BOOK__", str(int(book["id"]))).replace("__RESTORED__", json.dumps(saved).replace("</", "<\\/") if saved else "null")
+    page = htmlnotes.safe_html(clean, section, questions=questions, anchor=anchor, slides=book["id"])      # slide numbers and equations lead to their source
+    snippet = _snippet(book, saved)
+    return htmlnotes._early(page, snippet)
+
+
+def viewer_html(book, text, goto=None, links=True, marks=False, resume=None):
+    """The page of any HTML file of the Library for the native viewer: the notes (with the quiz of the course injected when the page has none of its own), a preparation or reflection page, a written
+    helper or grade explanation (`marks`: a click on a problem card or a grader comment marks the paper). Links to notes and to other pages of the course arrive through the bridge (`message`)."""
+    clean, saved = hlstore.split(text)
+    own_quiz = 'id="qBox"' in clean
+    questions = None if own_quiz else quizrun.book_questions(book, _SEED)
+    page = htmlnotes.safe_html(clean, goto, questions=questions, links=links, marks=marks, resume=resume)
+    snippet = _snippet(book, saved)
     return htmlnotes._early(page, snippet)

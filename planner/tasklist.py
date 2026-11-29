@@ -1,4 +1,4 @@
-"""The Task List without Streamlit and without Qt: which tasks are shown (by course or personal, by search), in which order, and in which groups. The classic page (`views/tasklist_view.py`) and the
+"""The Task List without Qt: which tasks are shown (by course or personal, by search), in which order, and in which groups. The classic page (`views/tasklist_view.py`) and the
 native one (`qtui/pages/tasklist_page.py`) both use it."""
 from datetime import timedelta
 

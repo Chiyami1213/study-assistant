@@ -1,5 +1,5 @@
 """The Library (native): the files by type, course, date added or title, as cards, tiles or a table; open, edit, add, update from a folder and remove files.
-Opening a file is the window's job (`open_book`); Tidy Up and Prompt for AI are still on the classic page (`classic_requested`)."""
+Opening a file is the window's job (`open_book`); Tidy Up and Prompt for AI are in `qtui/library_tools.py`."""
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -13,7 +13,7 @@ from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
 from qtui.library_dialogs import EditBookDialog, ImportDialog, RemoveDialog
 from qtui.widgets import Segmented
-from views import library_import as LI
+from library import importer as LI
 
 PAGE = 120                                   # files drawn at once in a list; the rest come with Show More
 VIEWS = [("Cards", "Cards"), ("Tiles", "Tiles"), ("Details", "Details")]
@@ -188,7 +188,6 @@ class Fold(QWidget):
 
 class LibraryPage(QWidget):
     open_book = Signal(int)
-    classic_requested = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -199,7 +198,7 @@ class LibraryPage(QWidget):
         self.budget = PAGE
         self.books, self.courses = [], {}
         root = QVBoxLayout(self)
-        root.setContentsMargins(40, 28, 40, 20)
+        root.setContentsMargins(40, 76, 40, 20)
         root.setSpacing(10)
         top = QHBoxLayout()
         title = QLabel("Library")
@@ -214,6 +213,7 @@ class LibraryPage(QWidget):
         imp = QToolButton()
         imp.setText("Import")
         imp.setObjectName("importbtn")
+        imp.setProperty("tour", "import_menu")
         imp.setPopupMode(QToolButton.InstantPopup)
         imp.setCursor(Qt.PointingHandCursor)
         imp.setStyleSheet("QToolButton { border: 1px solid rgba(128,128,128,0.5); border-radius: 8px; padding: 7px 16px; } QToolButton::menu-indicator { image: none; }")
@@ -222,8 +222,8 @@ class LibraryPage(QWidget):
         menu.addAction("Update From Folder…", self.update_from_folder)
         menu.addAction("Remove Files…", self.remove_files)
         menu.addSeparator()
-        menu.addAction("Tidy Up (Classic Page)", lambda: self.classic_requested.emit("tidy"))
-        menu.addAction("Prompt for AI (Classic Page)", lambda: self.classic_requested.emit("prompt"))
+        menu.addAction("Tidy Up…", self.tidy_up)
+        menu.addAction("Prompt for AI…", self.prompt_for_ai)
         imp.setMenu(menu)
         top.addWidget(imp)
         root.addLayout(top)
@@ -244,7 +244,7 @@ class LibraryPage(QWidget):
         for w in (self.back, self.view, self.unit, self.order, self.collapse):
             bar.addWidget(w)
         bar.addStretch(1)
-        bar.addWidget(self.sort)
+        top.addWidget(self.sort)
         root.addLayout(bar)
         self.count = QLabel()
         self.count.setObjectName("muted")
@@ -553,6 +553,15 @@ class LibraryPage(QWidget):
             finally:
                 QApplication.restoreOverrideCursor()
             self._confirm(candidates, True, "Update From Folder")
+
+    def tidy_up(self):
+        from qtui.library_tools import TidyDialog
+        TidyDialog(self.window()).exec()
+        self.refresh()
+
+    def prompt_for_ai(self):
+        from qtui.library_tools import PromptDialog
+        PromptDialog(self.window()).exec()
 
     def remove_files(self):
         dlg = RemoveDialog(self.window())

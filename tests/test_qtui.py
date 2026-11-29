@@ -83,18 +83,21 @@ def test_the_window_has_the_menu_the_settings_page_and_rest_now(qapp, fresh_data
     from core import crud, settings
     from qtui.window import MainWindow
     cid = crud.add_course("QT 1", "Native", "Fall 2026", 0, "Active")
-    w = MainWindow(use_server=False)
+    w = MainWindow()
     w.show()
     qapp.processEvents()
     assert set(w.sidebar.buttons) == {"Home", "Calendar", "Library", "Note Reader", "Quiz", "Courses", "Rest Now", "Settings"}
     w.choose_course(cid)
-    assert w.page == "Courses" and w.course == cid and cid in w.sidebar.courses.course_buttons and w.sidebar.courses.isVisibleTo(w.sidebar)
+    assert w.page == "Courses" and w.course == cid and cid in w.sidebar.courses.course_buttons and not w.sidebar.courses.isVisibleTo(w.sidebar)      # the closed rail shows no list of courses
+    w.sidebar._set_w(270)                                                                                                                                      # the open menu does
+    assert w.sidebar.courses.isVisibleTo(w.sidebar)
+    w.sidebar._set_w(76)
     w.show_page("Settings")
     assert w.stack.currentWidget() is w.settings_page
     # a change on the Settings page is saved
     from PySide6.QtWidgets import QSpinBox
     spins = w.settings_page.findChildren(QSpinBox)
-    assert len(spins) == 6                                            # rest length, skips, required rest, seconds per question, midterm and final countdown days
+    assert len(spins) == 7                                            # rest length, skips, required rest, seconds per question, midterm and final countdown days
     spins[3].setValue(9)
     assert settings.get_quiz()["speed_seconds"] == 9
     settings.set_quiz(speed_seconds=5)
@@ -160,7 +163,7 @@ def test_the_library_page_groups_searches_edits_and_removes(qapp, fresh_data, mo
 def test_the_import_confirmation_returns_what_was_edited_and_ticked(qapp, fresh_data, tmp_path):
     from core import crud
     from qtui.library_dialogs import ImportDialog
-    from views import library_import as LI
+    from library import importer as LI
     course = crud.add_course("QT 3", "Import", "Fall 2026", 0, "Active")
     files = []
     for name in ("QT3 Homework 4.html", "QT3 Lecture 2 Notes.html"):
@@ -196,7 +199,7 @@ def test_question_text_keeps_its_math_for_mathjax_and_cards_show_their_state():
     run["part"] = "speed"
     assert "Check Notes" not in quizhtml.card_inner(run, 0)                      # no notes and no hint in a speed round
     page = quizhtml.page({"bg": "#000", "bg2": "#111", "text": "#fff", "border": "#333", "card": "#222", "accent": "#48f", "primary": "#f44", "input": "#222"}, "<p>x</p>")
-    assert "qwebchannel.js" in page and "mathjax" in page
+    assert "QWebChannel" in page and "mathjax" in page
 
 
 def test_the_quiz_page_takes_a_quiz_saves_it_for_later_and_records_the_attempt(qapp, fresh_data):
@@ -281,7 +284,7 @@ def test_the_window_opens_a_course_from_the_menu_and_its_quiz(qapp, fresh_data):
     from core import crud
     from qtui.window import MainWindow
     cid = crud.add_course("QT 13", "Menu", "Fall 2026", 0, "Active")
-    w = MainWindow(use_server=False)
+    w = MainWindow()
     w.choose_course(cid)
     assert w.page == "Courses" and w.courses.course["id"] == cid and w.stack.currentWidget() is w.courses
     w.courses.quiz_requested.emit(cid)
@@ -365,7 +368,7 @@ def test_a_note_for_the_native_reader_keeps_its_highlights_in_the_stored_page(qa
     bid = crud.add_book("Guide", "", "", stored_path(f), None, [cid], "Notes", "2026", "1")
     book = crud.get_book(bid)
     page = notehtml.note_html(book, f.read_text(encoding="utf-8"), "s1")
-    assert "qwebchannel.js" in page and "highlight(BOOK" in page and "RESTORED = null" in page          # nothing saved yet
+    assert "QWebChannel" in page and "highlight(BOOK" in page and "RESTORED = null" in page          # nothing saved yet
     # the page reports a highlight: it is written into the stored page
     key = "sg:T:highlights"
     msg = base64.b64encode(json.dumps({"key": key, "value": "[1,2]"}).encode()).decode()
@@ -408,33 +411,3 @@ def test_the_note_reader_shows_notes_with_tabs_and_a_pdf_and_remembers_them(qapp
     assert len(page.windows) == 3 and not page.add.isEnabled() and [w["id"] for w in settings.get_lab()["windows"]] == ["r1", "n1", "r2"]
     page._close("r2")
     assert len(page.windows) == 2 and page.add.isEnabled()
-
-
-def test_server_keeper_restarts_a_crashed_server(qapp, monkeypatch):
-    """The hidden server that draws the classic pages is started again when it stops on its own, and the classic pages are told to load again once it answers."""
-    import subprocess
-    import sys
-    from qtui import server
-    crashed = subprocess.Popen([sys.executable, "-c", "import sys; sys.exit(3)"])
-    crashed.wait()
-    started, reloaded = [], []
-    alive = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
-    monkeypatch.setattr(server, "start", lambda log=None: started.append(log) or alive)
-    monkeypatch.setattr(server, "ready", lambda timeout=0.4: True)
-    holder = {"proc": crashed, "log": None}
-    keeper = server.Keeper(holder, lambda: reloaded.append(1), interval_ms=10**6)
-    try:
-        keeper.check()                                             # sees the stop, starts it again
-        assert started == [None] and holder["proc"] is alive and not reloaded
-        keeper.check()                                             # it answers: the pages load again
-        assert reloaded == [1]
-        keeper.check()                                             # still running: nothing happens
-        assert started == [None] and reloaded == [1]
-        for _ in range(5):                                         # a loop of crashes is not restarted for ever
-            holder["proc"] = crashed
-            keeper.waiting = False
-            keeper.check()
-        assert len(started) <= 5
-    finally:
-        keeper.stop()
-        alive.terminate()

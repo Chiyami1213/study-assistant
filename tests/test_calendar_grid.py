@@ -6,7 +6,7 @@ from planner import freetime as F
 from planner import sessions as S
 from planner import tasks as T
 from planner import timeutil
-from views import plan_grid as G
+from planner import plan_grid as G
 
 NY = "America/New_York"
 MON = date(2026, 9, 7)

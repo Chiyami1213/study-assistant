@@ -79,7 +79,39 @@ def _course(p):                        # a book
     p.drawLine(QPointF(11.5, 8), QPointF(16, 8))
 
 
-DRAWERS = {"Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course}
+def _sun(p):
+    import math
+    p.drawEllipse(QPointF(12, 12), 4, 4)
+    for k in range(8):
+        a = k * math.pi / 4
+        p.drawLine(QPointF(12 + 6.8 * math.cos(a), 12 + 6.8 * math.sin(a)), QPointF(12 + 9.2 * math.cos(a), 12 + 9.2 * math.sin(a)))
+
+
+def _moon(p):
+    path = QPainterPath()
+    path.moveTo(19.5, 14.5)
+    path.cubicTo(13, 16.5, 7.5, 11.5, 9.5, 4.5)
+    path.cubicTo(4.5, 6, 3, 12.5, 6.5, 16.8)
+    path.cubicTo(10, 21, 17, 20, 19.5, 14.5)
+    p.drawPath(path)
+
+
+def _monitor(p):
+    p.drawRoundedRect(QRectF(3, 4.5, 18, 12), 1.8, 1.8)
+    p.drawLine(QPointF(8.5, 20), QPointF(15.5, 20))
+    p.drawLine(QPointF(12, 16.5), QPointF(12, 20))
+
+
+def _check(p):
+    p.drawPolyline(QPolygonF([QPointF(5, 12.5), QPointF(10, 17.5), QPointF(19, 7)]))
+
+
+def _up(p):
+    p.drawPolyline(QPolygonF([QPointF(6, 14), QPointF(12, 8), QPointF(18, 14)]))
+    p.drawLine(QPointF(12, 8), QPointF(12, 18))
+
+
+DRAWERS = {"up": _up, "check": _check, "sun": _sun, "moon": _moon, "monitor": _monitor, "Home": _home, "Calendar": _calendar, "Library": _library, "Note Reader": _reader, "Courses": _courses, "Settings": _settings, "Rest Now": _rest, "Quiz": _quiz, "course": _course}
 
 
 def icon(name, color="#d5d7dd", size=24):

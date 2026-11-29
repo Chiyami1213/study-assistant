@@ -1,5 +1,5 @@
-"""What the Home page shows, without Streamlit and without Qt: the week of the term, the unfinished homework, exams, labs and projects soonest first, what was completed lately, and marking work done or not done
-(the Task List follows). The classic page (`views/home_view.py`) and the native one (`qtui/pages/home_page.py`) both use it."""
+"""What the Home page shows, without Qt: the week of the term, the unfinished homework, exams, labs and projects soonest first, what was completed lately, and marking work done or not done
+(the Task List follows). The native page (`qtui/pages/home_page.py`) uses it."""
 import re
 from datetime import date, timedelta
 

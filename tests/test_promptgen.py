@@ -2,10 +2,9 @@
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from study import promptgen as P
-from views import library_import, library_view
+from library import importer as library_import, browse as library_view
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 COURSE = {"code": "XYZ 101", "name": "Fluid Statics"}
@@ -88,12 +87,6 @@ def test_an_unknown_page_type_is_refused_and_the_section_reader_works():
     assert P.sections("## A\n### 1. one\na\n### 2. two\nb", "### ") == [("1. one", "a"), ("2. two", "b")]
 
 
-@pytest.mark.usefixtures("fresh_data")
-def test_the_library_import_menu_has_the_prompt_button():
-    at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["page"] = "Library"
-    at.run()
-    assert not at.exception and at.button(key="imp_menu_prompt") is not None
 
 
 def test_the_quiz_array_the_prompt_asks_for_is_what_the_quiz_reader_understands():

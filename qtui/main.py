@@ -1,47 +1,51 @@
-"""Starts the native Study Assistant: `python run_qt.py`."""
-import atexit
+"""Starts Study Assistant: `python run.py`."""
 import sys
+
+
+def startup():
+    """What is done once when the app opens: the quiz records find their notes again, a safety copy of the database and settings (datafiles/backup.py) and the course photos get their file names."""
+    from core import crud
+    from datafiles import backup
+    from library import photos
+    for step in (crud.relink_quiz_attempts, backup.run, photos.organize_photos):
+        try:
+            step()
+        except Exception:                                                # a failed housekeeping step must not stop the app
+            pass
 
 
 def run(argv=None):
     from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication
     from PySide6.QtWidgets import QApplication
 
-    from core.database import init_db
-    from qtui import server
+    from core.database import DATA_DIR, init_db
 
     argv = list(sys.argv if argv is None else argv)
-    use_server = "--no-server" not in argv
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)       # 125 % and 150 % scaling draw as they are (not rounded to 100 or 200 %), the same on every device
+    from qtui import appicon
+    appicon.set_app_id()                                               # before the first window: the taskbar groups the windows under the app's own icon
     app = QApplication(argv)
     app.setApplicationName("Study Assistant")
+    app.setWindowIcon(appicon.icon())
     init_db()
     from PySide6.QtWebEngineCore import QWebEngineProfile
-    from core.database import DATA_DIR
     profile = QWebEngineProfile.defaultProfile()                       # what the web views keep lives with the user's other files, not in the user profile
     folder = DATA_DIR / "webview_qt"
     folder.mkdir(parents=True, exist_ok=True)
     profile.setPersistentStoragePath(str(folder))
     profile.setCachePath(str(folder / "cache"))
-    holder = {"proc": None, "log": None}
-    if use_server and not server.ready():
-        holder["log"] = server.open_log()
-        holder["proc"] = server.start(holder["log"])
-        atexit.register(lambda: holder["proc"] and holder["proc"].poll() is None and holder["proc"].terminate())
+    from PySide6.QtGui import QFontDatabase
+    from pathlib import Path
+    for f in sorted((Path(__file__).parent / "fonts").glob("*.otf")):      # the text font of the old interface (Source Sans, SIL Open Font License)
+        QFontDatabase.addApplicationFont(str(f))
+    startup()
     from qtui.window import MainWindow
-    win = MainWindow(use_server=use_server)
+    win = MainWindow()
+    win.fit_to_screen()
     win.show()
-    keeper = server.Keeper(holder, win.reload_classic) if holder["proc"] else None     # a crashed hidden server is started again (the classic pages would stay on "Connection error")
-    code = app.exec()
-    if keeper:
-        keeper.stop()
-    proc = holder["proc"]
-    if proc is not None and proc.poll() is None:
-        try:
-            import launcher                                           # stops the server and the page renderers it started
-            launcher.stop_server(proc)
-        except Exception:
-            proc.terminate()
-    return code
+    win.sync_calendars()
+    return app.exec()
 
 
 if __name__ == "__main__":

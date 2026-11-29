@@ -5,17 +5,15 @@ packages declare in their own metadata (versions: the ones the release was built
 
 | Software | Version | License | Used for |
 |---|---|---|---|
-| [Streamlit](https://streamlit.io) | 1.66.1 | Apache-2.0 | the pages and widgets |
+| [PySide6](https://doc.qt.io/qtforpython-6/) (Qt) | 6.12.0 | LGPL-3.0 (Qt for Python and Qt itself; some Qt parts are GPL or commercial and are not used) | the whole interface: windows, the PDF reader, the web views |
 | [PyMuPDF](https://github.com/pymupdf/pymupdf) | 2.1 | AGPL-3.0 (or a commercial license from Artifex) | reading and rendering PDFs |
 | [pypdf](https://github.com/py-pdf/pypdf) | 6.21.4 | BSD-3-Clause | PDF text and outlines |
 | [Pillow](https://python-pillow.org) | 13.0.0 | MIT-CMU | images and covers |
 | [pillow-heif](https://github.com/bigcat88/pillow_heif) | 1.8.1 | BSD-3-Clause for its code; its binary wheels also carry libheif and libde265 (LGPL-3.0) and x265 (GPL-2.0) | HEIC photos |
-| [pywebview](https://pywebview.flowrl.com) | 6.2.1 | BSD-3-Clause | the desktop window |
-| [psutil](https://github.com/giampaolo/psutil) | 7.2.2 | BSD-3-Clause | stopping the program's own processes |
+| [Source Sans Pro](https://github.com/adobe-fonts/source-sans) | 2.x | SIL Open Font License 1.1 (Copyright Adobe) | the text font of every page (`qtui/fonts/`) |
 | [tzdata](https://github.com/python/tzdata) | 2026.6 | Apache-2.0 | time zones (Windows) |
-| pandas, NumPy | 3.1.0, 2.5.4 | BSD-3-Clause (NumPy also lists 0BSD, MIT, Zlib, CC0-1.0 for parts) | brought in by Streamlit; tables |
 | [three.js](https://threejs.org) r128 | r128 | MIT | the 3D parts of study guides (a copy in `study/vendor/`) |
-| [PyInstaller](https://pyinstaller.org) | 6.22.3 | GPL-2.0-or-later with a special exception that allows using it to build and distribute any program | builds the Windows and Mac apps (a build tool; its bootloader is in the exe) |
+| [PyInstaller](https://pyinstaller.org) | 6.22.3 | GPL-2.0-or-later with a special exception that allows using it to build and distribute any program | builds the Windows app (a build tool; its bootloader is in the exe) |
 | [MathJax](https://www.mathjax.org) 3.2.2 | 3.2.2 | Apache-2.0 | math in notes: not bundled, loaded from the jsDelivr CDN when a note with math is opened |
 
 ## A point still to settle

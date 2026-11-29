@@ -1,12 +1,16 @@
 """The Note Reader (native): up to three windows side by side, each reading a Library file. A Notes window shows one of the course's HTML notes with a tab for each part it has (notes, mind map, equation sheet,
 assumptions, quiz, errata); a Reference window shows any file of the Library: a PDF in the native reader, an HTML page in a web view. What is open is remembered (the same saved state as the classic reader).
-Not native yet: the links from a note to the slides of its lecture and to the source of an equation in the textbook, the errata marks on a PDF, full screen, and dragging a window out."""
+A slide number in a note and a click on an equation open the source (the lecture slides, the lecture notes or the textbook) in a Reference window (`library/sourcelinks.py`).
+Not native yet: the errata marks on a PDF, full screen, and dragging a window out."""
+import json
 import re
+import urllib.parse
 
 from PySide6.QtCore import QUrl, Qt, Signal
+from PySide6.QtGui import QCursor
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QSplitter, QStackedWidget, QTabBar, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QSplitter, QStackedWidget, QTabBar, QToolButton, QToolTip, QVBoxLayout, QWidget)
 
 from core import crud, settings
 from core.database import data_path
@@ -38,6 +42,7 @@ class ReaderWindow(QFrame):
     """One window of the reader. `kind` is 'notes' or 'reference'; `changed` is emitted when it should be remembered."""
     changed = Signal()
     close_requested = Signal(str)
+    open_requested = Signal(int, int)             # a note asked for a page of a file of the Library: book id, page
 
     def __init__(self, win, closable):
         super().__init__()
@@ -75,6 +80,7 @@ class ReaderWindow(QFrame):
         lay.addWidget(self.tabs)
         self.stack = QStackedWidget()
         self.web = NoteView()
+        self.web.bridge.message.connect(self._message)
         self.pdf = PdfPage(has_back=False, margins=(0, 0, 0, 0))
         self.pdf.page_changed.connect(self._remember_page)
         self.empty = QLabel()
@@ -171,6 +177,46 @@ class ReaderWindow(QFrame):
             return
         self._fill_files()
         self._file_changed()
+
+    # ---------------------------------------------------------------- what the page of a note asks for
+    def _message(self, text):
+        """A slide number ("slide:<note>:<lecture>:<page>") or an equation ("eq:<json>") was clicked in the note: its source is shown."""
+        from library import sourcelinks
+        kind, _, rest = text.partition(":")
+        try:
+            if kind == "slide":
+                found, miss = sourcelinks.slide_target(text), "these slides are not in the library."
+            elif kind == "eq":
+                payload = json.loads(urllib.parse.unquote(rest))
+                found = sourcelinks.equation_target(payload)
+                miss = "this source is not in the library, or it names no page." if payload.get("chip") else "no source page is listed for this equation."
+            else:
+                return
+        except Exception:                                                        # a damaged pdf or an odd source line: nothing opens, the click is not an error
+            QToolTip.showText(QCursor.pos(), "this source could not be opened.", self)
+            return
+        if not found:
+            QToolTip.showText(QCursor.pos(), miss, self)
+            return
+        self.open_requested.emit(found[0]["id"], found[1])
+
+    def show_reference(self, book, page):
+        """This window shows page `page` of the file `book` (a Library PDF)."""
+        if self.win["type"] != "reference":
+            self.win["type"] = "reference"
+            self.kind.setVisible(True)
+            self.tabs.setVisible(False)
+        pages = settings.get_lab().get("pages", {})
+        LS._remember(pages={**pages, str(book["id"]): page})
+        if self.book and self.book["id"] == book["id"] and self.stack.currentWidget() is self.pdf:
+            self.pdf.go(page)
+            return
+        self.win["book"] = book["id"]
+        self._loading = True
+        self._fill_courses()
+        self._loading = False
+        self._file_changed()
+        self.changed.emit()
 
     # ---------------------------------------------------------------- showing a file
     def _file_changed(self, *_):
@@ -287,6 +333,7 @@ class NoteReaderPage(QWidget):
         w = ReaderWindow(win, closable)
         w.changed.connect(self._save)
         w.close_requested.connect(self._close)
+        w.open_requested.connect(self._open_pdf)
         self.split.addWidget(w)
         self.windows.append(w)
 
@@ -316,6 +363,23 @@ class NoteReaderPage(QWidget):
         self._save()
         self._sizes()
         self.add.setEnabled(len(self.windows) < LS.MAX_WINDOWS)
+
+    def _open_pdf(self, book_id, page):
+        """Shows a page of a PDF: in the window that has the file open; else in a new Reference window; with three windows already, in the first Reference window."""
+        book = crud.get_book(book_id)
+        if not book:
+            return
+        for w in self.windows:
+            if w.win["type"] == "reference" and w.win.get("book") == book_id:
+                w.show_reference(book, page)
+                return
+        if len(self.windows) < LS.MAX_WINDOWS:
+            self._add("reference")
+            target = self.windows[-1]
+        else:
+            target = next((w for w in self.windows if w.win["type"] == "reference"), self.windows[-1])
+        target.show_reference(book, page)
+        self._save()
 
     def _close(self, wid):
         if len(self.windows) <= 1:

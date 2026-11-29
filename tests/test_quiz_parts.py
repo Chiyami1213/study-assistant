@@ -3,8 +3,7 @@ import pytest
 
 from core import crud
 from core.database import PDF_DIR, stored_path
-from study import quizparts
-from views import quiz_view
+from study import quizparts, quizrun
 
 pytestmark = pytest.mark.usefixtures("fresh_data")
 
@@ -37,32 +36,30 @@ def _chapter():
     cid = crud.add_course("PHYS 9", "Parts", "Fall 2026", 0, "Active")
     crud.add_book("Chapter 1 Notes", "", "", stored_path(dest), None, [cid], "Notes", "2026", "1")
     course = crud.get_course(cid)
-    return course, quiz_view.course_chapters(course)[0]
+    return course, quizrun.course_chapters(course)[0]
 
 
 def test_the_course_quiz_tab_offers_three_quizzes_for_the_chapter():
     course, ch = _chapter()
-    parts = quiz_view.chapter_parts(ch)
+    parts = quizrun.chapter_parts(ch)
     assert list(parts) == ["concept", "speed", "guided"] and [len(q) for q in parts.values()] == [2, 3, 2]
-    assert [quiz_view._count(ch, p, q) for p, q in parts.items()] == [2, 2, 2]                                  # a speed round asks 2 of its bank of 3
+    assert [quizrun._count(ch, p, q) for p, q in parts.items()] == [2, 2, 2]                                  # a speed round asks 2 of its bank of 3
 
 
 def test_each_part_is_scored_separately_and_the_total_adds_them_up():
     course, ch = _chapter()
-    run_key = "quiz_run_test"
     for part, right in (("concept", 1), ("speed", 2), ("guided", 1)):
-        quiz_view._start(run_key, ch, part)
-        run = quiz_view.st.session_state[run_key]
+        run = quizrun.new_run(ch, part)
         assert run["part"] == part and len(run["order"]) == 2 and (part != "speed" or run["limit"] == 10)
         for qi in run["order"][:right]:
             run["res"][qi] = {"chosen": run["qs"][qi]["a"], "notes": False, "hint": False}
-        quiz_view._finish(course, ch, run)
+        quizrun.finish_run(course["id"], ch, run)
         assert run["correct"] == right
     s = crud.quiz_stats(course["id"])[ch["book"]["id"]]
     assert (s["last_correct"], s["last_total"], sorted(s["parts"])) == (4, 6, ["concept", "guided", "speed"])
     assert [a["part"] for a in crud.quiz_attempts(course["id"], ch["book"]["id"])] == ["guided", "speed", "concept"]
-    quiz_view._start(run_key, ch, "guided")
-    assert [q["a"] for q in quiz_view.st.session_state[run_key]["qs"]] == [1, 1] and quiz_view.st.session_state[run_key]["order"] == [0, 1]       # steps keep their order and their options
+    again = quizrun.new_run(ch, "guided")
+    assert [q["a"] for q in again["qs"]] == [1, 1] and again["order"] == [0, 1]       # steps keep their order and their options
 
 
 def _add_note(cid, lecture, body):
@@ -82,12 +79,12 @@ def test_guides_with_different_quizzes_are_all_handled():
                                   '<details class="q"><summary>2. Name one source of error.</summary><p>Parallax.</p></details></section>')
     _add_note(cid, 4, '<section id="s1"><h2>Broken</h2></section><script>var BANK=[["a",["y"</script><script>window.GD_DATA=[{"id": 1, "steps": [</script>')            # a quiz that cannot be read
     _add_note(cid, 5, '<section id="s1"><h2>No quiz at all</h2></section>')
-    by = {c["book"]["id"]: c for c in quiz_view.course_chapters(crud.get_course(cid))}
+    by = {c["book"]["id"]: c for c in quizrun.course_chapters(crud.get_course(cid))}
     assert set(by) == {only_speed, only_guided, only_open}                                                   # the broken one and the one without a quiz offer nothing, and nothing fails
-    assert list(quiz_view.chapter_parts(by[only_speed])) == ["speed"] and by[only_speed]["speed"]["n"] == 1 and by[only_speed]["speed"]["limit"] == 45
-    g = quiz_view.chapter_parts(by[only_guided])
+    assert list(quizrun.chapter_parts(by[only_speed])) == ["speed"] and by[only_speed]["speed"]["n"] == 1 and by[only_speed]["speed"]["limit"] == 45
+    g = quizrun.chapter_parts(by[only_guided])
     assert list(g) == ["guided"] and g["guided"][0]["tag"].startswith("Practice 3") and "Find it." in g["guided"][0]["ctx"]            # the guided examples of the notes, no practice section needed
-    o = quiz_view.chapter_parts(by[only_open])
+    o = quizrun.chapter_parts(by[only_open])
     assert list(o) == ["concept"] and [q["kind"] for q in o["concept"]] == ["open", "open"]
 
 
@@ -95,32 +92,15 @@ def test_open_questions_are_answered_by_looking_at_the_model_answer_and_scored_b
     cid = crud.add_course("HUM 2", "Essays", "Fall 2026", 0, "Active")
     bid = _add_note(cid, 1, '<section id="quiz"><h2>Quiz</h2><details class="q"><summary>1. Why?</summary><p>Because.</p></details><details class="q"><summary>2. How?</summary><p>Like so.</p></details></section>')
     course = crud.get_course(cid)
-    ch = quiz_view.course_chapters(course)[0]
-    quiz_view._start("quiz_run_open", ch, "concept")
-    run = quiz_view.st.session_state["quiz_run_open"]
+    ch = quizrun.course_chapters(course)[0]
+    run = quizrun.new_run(ch, "concept")
     run["res"][run["order"][0]] = {"got": True}
     run["res"][run["order"][1]] = {"got": False}
-    quiz_view._finish(course, ch, run)
+    quizrun.finish_run(course["id"], ch, run)
     assert (run["correct"], len(run["review"])) == (1, 2)
     assert crud.quiz_stats(cid)[bid]["last_correct"] == 1 and crud.quiz_stats(cid)[bid]["last_total"] == 2
 
 
-def test_the_quiz_tab_runs_an_open_question_quiz_end_to_end():
-    from pathlib import Path
-    from streamlit.testing.v1 import AppTest
-    cid = crud.add_course("HUM 3", "Essays", "Fall 2026", 0, "Active")
-    bid = _add_note(cid, 1, '<section id="quiz"><h2>Quiz</h2><details class="q"><summary>1. Why?</summary><p>Because.</p></details></section>')
-    at = AppTest.from_file(str(Path(__file__).resolve().parent.parent / "app.py"), default_timeout=90)
-    at.session_state["page"] = "Courses"
-    at.session_state["open_course"] = cid
-    at.session_state["course_tab"] = (cid, "Quiz")
-    at.run()
-    assert not at.exception
-    at.button(key=f"quiz_go_{cid}_{bid}").click().run()
-    assert not at.exception and any(b.label == "I Had It" for b in at.button)
-    next(b for b in at.button if b.label == "I Had It").click().run()
-    at.button(key=f"quiz_finish_{cid}").click().run()
-    assert not at.exception and crud.quiz_stats(cid)[bid]["last_correct"] == 1
 
 
 CLOSED = ('<section id="quiz"><h2>Quiz</h2><div id="cbr"><h3>Closed-Book Round Â· Write It From Memory</h3>'
@@ -132,7 +112,7 @@ CLOSED = ('<section id="quiz"><h2>Quiz</h2><div id="cbr"><h3>Closed-Book Round Â
 
 
 def test_the_closed_book_round_is_a_quiz_of_its_own_scored_by_the_student():
-    from study import quizparts
+    from study import quizparts, quizrun
     qs = quizparts.closed(CLOSED)
     assert [q["q"] for q in qs] == ["Write: Gibbs phase rule", "Write: Enthalpy"] and all(q["kind"] == "open" for q in qs)
     assert "$$F=C-P+2$$" in qs[0]["e"] and "$C$ components" in qs[0]["e"] and "I wrote this correctly" not in qs[0]["e"]      # the answer without the tick box
@@ -140,13 +120,12 @@ def test_the_closed_book_round_is_a_quiz_of_its_own_scored_by_the_student():
     cid = crud.add_course("HUM 3", "Closed", "Fall 2026", 0, "Active")
     bid = _add_note(cid, 1, CLOSED)
     course = crud.get_course(cid)
-    ch = quiz_view.course_chapters(course)[0]
-    assert list(quiz_view.chapter_parts(ch)) == ["closed"] and quiz_view.PART_LABEL["closed"] == "Closed-Book Round"
-    quiz_view._start("quiz_run_closed", ch, "closed")
-    run = quiz_view.st.session_state["quiz_run_closed"]
+    ch = quizrun.course_chapters(course)[0]
+    assert list(quizrun.chapter_parts(ch)) == ["closed"] and quizrun.PART_LABEL["closed"] == "Closed-Book Round"
+    run = quizrun.new_run(ch, "closed")
     run["res"][run["order"][0]] = {"got": True}
     run["res"][run["order"][1]] = {"got": False}
-    quiz_view._finish(course, ch, run)
+    quizrun.finish_run(course["id"], ch, run)
     s = crud.quiz_stats(cid)[bid]
     assert (s["last_correct"], s["last_total"]) == (1, 2) and set(s["parts"]) == {"closed"}
 
@@ -156,14 +135,13 @@ def test_speed_round_time_is_seconds_per_question_from_settings():
     assert settings.get_quiz() == {"speed_seconds": 5, "use_guide_time": False}                            # the default: 5 seconds for each question
     cid = crud.add_course("HUM 4", "Speed", "Fall 2026", 0, "Active")
     _add_note(cid, 1, '<section id="s1"><h2>One</h2></section><script>var BANK=[["a?",["y","n"],0,"x"],["b?",["y","n"],1,"x"],["c?",["y","n"],0,"x"],["d?",["y","n"],1,"x"]],N=3,LIMIT=90;</script>')
-    ch = quiz_view.course_chapters(crud.get_course(cid))[0]
-    assert quiz_view.speed_limit(ch) == 15                                                                  # 3 questions x 5 s, not the 90 s of the guide
+    ch = quizrun.course_chapters(crud.get_course(cid))[0]
+    assert quizrun.speed_limit(ch) == 15                                                                  # 3 questions x 5 s, not the 90 s of the guide
     settings.set_quiz(speed_seconds=8)
-    assert quiz_view.speed_limit(ch) == 24
-    quiz_view._start("quiz_run_speedtime", ch, "speed")
-    assert quiz_view.st.session_state["quiz_run_speedtime"]["limit"] == 24
+    assert quizrun.speed_limit(ch) == 24
+    assert quizrun.new_run(ch, "speed")["limit"] == 24
     settings.set_quiz(use_guide_time=True)
-    assert quiz_view.speed_limit(ch) == 90                                                                  # or the guide's own limit when Settings says so
+    assert quizrun.speed_limit(ch) == 90                                                                  # or the guide's own limit when Settings says so
     settings.set_quiz(speed_seconds=5, use_guide_time=False)
 
 
@@ -172,7 +150,7 @@ NOTE_BODY = NOTE.split("<body>", 1)[1].rsplit("</body>", 1)[0]
 
 def _replace_with(book_id, new_text):
     """Replace the stored page of a note the way the import does (the Library's Replace)."""
-    from views import library_import as LI
+    from library import importer as LI
     book = crud.get_book(book_id)
     notices = []
     cand = LI.Candidate(key="k", name="n.html", size=len(new_text), mtime=0.0, status="Changed", book_id=book_id, reader=lambda: new_text.encode("utf-8"))

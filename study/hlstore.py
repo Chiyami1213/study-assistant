@@ -15,8 +15,6 @@ from core import database
 
 MAX_BYTES = 4_000_000                                             # a guard against a page that sends something huge
 BLOCK = re.compile(r'<script[^>]*\bid="sa-highlights"[^>]*>(.*?)</script>\s*', re.I | re.S)
-MIRROR_DIR = database.BASE_DIR / "static" / "hl"                  # served at /app/static/hl (Streamlit static serving)
-MIRROR_URL = "/app/static/hl/{}.json"
 
 
 def split(text):
@@ -69,18 +67,6 @@ def _html_path(book_id):
     return path if path.is_file() else None
 
 
-def mirror(book_id, found):
-    """Keep the copy the opening page reads (None: there are no saved highlights, the copy is taken away)."""
-    target = MIRROR_DIR / f"{int(book_id)}.json"
-    if found is None:
-        target.unlink(missing_ok=True)
-        return
-    MIRROR_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, target)
-
-
 def save(book_id, key, value):
     """Write the highlights into the stored page of this book. Returns True when it was saved. Only a stored .html page of the Library is ever written (a stored copy, never the original)."""
     path = _html_path(book_id)
@@ -92,7 +78,6 @@ def save(book_id, key, value):
         tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
         tmp.write_text(new, encoding="utf-8")
         os.replace(tmp, path)
-    mirror(book_id, {"key": key, "value": value} if value else None)
     return True
 
 

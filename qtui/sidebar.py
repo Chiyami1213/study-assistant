@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from core import crud, settings
-from qtui import icons
+from qtui import courseicon, icons
 from qtui.theme import MENU_W, RAIL_W, SIDEBAR
 
 TOP = ["Home", "Calendar", "Library", "Note Reader", "Quiz", "Courses"]
@@ -57,7 +57,7 @@ class CourseList(QWidget):
             for c in items:
                 b = QPushButton("  " + (crud.show_code(c["code"]) or c["name"]))
                 b.setObjectName("navsub")
-                b.setIcon(icons.icon("course", SIDEBAR["text"], 22))
+                b.setIcon(courseicon.icon(c.get("icon"), 22, SIDEBAR["text"]))
                 b.setCursor(Qt.PointingHandCursor)
                 b.setProperty("current", page == "Courses" and current_course == c["id"])
                 b.setStyleSheet("padding-left: 14px;")
@@ -125,6 +125,9 @@ class Sidebar(QFrame):
         lay.addWidget(self._nav("Settings", lambda _=False: self._go("Settings")))
         self.set_current("Home", None)
         self.setProperty("rail", True)
+        for b in self.buttons.values():                        # the closed rail: a button is as wide as its icon box (the outline of the current page closes around it)
+            b.setMaximumWidth(RAIL_W - 20)
+        self.courses.hide()
 
     # ---- the width of the rail (grows while the mouse is over the menu) ----
     def _get_w(self):
@@ -140,6 +143,9 @@ class Sidebar(QFrame):
         if bool(self.property("rail")) == rail:
             return
         self.setProperty("rail", rail)
+        self.courses.setVisible(self.page == "Courses" and not rail)               # the list of courses is only in the open menu
+        for name, b in self.buttons.items():                     # the closed rail: a button is just as wide as its icon box, so the outline of the current page closes around it
+            b.setMaximumWidth(RAIL_W - 20 if rail else 16777215)
         for w in [self] + self.findChildren(QWidget):
             _repolish(w)
 
@@ -197,6 +203,6 @@ class Sidebar(QFrame):
         for name, b in self.buttons.items():
             b.setProperty("current", name == page)
             _repolish(b)
-        self.courses.setVisible(page == "Courses")
+        self.courses.setVisible(page == "Courses" and not self.property("rail"))
         if page == "Courses":
             self.courses.fill(course_id, page)

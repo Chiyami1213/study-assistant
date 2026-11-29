@@ -1,29 +1,40 @@
 """Courses (native): the course tiles (Recent, All, Active, Self-Study, Completed; category and sort), the page of one course with its Overview, Homework, Exams, Outline, Resources and Quiz, and adding, editing and deleting
-courses. What is still on the classic page (reached from buttons here): the tree of knowledge, merging courses, adding and editing the syllabus, editing the outline, equation sheets, the guided tour."""
+courses, merging courses, adding and editing the syllabus, the outline editor and the equation sheets (qtui/course_editors.py). The tree of knowledge and the guided tour are pages of their own (signals)."""
 import re
 from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPixmap
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QPushButton, QScrollArea, QTabWidget, QTableWidget,
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QMenu, QPushButton, QScrollArea, QTabWidget, QTableWidget, QToolButton,
                                QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import crud, settings
 from library import coursedata as cd
 from library import photos, syllabus
 from qtui.course_dialogs import AddCourseDialog, AddLinkDialog, EditCourseDialog
+from qtui.course_editors import EquationSheets, MergeDialog, OutlineDialog, SyllabusAddDialog, SyllabusEditDialog, auto_build
 from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
 from qtui.library_dialogs import ImportDialog
 from qtui.pages.library_page import BookCard
 from qtui.widgets import Segmented
 from study import quizrun
-from views import library_import as LI
+from library import importer as LI
 
 STATUS_COLORS = {"done": "#2e9e5b", "late": "#d64545", "open": "#3b82f6", "none": "#6b7280"}
 FILTERS = ["Recent", "All"] + list(crud.STATUSES)
 _PIX = {}
+
+
+def _part_name(course, tag):
+    """The code of a part as the titles of that part wrote it: MA266 becomes MA 266."""
+    for b in crud.list_books():
+        if course["id"] in b["course_ids"]:
+            m = crud._PART.search(b["title"])
+            if m and crud.part_tag(b["title"]) == tag:
+                return m.group(1).upper()
+    return tag
 
 
 def _clear(layout):
@@ -104,22 +115,48 @@ class PhotoCard(QFrame):
 class CourseTile(PhotoCard):
     clicked = Signal(int)
 
+    edit_requested = Signal(int)
+
     def __init__(self, course):
-        super().__init__(course, 250, 176)
+        super().__init__(course, 236, 236)
+        from qtui import courseicon
         self.setCursor(Qt.PointingHandCursor)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 14, 16, 12)
+        lay.setContentsMargins(16, 14, 14, 12)
         lay.setSpacing(2)
         code = crud.show_code(course["code"])
-        lay.addWidget(_white(code or course["name"], "font-size: 20px; font-weight: 800;"))
+        top = QHBoxLayout()
+        top.addWidget(_white(code or course["name"], "font-size: 21px; font-weight: 700;"), 1, Qt.AlignTop)
+        pic = QLabel()
+        pic.setPixmap(courseicon.pixmap(course.get("icon"), 30, "#ffffff"))
+        pic.setStyleSheet("background: transparent;")
+        top.addWidget(pic, 0, Qt.AlignTop)
+        lay.addLayout(top)
         if code and course["name"] and course["name"] != course["code"]:
-            lay.addWidget(_white(course["name"], "font-size: 14px; font-weight: 600;"))
+            name = _white(course["name"], "font-size: 16px; font-weight: 600;")
+            name.setWordWrap(True)
+            lay.addWidget(name)
         lay.addStretch(1)
+        bottom = QHBoxLayout()
+        col = QVBoxLayout()
+        col.setSpacing(0)
         if course.get("category"):
-            lay.addWidget(_white(course["category"], "font-size: 11px; font-weight: 700; opacity: 0.8;"))
+            col.addWidget(_white(course["category"], "font-size: 12px; font-weight: 700;"))
         for x in (course["semester"], course.get("school")):
             if x:
-                lay.addWidget(_white(x, "font-size: 12px;"))
+                col.addWidget(_white(x, "font-size: 13px;"))
+        bottom.addLayout(col, 1)
+        more = QToolButton()
+        more.setText("⋯")
+        more.setToolTip("more")
+        more.setPopupMode(QToolButton.InstantPopup)
+        more.setStyleSheet("QToolButton { border: none; background: transparent; color: #ffffff; font-size: 22px; font-weight: 700; } QToolButton::menu-indicator { image: none; }")
+        menu = QMenu(more)
+        menu.addAction("Open", lambda: self.clicked.emit(self.course["id"]))
+        menu.addAction("Edit Course…", lambda: self.edit_requested.emit(self.course["id"]))
+        more.setMenu(menu)
+        bottom.addWidget(more, 0, Qt.AlignBottom)
+        lay.addLayout(bottom)
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -137,12 +174,13 @@ class Banner(PhotoCard):
         row = QHBoxLayout()
         for x in (crud.course_status(course), course.get("category")):
             if x:
-                chip = _white(x, "font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 10px; background: rgba(255,255,255,0.28);")
+                chip = _white(x, "font-size: 12px; font-weight: 700; padding: 0 12px; border-radius: 11px; background: rgba(255,255,255,0.28);")
                 chip.setWordWrap(False)
+                chip.setFixedHeight(22)
                 row.addWidget(chip)
         row.addStretch(1)
         lay.addLayout(row)
-        lay.addWidget(_white(crud.label(course), "font-size: 26px; font-weight: 800;"))
+        lay.addWidget(_white(crud.label(course), "font-size: 40px; font-weight: 700;"))
         meta = crud.term_label(course)
         if meta:
             lay.addWidget(_white(meta, "font-size: 14px;"))
@@ -154,9 +192,9 @@ class Row(QFrame):
 
     def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub=""):
         super().__init__()
-        self.setObjectName("card")
+        self.setObjectName("listrow")                                  # rows of one list join into one bordered box (see CoursesPage._group_rows)
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(14, 9, 14, 9)
+        lay.setContentsMargins(16, 10, 16, 10)
         col = QVBoxLayout()
         col.setSpacing(2)
         head = QHBoxLayout()
@@ -198,7 +236,9 @@ def _grade_text(item):
 class CoursesPage(QWidget):
     open_book = Signal(int)
     quiz_requested = Signal(int)
-    classic_requested = Signal(str, object)
+    tree_requested = Signal()
+    tour_requested = Signal(int)
+    open_book_page = Signal(int, int)
     changed = Signal()
 
     def __init__(self):
@@ -206,9 +246,10 @@ class CoursesPage(QWidget):
         self.setObjectName("page")
         self.cache = CoverCache()
         self.filter, self.category, self.sort = "Active", "All Categories", "Default"
+        self.part_choice = {}                                  # the part of a merged course each course was left on
         self.course = None
         self.outer = QVBoxLayout(self)
-        self.outer.setContentsMargins(40, 28, 40, 16)
+        self.outer.setContentsMargins(40, 76, 40, 16)
         self.holder = QWidget()
         self.outer.addWidget(self.holder)
         self.show_grid()
@@ -235,9 +276,10 @@ class CoursesPage(QWidget):
         top.addWidget(title)
         top.addStretch(1)
         merge = QPushButton("Merge Courses")
-        merge.setToolTip("make two or more courses one (MA 266 / MA 303), with each part's files, homework and exams kept apart by a tag (classic page)")
-        merge.clicked.connect(lambda: self.classic_requested.emit("merge", None))
+        merge.setToolTip("make two or more courses one (MA 266 / MA 303), with each part's files, homework and exams kept apart by a tag")
+        merge.clicked.connect(self.merge_courses)
         add = QPushButton("Add Course")
+        add.setProperty("tour", "add_course")
         add.clicked.connect(self.add_course)
         top.addWidget(merge)
         top.addWidget(add)
@@ -267,8 +309,8 @@ class CoursesPage(QWidget):
         if self.category != "All Categories":
             courses = [c for c in courses if c.get("category") == self.category]
         if self.filter == "All":
-            tree = QPushButton("Tree of Knowledge (Classic Page)")
-            tree.clicked.connect(lambda: self.classic_requested.emit("tree", None))
+            tree = QPushButton("Tree of Knowledge")
+            tree.clicked.connect(self.tree_requested.emit)
             lay.addWidget(tree, 0, Qt.AlignLeft)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -290,11 +332,18 @@ class CoursesPage(QWidget):
             for c in items:
                 t = CourseTile(c)
                 t.clicked.connect(self.open_course)
+                t.edit_requested.connect(self._edit_from_tile)
                 flow.addWidget(t)
             blay.addWidget(host)
         blay.addStretch(1)
         scroll.setWidget(body)
         lay.addWidget(scroll, 1)
+
+    def _edit_from_tile(self, course_id):
+        course = crud.get_course(course_id)
+        if course and EditCourseDialog(course, self.window()).exec():
+            self.changed.emit()
+            self.show_grid()
 
     def _set_filter(self, key):
         self.filter = key
@@ -329,18 +378,31 @@ class CoursesPage(QWidget):
         back = QPushButton("← All Courses")
         back.clicked.connect(self.show_grid)
         update = QPushButton("Update Files")
+        update.setProperty("tour", "update_files")
         update.setToolTip("reads the folder your files are kept in and lists the new and the changed ones for this course")
         update.clicked.connect(self.update_files)
         edit = QPushButton("Edit Course")
         edit.clicked.connect(self.edit_course)
         tour = QPushButton("Set Up Tour")
-        tour.setToolTip("a guided tour: add the syllabus, bring in the files and make helpers with your ai (classic page)")
-        tour.clicked.connect(lambda: self.classic_requested.emit("tour", course_id))
+        tour.setToolTip("a guided tour: add the syllabus, bring in the files and make helpers with your ai")
+        tour.clicked.connect(lambda: self.tour_requested.emit(course_id))
         for w in (back, update, edit, tour):
             bar.addWidget(w)
         bar.addStretch(1)
         lay.addLayout(bar)
         lay.addWidget(Banner(course))
+        parts = crud.course_parts(course_id)
+        if parts:                                            # a merged course (MA 266 / 303, Calculus): one part at a time on every tab
+            names = {t: _part_name(course, t) for t in parts}
+            choice = self.part_choice.get(course_id, parts[0])
+            row = QHBoxLayout()
+            row.addWidget(QLabel("Part of This Course"))
+            seg = Segmented([(t, names[t]) for t in parts] + [("ALL", "All Parts")], choice)
+            seg.setToolTip("the course is made of several courses: choose which one the tabs below show")
+            seg.changed.connect(self._set_part)
+            row.addWidget(seg, 1)
+            lay.addLayout(row)
+            self.course = {**course, "parts": parts, "part": choice if choice in parts else None}
         self.tabs = QTabWidget()
         self.tab_scrolls = {}
         for name in ("Overview", "Homework", "Exams", "Outline", "Resources", "Quiz"):
@@ -349,13 +411,29 @@ class CoursesPage(QWidget):
             scroll.setFrameShape(QFrame.NoFrame)
             body = QWidget()
             body.setObjectName("page")
-            QVBoxLayout(body).setContentsMargins(4, 14, 4, 20)
+            QVBoxLayout(body).setContentsMargins(4, 14, 14, 20)
             scroll.setWidget(body)
             self.tabs.addTab(scroll, name)
             self.tab_scrolls[name] = body
         self.tabs.currentChanged.connect(self._build_tab)
         lay.addWidget(self.tabs, 1)
         self._build_tab(0)
+
+    def _set_part(self, key):
+        parts = self.course.get("parts") or []
+        self.part_choice[self.course["id"]] = key
+        self.course = {**self.course, "part": key if key in parts else None}
+        self._build_tab(self.tabs.currentIndex())
+
+    def refresh_current_tab(self):
+        self._build_tab(self.tabs.currentIndex())
+
+    def merge_courses(self):
+        dlg = MergeDialog(self.window())
+        if dlg.exec() and dlg.merged_into:
+            self.changed.emit()
+            QMessageBox.information(self.window(), "Merge Courses", dlg.message)
+            self.open_course(dlg.merged_into)
 
     def edit_course(self):
         dlg = EditCourseDialog(self.course, self.window())
@@ -395,7 +473,23 @@ class CoursesPage(QWidget):
         lay = body.layout()
         _clear(lay)
         getattr(self, "_tab_" + name.lower())(lay, self.course)
+        self._group_rows(lay)
         lay.addStretch(1)
+
+    @staticmethod
+    def _group_rows(lay):
+        """Rows that follow one another form one box: the first has the top corners, the last the bottom ones."""
+        run = []
+        items = [lay.itemAt(i).widget() for i in range(lay.count())] + [None]
+        for w in items:
+            if isinstance(w, Row):
+                run.append(w)
+                continue
+            for n, r in enumerate(run):
+                r.setProperty("pos", "only" if len(run) == 1 else "first" if n == 0 else "last" if n == len(run) - 1 else "mid")
+                r.style().unpolish(r)
+                r.style().polish(r)
+            run = []
 
     def _h(self, text):
         lab = QLabel(text)
@@ -425,11 +519,15 @@ class CoursesPage(QWidget):
         for label, value in (("Next Due", cd._when(nxt[0], nxt[1]).split(" · ")[0] if nxt else "Nothing"), ("Open Tasks", str(open_tasks)),
                              ("Graded", f"{graded} of {len(homework) + len(exams)}"), ("Grade So Far", f"{syllabus.letter(est[0], data)[0]}  ({est[0]:.1f}%)" if est else "None")):
             box = QFrame()
-            box.setObjectName("card")
+            box.setObjectName("plain")
             bl = QVBoxLayout(box)
-            bl.addWidget(QLabel(label))
+            bl.setContentsMargins(0, 6, 0, 6)
+            bl.setSpacing(0)
+            small = QLabel(label)
+            small.setStyleSheet("font-size: 13px; font-weight: 600;")
+            bl.addWidget(small)
             big = QLabel(value)
-            big.setStyleSheet("font-size: 24px; font-weight: 700; background: transparent;")
+            big.setStyleSheet("font-size: 34px; font-weight: 400; background: transparent;")
             bl.addWidget(big)
             glance.addWidget(box)
         lay.addLayout(glance)
@@ -483,9 +581,20 @@ class CoursesPage(QWidget):
             btn = QPushButton(f"Open {b['title']}")
             btn.clicked.connect(lambda _=False, i=b["id"]: self.open_book.emit(i))
             row.addWidget(btn)
-        edit = QPushButton("Add or Edit Syllabus (Classic Page)")
-        edit.clicked.connect(lambda: self.classic_requested.emit("course", course["id"]))
-        row.addWidget(edit)
+        if course.get("parts") and not course.get("part"):
+            row.addWidget(QLabel("This course has more than one syllabus. Choose a part above to see its syllabus and what each part of the grade is worth."))
+        else:
+            add = QPushButton("Add Syllabus")
+            add.setProperty("tour", "syl_add")
+            add.setToolTip("add the syllabus pdf to the Library and read it: grading, letter grades, instructor and outline")
+            add.clicked.connect(lambda: self._syllabus_add(course))
+            edit = QPushButton("Edit Syllabus")
+            edit.setProperty("tour", "syl_edit")
+            edit.setToolTip("change anything that was read from the syllabus, or type it in")
+            edit.setEnabled(bool(data))
+            edit.clicked.connect(lambda: self._syllabus_edit(course))
+            row.addWidget(add)
+            row.addWidget(edit)
         row.addStretch(1)
         lay.addLayout(row)
         self._understanding(lay, course)
@@ -604,9 +713,34 @@ class CoursesPage(QWidget):
             lay.addWidget(self._h(f"Practice Exams ({len(practice)})"))
             for b in sorted(practice, key=lambda b: crud._natural_key(b["title"])):
                 lay.addWidget(self._row(b["title"], "", "", "none", "", [("Open", b["id"])]))
-        note = QPushButton("Equation Sheets (Classic Page)")
-        note.clicked.connect(lambda: self.classic_requested.emit("course", course["id"]))
-        lay.addWidget(note, 0, Qt.AlignLeft)
+        if exams:
+            lay.addWidget(EquationSheets(course, exams, self.open_book.emit))
+
+    def _syllabus_add(self, course):
+        dlg = SyllabusAddDialog(course, self.window())
+        if dlg.exec():
+            QMessageBox.information(self.window(), "Add Syllabus", dlg.message)
+            self.changed.emit()
+            self.refresh_current_tab()
+
+    def _syllabus_edit(self, course):
+        if SyllabusEditDialog(course, self.window()).exec():
+            self.refresh_current_tab()
+
+    def _outline_edit(self, course):
+        if OutlineDialog(course, self.window()).exec():
+            self.refresh_current_tab()
+
+    def _auto_build(self, course, mine, source):
+        if mine:                                              # an outline of the user's own is only replaced after they confirm
+            ask = QMessageBox.question(self.window(), "Auto Build", "Replace your outline with one built from the " + ("syllabus topics" if source == "syllabus" else "lecture titles")
+                                       + "? Your current outline is copied to the outlines folder first.")
+            if ask != QMessageBox.Yes:
+                return
+        message = auto_build(course)
+        if message:
+            QMessageBox.information(self.window(), "Auto Build", message)
+        self.refresh_current_tab()
 
     # ---- Outline
     def _tab_outline(self, lay, course):
@@ -622,8 +756,15 @@ class CoursesPage(QWidget):
         cap.setObjectName("muted")
         cap.setWordWrap(True)
         row.addWidget(cap, 1)
-        edit = QPushButton("Edit Outline (Classic Page)")
-        edit.clicked.connect(lambda: self.classic_requested.emit("course", course["id"]))
+        built, source = courseoutline.auto_items(course["id"], part)
+        auto = QPushButton("Auto Build")
+        auto.setToolTip("builds the outline from the syllabus topics or, if it lists none, the lecture titles")
+        auto.setEnabled(bool(built))
+        auto.clicked.connect(lambda: self._auto_build(course, bool(items) and state.get("source") in ("manual", None), source))
+        edit = QPushButton("Edit Outline")
+        edit.setToolTip("write your own outline, or start from the syllabus topics or the lecture titles")
+        edit.clicked.connect(lambda: self._outline_edit(course))
+        row.addWidget(auto)
         row.addWidget(edit)
         lay.addLayout(row)
         if not items:
@@ -652,7 +793,7 @@ class CoursesPage(QWidget):
         def clicked(node, _col):
             book_id, page, url = node.data(0, Qt.UserRole)
             if book_id:
-                self.open_book.emit(book_id)
+                self.open_book_page.emit(book_id, int(page or 1))
             elif url:
                 from PySide6.QtCore import QUrl
                 from PySide6.QtGui import QDesktopServices

@@ -1,4 +1,4 @@
-"""How the Library names files: the titles an imported file gets by default, in the form the Library already uses. Pure: no database, no Streamlit.
+"""How the Library names files: the titles an imported file gets by default, in the form the Library already uses. Pure: no database, no Qt.
 
 The forms are the ones in the Library today:
   homework          HW 5      HW 5 Solution   HW 5 Graded   HW 5 Helper   HW 5 Grade Explanation      (the homework number is also the lecture field)

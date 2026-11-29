@@ -11,9 +11,6 @@ from study import hlstore, htmlnotes
 pytestmark = pytest.mark.usefixtures("fresh_data")
 
 
-@pytest.fixture(autouse=True)
-def scratch_mirror(tmp_path, monkeypatch):
-    monkeypatch.setattr(hlstore, "MIRROR_DIR", tmp_path / "hl")                                          # never the project's own static folder
 PAGE = "<!doctype html><html><head><title>Guide</title></head><body><h1>Guide</h1><script>var x = 1;</script></body></html>"
 KEY = "sg:Guide:highlights"
 VALUE = json.dumps([{"id": 1, "c": "yellow", "text": "wing </script> loading"}])
@@ -52,12 +49,8 @@ def test_a_saved_highlight_is_written_into_the_stored_page_and_comes_back_when_i
     book_id, dest = add_guide()
     assert hlstore.handle_message(message(book_id)) is True
     assert hlstore.split(dest.read_text(encoding="utf-8"))[1] == {"key": KEY, "value": VALUE}
-    assert (hlstore.MIRROR_DIR / f"{book_id}.json").exists()
-    html = htmlnotes.safe_html(dest.read_text(encoding="utf-8"), book_id=book_id)
-    assert "sa-highlights" not in html.replace("hl_sink", "") and f"/app/static/hl/{book_id}.json" in html      # the window's page has no block, so a save does not reload it
-    assert json.loads((hlstore.MIRROR_DIR / f"{book_id}.json").read_text(encoding="utf-8"))["value"] == VALUE
     assert hlstore.handle_message(message(book_id, value="")) is True                                   # all highlights removed in the page
-    assert hlstore.split(dest.read_text(encoding="utf-8")) == (PAGE, None) and not (hlstore.MIRROR_DIR / f"{book_id}.json").exists()
+    assert hlstore.split(dest.read_text(encoding="utf-8")) == (PAGE, None)
 
 
 def test_only_a_stored_html_page_is_ever_written():
@@ -87,5 +80,5 @@ def test_the_guides_own_theme_switch_is_hidden_and_the_page_follows_the_app(appe
 
 
 def test_a_page_without_a_head_still_gets_the_early_scripts_first():
-    html = htmlnotes.safe_html("<p>no head</p>", book_id=1)
+    html = htmlnotes.safe_html("<p>no head</p>")
     assert html.startswith("<script>") and html.index("var MODE") < html.index("<p>no head</p>")

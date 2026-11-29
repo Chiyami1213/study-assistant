@@ -1,5 +1,5 @@
-"""What the calendar draws, without Streamlit and without Qt: the classes, activities, events, exams, homework deadlines, holidays and study sessions of the days shown, ready for a week grid or a month.
-The classic page (`views/calendar_view.py`) and the native one (`qtui/pages/calendar_page.py`) both use it."""
+"""What the calendar draws, without Qt: the classes, activities, events, exams, homework deadlines, holidays and study sessions of the days shown, ready for a week grid or a month.
+The native page (`qtui/pages/calendar_page.py`) uses it."""
 import calendar
 import re
 from datetime import date, datetime, timedelta
@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from core import crud
 from core import settings
 from planner import commit_store, service, session_store, store as planner_store, task_store, timeutil, track_store
-from views import plan_grid
+from planner import plan_grid
 
 def _week_start(day):
     """The Sunday on or before a date."""

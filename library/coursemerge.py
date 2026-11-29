@@ -1,4 +1,4 @@
-"""Merging courses inside the app (MA 266 / MA 303 as one Differential Equations, MA 161 / 162 / 261 as one Calculus). No Streamlit here.
+"""Merging courses inside the app (MA 266 / MA 303 as one Differential Equations, MA 161 / 162 / 261 as one Calculus). No Qt here.
 
 Every file, homework and exam title of a part ends with its tag in brackets ("HW 10 (MA 266)"); a textbook stays untagged and belongs to every part; the outline, the syllabus and the quiz
 chapters are kept per part. All that belonged to the courses that are dropped moves to the course that is kept, and the dropped courses are deleted. Before anything changes the database and the

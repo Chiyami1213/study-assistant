@@ -1,4 +1,4 @@
-"""What the Library shows and in which order, and what a file name says about a file. PURE (no Streamlit, no Qt): the classic page (`views/library_view.py`) and the native one (`qtui/pages/library_page.py`) both use it."""
+"""What the Library shows and in which order, and what a file name says about a file. PURE (no Qt).py`) both use it."""
 import re
 
 from core import crud

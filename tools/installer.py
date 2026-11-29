@@ -42,8 +42,7 @@ APP_NAME = "Study Assistant"
 
 def app_exe(program):
     """The exe of the installed program: the native app when this package has it, else the classic one."""
-    native = program / "dist" / "StudyAssistantNative" / "StudyAssistantNative.exe"
-    return native if native.exists() else program / "dist" / "StudyAssistant" / "StudyAssistant.exe"
+    return program / "dist" / "StudyAssistant" / "StudyAssistant.exe"
 
 UNINSTALL_NAME = "Uninstall Study Assistant.exe"
 UNINSTALL_SCRIPT = "uninstall_study_assistant.py"                 # used instead of the exe when this runs from source
@@ -370,7 +369,7 @@ def install(log, progress, mode="update", places=("desktop", "start")):
     first) or "both" (install next to it, in a folder of its own). Without an installed version it makes no difference. `places`: which shortcuts to make."""
     payload = here() / "payload"
     program_src, data_src = payload / "program", payload / "data"
-    if not (program_src / "app.py").exists():
+    if not (program_src / "qtui" / "main.py").exists():
         raise RuntimeError(f"The package is incomplete: {program_src} is missing. Extract the whole zip first, then run this again from the extracted folder.")
     program, data = targets()
     existing = find_existing(program)

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from core import crud
 from core.database import data_path
 from library import browse, covers, syllabus
-from views import library_import as LI
+from library import importer as LI
 
 
 def _courses():

@@ -67,7 +67,8 @@ _ERRATA = """<script>
 # words, else it is empty and the note's own lecture is meant).
 _SLIDES = r"""<script>
 (function () {
-  var CFG = "__CFG__".split('|'), BOOK = CFG[0], P = window.parent;
+  var CFG = "__CFG__".split('|'), BOOK = CFG[0];
+  function sendNative(msg) { var n = 0; (function go() { if (window.__saSend) window.__saSend(msg); else if (n++ < 30) setTimeout(go, 100); })(); }     // the native window hands messages over through Qt WebChannel
   var css = document.createElement('style');
   css.textContent = '.sa-slide{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.sa-slide:hover{color:#4c8dff;text-decoration-style:solid}';
   document.head.appendChild(css);
@@ -107,12 +108,7 @@ _SLIDES = r"""<script>
   window.addEventListener('load', function () { setTimeout(run, 1500); });
   document.addEventListener('click', function (e) {
     var sp = e.target.closest && e.target.closest('.sa-slide'); if (!sp) return;
-    var inp = P.document.querySelector('.st-key-lab_tab_sink input'); if (!inp) return;
-    var set = Object.getOwnPropertyDescriptor(P.HTMLInputElement.prototype, 'value').set;
-    inp.focus(); set.call(inp, 'slide:' + BOOK + ':' + sp.dataset.lec + ':' + sp.dataset.page + '|' + Date.now());
-    inp.dispatchEvent(new P.Event('input', {bubbles: true}));
-    inp.dispatchEvent(new P.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true}));
-    inp.blur();
+    sendNative('slide:' + BOOK + ':' + sp.dataset.lec + ':' + sp.dataset.page);
   }, true);
 })();
 </script>"""
@@ -123,7 +119,7 @@ _SLIDES = r"""<script>
 # and the words around the equation, which pick the slide inside a range of slides).
 _EQSRC = r"""<script>
 (function () {
-  var CFG = "__CFG__".split('|'), BOOK = CFG[0], P = window.parent;
+  var CFG = "__CFG__".split('|'), BOOK = CFG[0];
   var css = document.createElement('style');
   css.textContent = '.eqb{cursor:pointer}.eqb:hover{outline:2px solid #4c8dff;outline-offset:3px;border-radius:6px}.src>span{cursor:pointer}.src>span:hover{filter:brightness(1.3);text-decoration:underline dotted}';
   document.head.appendChild(css);
@@ -136,12 +132,8 @@ _EQSRC = r"""<script>
   });
   function text(el) { return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
   function sendEq(payload) {
-    var inp = P.document.querySelector('.st-key-lab_tab_sink input'); if (!inp) return;
-    var set = Object.getOwnPropertyDescriptor(P.HTMLInputElement.prototype, 'value').set;
-    inp.focus(); set.call(inp, 'eq:' + encodeURIComponent(JSON.stringify(payload)) + '|' + Date.now());
-    inp.dispatchEvent(new P.Event('input', {bubbles: true}));
-    inp.dispatchEvent(new P.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true}));
-    inp.blur();
+    var msg = 'eq:' + encodeURIComponent(JSON.stringify(payload)), n = 0;
+    (function go() { if (window.__saSend) window.__saSend(msg); else if (n++ < 30) setTimeout(go, 100); })();
   }
   document.addEventListener('click', function (e) {                       // a chip of a source line: the lecture slides / notes, or the textbook
     var chip = e.target.closest && e.target.closest('.src>span'); if (!chip || e.target.closest('.sa-slide')) return;
@@ -149,20 +141,19 @@ _EQSRC = r"""<script>
     var first = null; [].forEach.call(spans, function (sp) { if (!first && !sp.classList.contains('vk')) first = sp; });
     sendEq({note: BOOK, src: first ? text(first) : '', vk: vkEl ? text(vkEl) : '', eq: '', ctx: text(src._head).slice(0, 700), head: text(src._head), shift: chip.classList.contains('vk'), chip: true});
   }, true);
+  document.addEventListener('mousedown', function (e) {                    // Shift-click must not start a text selection over the equation
+    if (e.shiftKey && e.target.closest && e.target.closest('.eqb')) e.preventDefault();
+  }, true);
   document.addEventListener('click', function (e) {
     var eq = e.target.closest && e.target.closest('.eqb'); if (!eq) return;
     if (e.target.closest('a,button,input,textarea,select')) return;
-    if (window.getSelection && String(window.getSelection()).length > 2) return;
+    if (!e.shiftKey && window.getSelection && String(window.getSelection()).length > 2) return;          // a drag over text is a selection, not a click (a Shift-click always means the textbook)
+    if (e.shiftKey && window.getSelection) window.getSelection().removeAllRanges();
     var src = eq._src, spans = src ? src.querySelectorAll('span') : [], ctx = text(eq._head), p = eq.previousElementSibling, n = 0;
     while (p && n < 3) { if (p.tagName === 'P') { ctx += ' ' + text(p); break; } p = p.previousElementSibling; n++; }
     var payload = {note: BOOK, src: spans.length ? text(spans[0]) : '', vk: src && src.querySelector('.vk') ? text(src.querySelector('.vk')) : '',
                    eq: text(eq.querySelector('.eqn')), ctx: ctx.slice(0, 700), head: text(eq._head), shift: !!e.shiftKey};
-    var inp = P.document.querySelector('.st-key-lab_tab_sink input'); if (!inp) return;
-    var set = Object.getOwnPropertyDescriptor(P.HTMLInputElement.prototype, 'value').set;
-    inp.focus(); set.call(inp, 'eq:' + encodeURIComponent(JSON.stringify(payload)) + '|' + Date.now());
-    inp.dispatchEvent(new P.Event('input', {bubbles: true}));
-    inp.dispatchEvent(new P.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true}));
-    inp.blur();
+    sendEq(payload);
   }, true);
 })();
 </script>"""
@@ -252,6 +243,7 @@ _LINKS = r"""<script>
     if (id) a.title = (lecOf(a) || lec[id]) ? 'open this section in your notes' : 'open this in the app';
   });
   function send(msg) {
+    if (window.__saSend) { window.__saSend(msg); return; }      // the native window hands messages over through Qt WebChannel
     var inp = P.document.querySelector('.st-key-lib_link_sink input'); if (!inp) return;
     var set = Object.getOwnPropertyDescriptor(P.HTMLInputElement.prototype, 'value').set;
     inp.focus(); set.call(inp, msg + '|' + Date.now());
@@ -282,6 +274,7 @@ _MARKS = r"""<script>
   document.head.appendChild(css);
   [].forEach.call(document.querySelectorAll('section.card[id], .gc, div.part, div.partb'), function (el) { el.title = 'show this on your paper'; });
   function send(msg) {
+    if (window.__saSend) { window.__saSend(msg); return; }      // the native window hands messages over through Qt WebChannel
     var inp = P.document.querySelector('.st-key-lib_link_sink input'); if (!inp) return;
     var set = Object.getOwnPropertyDescriptor(P.HTMLInputElement.prototype, 'value').set;
     inp.focus(); set.call(inp, msg + '|' + Date.now());
@@ -539,42 +532,6 @@ _THEME = """<script>
 })();
 </script>"""
 
-# The guide's highlights (localStorage "sg:<title>:highlights") are kept in the stored page itself (see hlstore.py). First the saved value is put back before the guide's own script reads it; then every
-# change of that key is reported to the app through the hidden box hl_sink (after a short pause, and at once when the page is closed). A guide opened for the first time since this existed hands over
-# the highlights it already has in the browser.
-_HL = r"""<script>
-(function () {
-  var BOOK = "__BOOK__", URL = "__URL__", P = window.parent, KEYRE = /^sg:.*:highlights$/, ls;
-  try { ls = window.localStorage; } catch (e) { return; }
-  var setItem = Storage.prototype.setItem, removeItem = Storage.prototype.removeItem, timer = null, pending = null, sent = null, restored = null;
-  try {
-    var x = new XMLHttpRequest(); x.open('GET', P.location.origin + URL + '?t=' + Date.now(), false); x.send();
-    if (x.status === 200) { var d = JSON.parse(x.responseText); if (d && d.key && typeof d.value === 'string') { setItem.call(ls, d.key, d.value); restored = d.value; sent = d.value; } }
-  } catch (e) {}
-  function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
-  function send(key, value) {
-    if (value === sent) return; sent = value;
-    var inp = P.document.querySelector('.st-key-hl_sink input'); if (!inp) return;
-    var set = Object.getOwnPropertyDescriptor(P.HTMLInputElement.prototype, 'value').set;
-    inp.focus(); set.call(inp, 'hl:' + BOOK + ':' + b64(JSON.stringify({key: key, value: value})) + '|' + Date.now());
-    inp.dispatchEvent(new P.Event('input', {bubbles: true}));
-    inp.dispatchEvent(new P.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true}));
-    inp.blur();
-  }
-  function flush() { if (pending === null) return; var k = pending; pending = null; clearTimeout(timer); var v = null; try { v = ls.getItem(k); } catch (e) {} send(k, v); }
-  function later(k) { pending = k; clearTimeout(timer); timer = setTimeout(flush, 400); }
-  Storage.prototype.setItem = function (k, v) { setItem.apply(this, arguments); if (this === ls && KEYRE.test(String(k))) later(String(k)); };
-  Storage.prototype.removeItem = function (k) { removeItem.apply(this, arguments); if (this === ls && KEYRE.test(String(k))) later(String(k)); };
-  window.addEventListener('pagehide', flush);
-  window.addEventListener('load', function () {                       // highlights made before they were kept in the page: hand them over once
-    setTimeout(function () {
-      var k = 'sg:' + document.title + ':highlights', v = null; try { v = ls.getItem(k); } catch (e) {}
-      if (v && v !== '[]' && v !== '{}' && v !== restored) send(k, v);
-    }, 3000);
-  });
-})();
-</script>"""
-
 
 def _early(text, snippet):
     """The snippet put right after the opening head tag (else after the html tag, else after the doctype, else first), so it runs before the page's own scripts."""
@@ -585,23 +542,14 @@ def _early(text, snippet):
     return snippet + text
 
 
-def safe_html(text, goto=None, questions=None, errata_source=None, resume=None, links=False, marks=False, slides=None, esc_exit=False, anchor=None, book_id=None):
+def safe_html(text, goto=None, questions=None, errata_source=None, resume=None, links=False, marks=False, slides=None, esc_exit=False, anchor=None):
     """The note's HTML with the link guard added just before the closing body tag (or at the end). `goto` is the id of
     a section to scroll to once the page has loaded (the Exercises tab opens the page at #exercises). `questions` (the
     app's question dicts) replace the note's own Self-check, so the note and the course Quiz tab agree."""
     text = inline_vendor(text)
-    early = ""
-    if book_id:                                          # the highlights kept in the stored page: the page the window shows has no block (a save must not reload the window)
-        from study import hlstore
-        text, saved = hlstore.split(text)
-        try:
-            hlstore.mirror(book_id, saved)
-        except OSError:
-            pass
-        early += _HL.replace("__BOOK__", str(int(book_id))).replace("__URL__", hlstore.MIRROR_URL.format(int(book_id)))
     from core import settings
     mode = settings.get_appearance()
-    early = _THEME.replace("__MODE__", mode if mode in ("light", "dark") else "device") + early
+    early = _THEME.replace("__MODE__", mode if mode in ("light", "dark") else "device")
     text = _early(text, early)
     script = _SCRIPT + _FIND + _F11
     if links:

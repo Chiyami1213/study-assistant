@@ -3,7 +3,8 @@ from datetime import date, time, timedelta
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
+
+from planner import syllabus_import as TLI, tasklist as TLP
 
 from library import coursemerge
 from core import crud
@@ -11,7 +12,6 @@ from core import database
 from library import library_tidy as T
 from core import settings
 from planner import store, task_store as ts, timeutil
-from views import tasklist_view as TL
 
 pytestmark = pytest.mark.usefixtures("fresh_data")
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -128,24 +128,6 @@ def test_the_merged_number_and_the_default_tags():
 
 
 # ---------------------------------------------------------------- holidays with the terms; class times ask first
-def test_holidays_are_managed_in_manage_terms_and_not_in_edit_schedule():
-    start = TODAY - timedelta(days=10)
-    settings.add_term("Fall 2026", start.isoformat(), (TODAY + timedelta(days=60)).isoformat(), (TODAY + timedelta(days=70)).isoformat())
-    crud.add_holiday("Fall Break", (TODAY + timedelta(days=5)).isoformat(), (TODAY + timedelta(days=8)).isoformat())
-    crud.add_holiday("Far Away", "2030-01-01", "2030-01-02")
-    at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["page"] = "Calendar"
-    at.run()
-    at.selectbox(key="cal_term").select(0); at.run()                                                                  # Manage Terms
-    assert not at.exception
-    text = " ".join(m.value for m in at.markdown)
-    assert "Holidays and Breaks" in text and "Fall Break" in text and "Far Away" not in text                          # only the holidays of that term
-    assert at.button(key="hol_add") is not None
-    at2 = AppTest.from_file(APP, default_timeout=90)
-    at2.session_state["page"] = "Calendar"
-    at2.run()
-    at2.button(key="edit_schedule_open").click(); at2.run()
-    assert not at2.exception and not any("Holiday" in s.value for s in at2.subheader) and not any(getattr(b, "key", "") == "hol_add" for b in at2.button)
 
 
 # ---------------------------------------------------------------- the syllabus on the course pages
@@ -157,25 +139,15 @@ def test_the_syllabus_homework_and_exams_are_also_written_on_the_course_page_onc
             {"Add": True, "Title": "HW 2", "Category": "Homework", "Due Date": TODAY + timedelta(days=10), "Due Time": time(23, 59), "Estimate (Minutes)": None, "On Calendar": False},
             {"Add": True, "Title": "Midterm 1", "Category": "Exam", "Due Date": TODAY + timedelta(days=20), "Due Time": time(9, 0), "Estimate (Minutes)": None, "On Calendar": False},
             {"Add": True, "Title": "Quiz 1", "Category": "Quiz", "Due Date": TODAY + timedelta(days=5), "Due Time": time(9, 0), "Estimate (Minutes)": None, "On Calendar": False}]
-    n, ev, _m, problems = TL.apply_import(cid, rows, [], store.get_term().zone, course_page=True)
+    n, ev, _m, problems = TLI.apply_import(cid, rows, [], store.get_term().zone, course_page=True)
     assert n == 4 and problems == []
     assert sorted(h["title"] for h in crud.list_homework(cid)) == ["HW 1", "HW 2"]                                    # HW 1 was there: not twice
     events = [e["title"] for e in crud.list_events("2020-01-01", "2100-01-01") if e["course_id"] == cid]
     assert events == ["AE 6009 Midterm 1"] and ev == 1                                                                 # an exam is an event on the page and the Calendar
-    again = TL.apply_import(cid, rows, [], store.get_term().zone, course_page=True)
+    again = TLI.apply_import(cid, rows, [], store.get_term().zone, course_page=True)
     assert len(crud.list_homework(cid)) == 2 and len([e for e in crud.list_events("2020-01-01", "2100-01-01") if e["course_id"] == cid]) == 1
     only_tasks = crud.add_course("AE 2", "B", "Fall 2026", 0, "Active")
-    TL.apply_import(only_tasks, rows[1:2], [], store.get_term().zone)                                                  # the old behavior is still there
+    TLI.apply_import(only_tasks, rows[1:2], [], store.get_term().zone)                                                  # the old behavior is still there
     assert crud.list_homework(only_tasks) == []
 
 
-def test_the_buttons_are_on_the_pages():
-    crud.add_course("AE 6009", "Viscous", "Fall 2026", 0, "Active")
-    at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["page"] = "Courses"
-    at.run()
-    assert not at.exception and at.button(key="merge_courses_open") is not None
-    at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["page"] = "Library"
-    at.run()
-    assert not at.exception and at.button(key="imp_menu_tidy") is not None

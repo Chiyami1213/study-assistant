@@ -22,7 +22,7 @@ computer and read again to keep your tasks and events up to date (**Sync Now**, 
 
 **How do I take a rest when I want one?** Press **Rest Now** in the menu (above Settings). It starts an eye rest at once and the 20-minute reminder starts again from that moment. Reminders and their length are in Settings > Eye Rest.
 
-**How do I see the getting-started tutorial again?** Click **Show the Tutorial** at the right of the Home title (it is there once you skipped or finished it), or use Settings > Help > **Show the Tutorial Again**. **Start the Tour** on Home shows you where to click, step by step: a box and an arrow point at what to use, a helper card in the corner explains it, and **Skip Tutorial** closes it at any time. The left and right arrow keys move between the steps (not while you are typing in a field).
+**How do I see the getting-started tutorial again?** Click **Show the Tutorial** at the right of the Home title (it is there once you skipped or finished it), or use Settings > Help > **Show the Tutorial Again**. **Start the Tour** on Home shows you where to click, step by step: a box and an arrow point at what to use, a helper card in the corner explains it, and **Close Tutorial** closes it at any time. The left and right arrow keys move between the steps (not while you are typing in a field).
 
 **How do I get study guides, helpers and grade pages made by an AI assistant into the app?** Library > Import > **Prompt for AI**: choose the course, the kind of page and its number, and your assistant
 (**Claude**, **ChatGPT** or **Gemini**), copy the prompt into a chat with it and attach your course files (the prompt lists which). The assistant writes one HTML page in the format the app reads; download it, keep the file name the prompt gave, and import it with
@@ -34,23 +34,18 @@ in; also the **Update Files** button on a course page). Both show what they foun
 are never changed or deleted.
 
 **How do I install or update it?** See [Install](INSTALL.md). The Windows setup wizard detects an installed version and offers to update it, to uninstall it
-first, or to keep both. On a Mac, drag the app over the old one and choose Replace.
+first, or to keep both.
 
-**Windows or my antivirus warns about the app.** It is a false alarm (see the note under Download and install): choose *More info > Run anyway*, or allow the file. On a Mac,
-right-click the app and choose *Open*.
+**Windows or my antivirus warns about the app.** It is a false alarm (see the note under Download and install): choose *More info > Run anyway*, or allow the file.
 
-**Where are my files?** `%APPDATA%\Study Assistant` on Windows, `~/Library/Application Support/Study Assistant` on a Mac. Updating or reinstalling never touches them.
+**Where are my files?** `%APPDATA%\Study Assistant` on Windows. Updating or reinstalling never touches them.
 
 **How do I back up, or move to another computer?** Settings > Backup keeps a copy of your Library; *Export My Files* makes one zip, and *Import* on the other computer brings it
-back (a Windows export can be imported on a Mac and the other way round).
+back.
 
-**The window says "Connection error" or stops responding.** Close it and open Study Assistant again; your files are safe. The installed app keeps a log in the `logs` folder of the
-data folder: include its last lines when you report the problem.
+**The window closes or stops responding.** Open Study Assistant again; your files are safe. The app keeps a log in the `logs` folder of the data folder (`crash.log` says where a hard crash happened): include its last lines when you report the problem.
 
-**The function keys do nothing on my Mac laptop.** Hold the **fn** key with F2, F5 and F11, or turn on "Use F1, F2, etc. keys as standard function keys" in System Settings.
-Screenshots (F2) ask for the Screen Recording permission the first time.
-
-**How do I uninstall it?** Windows: Settings > Apps > Installed apps > Study Assistant > Uninstall (it asks whether to keep your files). Mac: drag the app from Applications to the Bin.
+**How do I uninstall it?** Windows: Settings > Apps > Installed apps > Study Assistant > Uninstall (it asks whether to keep your files).
 
 **Something is not working, or I have an idea.** Open **Settings > Report an Issue** in the app: it opens a ready-made report on GitHub (you read it and press Submit; the app sends
 nothing by itself). Or [open an issue](https://github.com/Chiyami1213/study-assistant/issues/new/choose) here. A free GitHub account is needed, and issues are public, so leave out anything personal.

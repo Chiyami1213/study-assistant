@@ -2,10 +2,9 @@
 from pathlib import Path
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
 from core import crud
-from views import course_tree as K
+from library import coursetree as K
 
 pytestmark = pytest.mark.usefixtures("fresh_data")
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -43,21 +42,8 @@ def test_similar_fields_grow_from_the_same_branch_in_a_fixed_order():
     assert sum(len(cs) for _, fs in tree for _, ts in fs for _, cs in ts) == 6                                                     # every course is on exactly one branch
 
 
-def test_the_map_has_a_pill_for_the_whole_each_branch_and_each_course():
-    courses = [course(1, "AE 6009", "Viscous Fluid Flow"), course(2, "PHYS 6105", "Quantum Mechanics I")]
-    html = K.tree_html(courses, lambda c: "Active", lambda c: "#336699", selected=2)
-    assert html.count('class="mm-node') == 1 + 2 + 2 + 2 + 2                                   # the whole, 2 domains, 2 fields, 2 topics, 2 courses
-    assert 'class="mm-node mm-l4 sel"' in html and 'data-tree-course="1"' in html and 'data-tree-course="2"' in html
-    assert html.count("data-mm-toggle=") == 7 and 'data-mm-all="close"' in html and "<svg" in html and html.count(chr(99)+"lass=\"mm-line") == 8
-    assert K.tree_html([], lambda c: "", lambda c: "") == ""
-    assert "&lt;" in K.tree_html([course(1, "AE <1>", "x")], lambda c: "Active", lambda c: "#000")                # escaped
-    study = K.tree_html([course(3, "", "Zzz hobby")], lambda c: "Self-Study", lambda c: "#000")
-    assert "mm-study" in study and "this is a self-study course" in study and "mm-tag" not in study               # a dashed outline and a hover box, no label
 
 
-def test_every_part_of_a_merged_course_is_written_out():
-    html = K.tree_html([course(1, "MA 266 / 303", "Differential Equations")], lambda c: "Active", lambda c: "#000")
-    assert "MA 266 / MA 303" in html
 
 
 def test_the_bubbles_do_not_overlap_however_many_courses_there_are():
@@ -92,48 +78,9 @@ def test_branch_bubbles_are_larger_than_course_bubbles_and_the_map_is_spread_out
     assert all(ring[b] - ring[a] > K.RADII[a] + K.RADII[b] for a, b in ((1, 2), (2, 3), (3, 4)) if a in ring and b in ring)
 
 
-def test_the_all_tab_offers_a_tree_view_and_a_click_on_a_leaf_opens_the_course():
-    a = crud.add_course("AE 6009", "Viscous Fluid Flow", "Fall 2026", 0, "Active")
-    crud.add_course("PHYS 6105", "Quantum Mechanics I", "Fall 2026", 0, "Active")
-    at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["page"] = "Courses"
-    at.session_state["courses_filter"] = "All"
-    at.session_state["courses_view"] = "Tree"
-    at.run()
-    assert not at.exception and any('class="mm-wrap"' in m.value for m in at.markdown)
-    at.text_input(key="tree_sink").set_value(f"{a}|1"); at.run()
-    assert not at.exception and at.session_state["open_course"] == a
-    at2 = AppTest.from_file(APP, default_timeout=90)
-    at2.session_state["page"] = "Courses"
-    at2.session_state["courses_filter"] = "Active"
-    at2.run()
-    assert not any('class="mm-wrap"' in m.value for m in at2.markdown)                                                        # the other tabs keep the tiles
 
 
-def test_a_course_photo_is_the_background_of_its_bubble_and_the_map_is_wider_than_tall():
-    courses = [course(1, "AE 6009", "Viscous Fluid Flow"), course(2, "PHYS 6105", "Quantum Mechanics I")]
-    with_photo = K.tree_html(courses, lambda c: "Active", lambda c: "#336699", photo_of=lambda c: "data:image/jpeg;base64,AAAA" if c["id"] == 1 else None)
-    assert with_photo.count("<image ") == 1 and "clip-path=" in with_photo and with_photo.count("mm-photo") == 1
-    assert "<image " not in K.tree_html(courses, lambda c: "Active", lambda c: "#336699")
-    nodes, (ex, ey) = K.layout(courses)
-    assert ex > ey * 1.5                                                                                            # it fills a wide window instead of gathering in the middle
 
 
-def test_a_field_with_only_the_unnamed_topic_has_no_general_bubble_and_a_name_only_course_shows_its_whole_name():
-    nodes, _ = K.layout([course(1, "CHEM 110", "Pyrochemistry"), course(2, "PHYS 6105", "Quantum Mechanics I"), course(3, "PHYS 6200", "Optics")])
-    by_id = {n["id"]: n for n in nodes}
-    assert not [n for n in nodes if n["label"] == K.GENERAL and n["level"] == 3 and n["kids"] and by_id[n["parent"]]["level"] == 2 and by_id[n["parent"]]["kids"] == 1]
-    chem = next(n for n in nodes if n["level"] == 2 and n["label"] == "Chemistry")
-    assert [by_id[k["id"]]["level"] for k in nodes if k["parent"] == chem["id"]] == [4]                     # the course hangs on the field
-    assert all(n["r"] == K.RADII[4] for n in nodes if n["level"] == 4)
-    html = K.tree_html([course(1, "", "Tonal Harmony")], lambda c: "Self-Study", lambda c: "#888")
-    assert "Tonal" in html and "Harmony" in html
-    assert 'data-mm-zoom="reset"' in html and 'data-mm-zoom="fit"' in html                              # Reset View puts the view and every bubble back
 
 
-def test_a_line_runs_from_the_border_of_its_bubble_to_the_border_of_its_parent_and_the_field_is_in_the_svg():
-    x1, y1, x2, y2 = K.border_line(300.0, 400.0, 60.0, 112.0)                                 # a 3-4-5 triangle: the length is 500
-    assert (round(x1, 1), round(y1, 1)) == (36.0, 48.0) and (round(x2, 1), round(y2, 1)) == (300 - 67.2, 400 - 89.6)
-    assert K.border_line(50.0, 0.0, 60.0, 112.0) is None                                      # the circles touch: no line
-    html = K.tree_html([course(1, "AE 6009", "Viscous Fluid Flow"), course(2, "PHYS 6105", "Quantum Mechanics I")], lambda c: "Active", lambda c: "#888")
-    assert 'data-home="' in html and 'class="mm-line" x1="0.0" y1="0.0"' not in html          # the field is kept, and no line starts at a center

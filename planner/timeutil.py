@@ -36,10 +36,10 @@ def utc_offset_text(name, at=None):
 
 
 def zone_label(name, at=None):
-    """How a time zone is shown in a list: 'America/New_York (UTC-05:00, EST)'. The offset and the short name are those in force at `at` (now when omitted)."""
+    """How a time zone is shown in a list: 'America/New York (UTC-05:00, EST)' (a space for each underscore). The offset and the short name are those in force at `at` (now when omitted)."""
     moment = at or datetime.now(UTC)
     abbr = moment.astimezone(zone(name)).tzname() or ""
-    return f"{name} ({utc_offset_text(name, moment)}" + (f", {abbr}" if abbr and not abbr.lstrip("+-").isdigit() else "") + ")"
+    return f"{name.replace('_', ' ')} ({utc_offset_text(name, moment)}" + (f", {abbr}" if abbr and not abbr.lstrip("+-").isdigit() else "") + ")"
 
 
 def zones_by_offset(names, at=None):

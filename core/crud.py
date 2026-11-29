@@ -1,4 +1,4 @@
-"""Database helper functions (CRUD) used by the Streamlit views."""
+"""Database helper functions (CRUD) used by the pages."""
 import re
 from datetime import date, timedelta
 

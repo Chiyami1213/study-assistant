@@ -9,7 +9,7 @@ import pytest
 
 from core import crud
 from core import settings
-from views import library_import as LI
+from library import importer as LI
 
 pytestmark = pytest.mark.usefixtures("fresh_data", "no_books")
 HTML = b"<html><head><title>Lec 3 Thermal Boundary Layer</title></head><body><p>hello</p></body></html>"
@@ -155,20 +155,6 @@ def test_a_file_whose_book_was_deleted_is_new_again_and_a_course_folder_beats_th
     assert settings.get_import_folder(cid) == "C:/general"
 
 
-def test_the_buttons_are_on_the_library_and_the_course_page():
-    from pathlib import Path as P
-    from streamlit.testing.v1 import AppTest
-    app = str(P(__file__).resolve().parent.parent / "app.py")
-    cid = crud.add_course("AE 6009", "Viscous Fluid Flow", "Fall 2026", 0, "Active")
-    at = AppTest.from_file(app, default_timeout=90)
-    at.session_state["page"] = "Library"
-    at.run()
-    assert not at.exception and at.button(key="imp_menu_folder") is not None and at.button(key="imp_menu_add") is not None and not list(at.button(key="imp_menu_zip") for _ in ()) and "imp_menu_zip" not in [b.key for b in at.button]
-    at = AppTest.from_file(app, default_timeout=90)
-    at.session_state["page"] = "Courses"
-    at.session_state["open_course"] = cid
-    at.run()
-    assert not at.exception and at.button(key="course_update_files") is not None
 
 
 # ---------------------------------------------------------------- the same file under another title; the folders a file is in
@@ -247,28 +233,6 @@ def test_a_syllabus_for_one_part_of_a_merged_course_leaves_the_other_parts_alone
     assert syllabus.load(cid)["rows"][0]["item"] == "Old"                                                          # the course's own file is as it was
 
 
-def test_the_overview_has_add_and_edit_syllabus_and_an_edit_keeps_the_students_changes():
-    from library import syllabus
-    from pathlib import Path as P
-    from streamlit.testing.v1 import AppTest
-    app = str(P(__file__).resolve().parent.parent / "app.py")
-    cid = crud.add_course("AE 6009", "Viscous Fluid Flow", "Fall 2026", 0, "Active")
-    at = AppTest.from_file(app, default_timeout=90)
-    at.session_state["page"] = "Courses"
-    at.session_state["open_course"] = cid
-    at.run()
-    assert not at.exception and at.button(key=f"syl_add_{cid}") is not None and at.button(key=f"syl_edit_{cid}").disabled        # nothing to edit yet
-    LI.add_syllabus(cid, "syl.pdf", syllabus_pdf())
-    at = AppTest.from_file(app, default_timeout=90)
-    at.session_state["page"] = "Courses"
-    at.session_state["open_course"] = cid
-    at.run()
-    assert not at.exception and not at.button(key=f"syl_edit_{cid}").disabled
-    data = syllabus.load(cid)
-    data["rows"][0]["percent"] = 35
-    data["manual"] = True
-    syllabus.save(cid, data)                                                                                          # what the edit dialog saves
-    assert syllabus.load(cid)["rows"][0]["percent"] == 35 and syllabus.load(cid)["manual"] is True
 
 
 def test_bulk_select_ticks_unticks_or_keeps_only_the_changed_files():
@@ -281,12 +245,6 @@ def test_bulk_select_ticks_unticks_or_keeps_only_the_changed_files():
     assert [c.picked for c in cands] == [False, True, False, True]
 
 
-def test_the_folder_is_read_once_and_kept_while_the_window_is_used(monkeypatch):
-    """Every click in the table runs the window again; the folder must not be read (and the "Reading the folder" line shown above the table) again."""
-    source = Path(LI.__file__).read_text(encoding="utf-8")
-    body = source.split("def folder_dialog", 1)[1]
-    assert "_scans()" in body and body.index("if scan_key not in _scans()") < body.index("folder_candidates(")
-    assert "Read the Folder Again" in body
 
 
 def test_a_changed_file_can_be_kept_as_it_is_in_the_library_or_replace_it_which_is_the_usual(tmp_path):
