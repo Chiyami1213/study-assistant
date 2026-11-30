@@ -4,7 +4,7 @@
 
 ---
 
-Version 1.1.3. See the [changelog](CHANGELOG.md) for what changed in each release.
+Version 1.2.0. See the [changelog](CHANGELOG.md) for what changed in each release.
 
 **A personal study desk for university coursework.** Keep a course's textbooks, lecture slides, notes, homework and exams in one library, read them side by
 side, and let the app keep track of deadlines, grades and outlines. It runs on your computer, in its own desktop window, and your files, notes and grades stay there. The app goes online only for three things: **Import From Calendar** reads the calendar link you give it (and reads it again when the app opens, which you can turn off), notes with math load the MathJax library from the jsDelivr CDN when you open them, and **Report an Issue** opens a pre-filled GitHub page in your browser, which sends nothing until you press Submit there.
@@ -24,8 +24,7 @@ side, and let the app keep track of deadlines, grades and outlines. It runs on y
   to drag into the schedule, with a menu to rename, color, hide or delete each one. The Task List page shows every task by course, grouped and sorted by any column, and **Import From
   Syllabus** reads the homework, quizzes and exams of each course of the term (from its course page and its syllabus) into the list, to check and change. Terms (semesters) are
   chosen and managed from the list above the calendar, and Home shows what is due next.
-- **Study planner.** Tasks have a due date and a time estimate, and the Calendar shows how much free time is left before each deadline (a green, yellow or red cushion), warns when work does not fit, and
-  places study sessions for you around classes, activities and events (with travel time); drag sessions and events to change them. Personal tasks can be planned in a break too.
+- **Study planner.** Tasks have a due date and a time estimate, and the Calendar shows how much free time is left before each deadline (a green, yellow or red cushion) and warns when work does not fit. **Auto-Plan suggests** study sessions around classes, activities, events, travel, meals and showers: spread evenly over the days, in blocks that fit the work (homework in long blocks, exam review in shorter ones), with more time for a course whose quizzes went badly, and, for an exam, a note of what to review (the chapters and homework it covers, weakest first). You tick the box of each session you want on your calendar; the rest disappear by themselves. Drag sessions and events to change them. Personal tasks can be planned in a break too.
 - **Getting started and calendars.** New students get a short checklist on Home (it can be skipped). **Import From Calendar** brings in the assignments and events of Canvas, Brightspace,
   Google Calendar and Shovel from a calendar link (kept up to date) or an `.ics` file.
 - **Prompts for your own AI.** Library > Import > **Prompt for AI** writes a ready-to-paste prompt for **Claude, ChatGPT or Gemini** for a study guide, a homework
@@ -69,6 +68,7 @@ Questions about installing, antivirus warnings, your files, backups and shortcut
 **1.2.0**
 - **A native program.** Study Assistant is now a native desktop program (Qt) instead of a web page in a window: it opens and moves faster, works the same on every device, and uses the same data folder as before. Every page is native, including the Calendar with dragging, resizing and dropping, the PDF reader with drawing, helpers and grade pages beside the paper, the tree of knowledge, merging courses, the syllabus and outline editors, the tour and all of Settings.
 - **Exam countdown on Home** in the course's color (midterms from 2 weeks, finals from 3 weeks before the first final, set in Settings > Home) and the days to the last lecture; a **Not Graded** list in the Homework tab; a **quiz check** whenever a study guide is replaced.
+- **Auto-Plan suggests, you accept**, with what to review for each exam session and block lengths chosen by the kind of work; **Study Guides** as a category of their own in the Library and Resources; the planner's **Daily Times on a slider**; the loading screen with its progress bar is back; every Library card and tile is the same size. See the [changelog](CHANGELOG.md).
 - Install it with `StudyAssistant-1.2.0-Windows-Installer.zip`; `python run.py` starts it from the source. The Mac builds stopped with the web interface (the last one is 1.1.3).
 
 **1.1.3**
