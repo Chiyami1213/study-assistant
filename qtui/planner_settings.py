@@ -6,7 +6,7 @@ from PySide6.QtCore import QTime
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox, QTimeEdit, QVBoxLayout, QWidget
 
 from core import settings
-from qtui.widgets import Switch
+from qtui.widgets import DayTimeSlider, Switch
 
 
 def _caption(text):
@@ -37,7 +37,7 @@ class PlannerSettingsDialog(QDialog):
         from planner.models import MIN_BLOCK_RANGE, WEEKDAYS
         import zoneinfo
         self.setWindowTitle("Study Planner Settings")
-        self.setMinimumWidth(680)
+        self.setMinimumWidth(640)
         outer = QVBoxLayout(self)
         scroll = QScrollArea()                                                      # the settings scroll; the Save and Close buttons stay below
         scroll.setWidgetResizable(True)
@@ -47,7 +47,7 @@ class PlannerSettingsDialog(QDialog):
         outer.addWidget(scroll, 1)
         lay = QVBoxLayout(content)
         lay.setSpacing(8)
-        self.resize(720, 760)
+        self.resize(800, 760)
         title = QLabel("Study Planner")
         title.setObjectName("h1")
         lay.addWidget(title)
@@ -71,9 +71,14 @@ class PlannerSettingsDialog(QDialog):
         self.spread = Switch("Spread Study Until the Due Date", settings.get_planner_spread(), colors)
         self.spread.setToolTip("when on, auto-plan shares the time of a task over all the days until its due date (weekends too when they are on); when off, it uses the first free days")
         self.spread.toggled.connect(lambda v: settings.set_planner_spread(bool(v)))
+        self.auto_block = Switch("Choose the Length of Study Blocks for Me", settings.get_planner_auto_block(), colors)
+        self.auto_block.setToolTip("when on, auto-plan picks the block length of each task: homework and projects get the preferred block, exam review gets shorter blocks on more days (shorter still when the quizzes of the course are failed), "
+                                   "quizzes and reading an hour at most, and blocks grow when few days are left; when off, every task gets the preferred block")
+        self.auto_block.toggled.connect(lambda v: settings.set_planner_auto_block(bool(v)))
         lay.addWidget(self.weekends)
         lay.addWidget(self.breaks)
         lay.addWidget(self.spread)
+        lay.addWidget(self.auto_block)
         lay.addWidget(self.effort)
         zones = timeutil.zones_by_offset(zoneinfo.available_timezones())
         self.tz = QComboBox()
@@ -101,25 +106,32 @@ class PlannerSettingsDialog(QDialog):
         lay.addLayout(row)
         lay.addWidget(QLabel("<b>Daily Times</b>"))
         lay.addWidget(_caption("Study is planned from the time you start studying until bed. A bed time after midnight (such as 00:30) belongs to the night of that day."))
+        legend = QHBoxLayout()
+        for color, name in (("#f5a524", "Wake Up"), ("#4c8dff", "Start Studying"), ("#7c6aff", "Bed")):
+            dot = QLabel("●")
+            dot.setStyleSheet(f"color: {color}; background: transparent;")
+            legend.addWidget(dot)
+            legend.addWidget(QLabel(name))
+            legend.addSpacing(12)
+        legend.addStretch(1)
+        lay.addLayout(legend)
         grid = QGridLayout()
         grid.setHorizontalSpacing(14)
-        for col, head in enumerate(("Wake Up", "Start Studying", "Bed")):
-            grid.addWidget(QLabel(head), 0, col + 1)
-        self.wake, self.study, self.bed = [], [], []
+        grid.setVerticalSpacing(2)
+        grid.addWidget(DayTimeSlider(colors, ruler=True), 0, 1)
+        self.sliders, self.sums = [], []
         for i, name in enumerate(WEEKDAYS):
             grid.addWidget(QLabel(name), i + 1, 0)
-            w, s, b = QTimeEdit(), QTimeEdit(), QTimeEdit()
-            for edit, tip in ((w, f"{name.lower()}: when you wake up"), (s, f"{name.lower()}: when you start studying; study is planned from here"), (b, f"{name.lower()}: when you go to bed")):
-                edit.setDisplayFormat(settings.qt_time_format())
-                edit.setToolTip(tip)
-                edit.setFixedWidth(130)
-            self.wake.append(w)
-            self.study.append(s)
-            self.bed.append(b)
-            grid.addWidget(w, i + 1, 1)
-            grid.addWidget(s, i + 1, 2)
-            grid.addWidget(b, i + 1, 3)
-        grid.setColumnStretch(4, 1)
+            slider = DayTimeSlider(colors)
+            summary = QLabel()
+            summary.setObjectName("muted")
+            summary.setMinimumWidth(190)
+            slider.changed.connect(lambda s=slider, lab=summary: lab.setText(s.summary()))
+            self.sliders.append(slider)
+            self.sums.append(summary)
+            grid.addWidget(slider, i + 1, 1)
+            grid.addWidget(summary, i + 1, 2)
+        grid.setColumnStretch(1, 1)
         lay.addLayout(grid)
         lay.addWidget(QLabel("<b>Travel to Class</b>"))
         lay.addWidget(_caption("Minutes of travel before and after every class; the Calendar shows them as busy time next to the class."))
@@ -231,18 +243,23 @@ class PlannerSettingsDialog(QDialog):
             self._personal_row(item)
         for i in range(len(WEEKDAYS)):
             w = cfg.awake.for_weekday(i)
-            self.wake[i].setTime(QTime(w.wake.hour, w.wake.minute))
-            self.study[i].setTime(QTime(w.start.hour, w.start.minute))
-            self.bed[i].setTime(QTime(w.bed.hour, w.bed.minute))
+            bed = w.bed.hour * 60 + w.bed.minute + (1440 if w.crosses_midnight else 0)
+            self.sliders[i].set_times(w.wake.hour * 60 + w.wake.minute, w.start.hour * 60 + w.start.minute, bed)
+            self.sums[i].setText(self.sliders[i].summary())
 
     def _save_planner(self):
         """Validates everything first, then saves it (nothing is saved when anything is wrong)."""
         from planner import store
         from planner.models import AwakeTimes, DayWindow, PlannerError
         try:
-            def at(edit):
-                return dtime(edit.time().hour(), edit.time().minute())
-            awake = AwakeTimes(tuple(DayWindow(at(self.wake[i]), at(self.bed[i]), at(self.study[i]) if at(self.study[i]) != at(self.wake[i]) else None) for i in range(7)))
+            def at(minutes):
+                minutes %= 1440
+                return dtime(minutes // 60, minutes % 60)
+            windows = []
+            for slider in self.sliders:
+                wake, study, bed = slider.times()
+                windows.append(DayWindow(at(wake), at(bed), at(study) if study != wake else None))
+            awake = AwakeTimes(tuple(windows))
             items = self._personal_items()                                         # checked first: nothing is saved when a name is missing
             tz = self.tz.currentData()
             if tz is None:

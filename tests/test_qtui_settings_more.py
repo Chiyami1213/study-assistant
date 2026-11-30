@@ -26,17 +26,18 @@ def test_planner_setup_is_saved_and_a_bad_one_is_refused(qapp, fresh_data):
     from qtui.planner_settings import PlannerSettingsDialog
     dlg = PlannerSettingsDialog(theme.colors(system_dark=True))
     dlg.block.setValue(45)
-    dlg.wake[0].setTime(QTime(7, 30))
-    dlg.bed[0].setTime(QTime(22, 15))
+    dlg.sliders[0].set_times(7 * 60 + 30, 9 * 60, 22 * 60 + 15)
     dlg._save_planner()
     assert "saved" in dlg.planner_msg.text()
     cfg = store.load_config()
     assert cfg.min_block_minutes == 45 and cfg.awake.for_weekday(0).wake.hour == 7 and cfg.awake.for_weekday(0).bed.minute == 15
-    dlg.wake[1].setTime(QTime(23, 0))                                    # wake after bed: nothing is saved
-    dlg.bed[1].setTime(QTime(8, 0))
-    dlg.block.setValue(60)
+    dlg.sliders[1].set_times(23 * 60 + 50, 23 * 60 + 55, 24 * 60 + 40)                # a bed time after midnight is kept as the next day's
     dlg._save_planner()
-    assert store.load_config().min_block_minutes == 45 and dlg.planner_msg.text() != "Planner setup saved."
+    day = store.load_config().awake.for_weekday(1)
+    assert day.bed.hour == 0 and day.bed.minute == 40 and day.crosses_midnight and day.wake.hour == 23
+    dlg.sliders[2].set_times(18 * 60, 10 * 60, 9 * 60)                                  # the order wake up <= start <= bed is kept by the slider
+    wake, study, bed = dlg.sliders[2].times()
+    assert wake <= study < bed
 
 
 def test_backup_folders_are_kept_and_a_missing_one_is_warned_about(more, tmp_path):

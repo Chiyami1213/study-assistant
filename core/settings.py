@@ -156,6 +156,32 @@ def set_planner_block(minutes):
     _save(data)
 
 
+def get_planner_auto_block():
+    """Whether Auto-Plan chooses the length of the study blocks of each task itself (study/studyfocus.block_minutes; on until changed). Off: every task gets the preferred block."""
+    return bool((_load().get("planner_study") or {}).get("auto_block", True))
+
+
+def set_planner_auto_block(on):
+    data = _load()
+    data["planner_study"] = {**(data.get("planner_study") or {}), "auto_block": bool(on)}
+    _save(data)
+
+
+def get_suggestions():
+    """The study sessions Auto-Plan suggested that the student has not ticked yet: [{"task": id, "start": iso, "end": iso}] (kept until they are ticked, thrown away or past)."""
+    saved = _load().get("planner_suggestions")
+    return [{"task": int(i["task"]), "start": str(i["start"]), "end": str(i["end"])} for i in saved if isinstance(i, dict) and {"task", "start", "end"} <= set(i)] if isinstance(saved, list) else []
+
+
+def set_suggestions(items):
+    data = _load()
+    if items:
+        data["planner_suggestions"] = [{"task": int(i["task"]), "start": str(i["start"]), "end": str(i["end"])} for i in items]
+    else:
+        data.pop("planner_suggestions", None)
+    _save(data)
+
+
 def get_planner_quiz_effort():
     """Whether Auto-Plan gives a course more time when its quizzes went badly and a little less when they went well (on by default)."""
     return bool((_load().get("planner_study") or {}).get("quiz_effort", True))

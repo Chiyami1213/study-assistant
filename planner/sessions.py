@@ -89,6 +89,9 @@ class Chunk:
     def minutes(self):
         return int((self.end - self.start).total_seconds() // 60)
 
+    def overlaps(self, start, end):
+        return self.start < end and start < self.end
+
 
 @dataclass(frozen=True)
 class PlanResult:
@@ -152,6 +155,32 @@ def _place(candidates, remaining, minimum):
     return chunks, remaining
 
 
+MAX_SESSION = 180                 # minutes: one study session is never longer (a longer stretch is cut in equal parts with a short break between them)
+BREAK_MINUTES = 15
+
+
+def _split_long(chunks, candidates, cap=MAX_SESSION):
+    """Cut a chunk longer than `cap` (`MAX_SESSION`, or the preferred block when that is longer) into equal parts of at most that, with `BREAK_MINUTES` between them when the free piece it lies in is long enough (else side by side).
+    `chunks`: [(start, minutes)]; `candidates`: the free pieces. Returns the same kind of list."""
+    out = []
+    for s, m in chunks:
+        if m <= cap:
+            out.append((s, m))
+            continue
+        n = -(-m // cap)
+        part = -(-(m // n) // 5) * 5
+        sizes = [part] * (n - 1) + [m - part * (n - 1)]
+        if sizes[-1] <= 0:
+            sizes = [m // n] * (n - 1) + [m - (m // n) * (n - 1)]
+        span = timedelta(minutes=m + BREAK_MINUTES * (n - 1))
+        gap = timedelta(minutes=BREAK_MINUTES) if any(a <= s and s + span <= b for a, b in candidates) else timedelta(0)
+        cursor = s
+        for size in sizes:
+            out.append((cursor, size))
+            cursor += timedelta(minutes=size) + gap
+    return out
+
+
 EARLY = ("Homework",)                    # work that is started as early as there is room, in long blocks, and not spread toward the deadline
 
 
@@ -170,10 +199,13 @@ def _place_early(candidates, need, minimum, block):
     return chunks, left
 
 
-def _place_spread(candidates, need, minimum, tz, block=120):
+def _place_spread(candidates, need, minimum, tz, block=120, load=None):
     """Share `need` minutes over the days of the free pieces in as few, as long blocks as possible: about `block` minutes each (the time is cut into equal blocks of that size or a little more), on days
     spread evenly from the first free day toward the deadline, and each block in one piece of free time when one is long enough. What does not fit in that way is placed earliest-first in the
-    time that is left. Returns (chunks as (start, minutes), minutes left)."""
+    time that is left. Returns (chunks as (start, minutes), minutes left).
+    `load` ({local day: minutes already planned that day}; the caller adds what is placed): each block goes to the day of its share of the window that has the least planned already, so that the days are loaded
+    evenly (not every task piling its first block on the first free day)."""
+    load = {} if load is None else load
     days = {}
     for s, e in candidates:
         days.setdefault(timeutil.local_day(s, tz), []).append((s, e))
@@ -183,20 +215,30 @@ def _place_spread(candidates, need, minimum, tz, block=120):
     blocks = max(1, -(-need // max(block, minimum)))                    # how many blocks
     blocks = min(blocks, len(ordered))
     size = max(minimum, -(-need // blocks // 5) * 5)                    # the length of each (the last one takes what is left)
-    chosen = [ordered[(i * len(ordered)) // blocks] for i in range(blocks)]
     chunks, remaining = [], need
-    for k, day in enumerate(chosen):
+    n = len(ordered)
+    for k in range(blocks):
         if remaining <= 0:
             break
-        want = remaining if k == len(chosen) - 1 else min(size, remaining)
+        want = remaining if k == blocks - 1 else min(size, remaining)
+        share = ordered[(k * n) // blocks:max((k * n) // blocks + 1, ((k + 1) * n) // blocks)]       # the days of this block's part of the window
+
+        def holds(day):
+            return any(e - s >= timedelta(minutes=want) for s, e in days[day])
+        day = min(share, key=lambda d: (not holds(d), load.get(d, 0), d))                              # a day that can hold the block, the least loaded, the earliest
         whole = [(s, e) for s, e in days[day] if e - s >= timedelta(minutes=want)]
         if whole:                                                       # one piece of free time that holds the whole block
             chunks.append((whole[0][0], want))
             remaining -= want
+            load[day] = load.get(day, 0) + want
+            days[day] = [(a, b) for a, b in freetime.subtract(days[day], [(whole[0][0], whole[0][0] + timedelta(minutes=want))]) if b - a >= timedelta(minutes=minimum)]
             continue
         got, left = _place(days[day], want, minimum)
         chunks.extend(got)
         remaining -= want - left
+        load[day] = load.get(day, 0) + want - left
+        used = [(a, a + timedelta(minutes=m)) for a, m in got]
+        days[day] = [(a, b) for a, b in freetime.subtract(days[day], used) if b - a >= timedelta(minutes=minimum)]
     if remaining > 0:
         used = [(s, s + timedelta(minutes=m)) for s, m in chunks]
         rest = [(s, e) for s, e in freetime.subtract(candidates, used) if e - s >= timedelta(minutes=minimum)]
@@ -218,7 +260,7 @@ def planning_last_day(config, work, now):
     return max(first, base, max(personal) if personal else first)
 
 
-def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earliest=None, effort=None, spread=False, block=120):
+def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earliest=None, effort=None, spread=False, block=120, keep_existing=False):
     """Plan study sessions for the unfinished tasks with a due date (earliest deadline first, ties by id).
     - The automatic sessions that have not started are replaced; manual sessions, and any session already begun, stay and count as planned time.
     - A task is planned from its start-ahead date (or now) to its deadline; an overdue task is placed as soon as there is room (reported in `late`).
@@ -226,7 +268,9 @@ def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earlie
     - With include_undated, tasks without a due date are planned after all the others, anywhere before the term ends.
     - With `spread`, the time of a task with a deadline is shared over the days from its start to its deadline (weekends too when they are on), not piled into the first free days, in as few blocks as
       possible: about `block` minutes each (a long block, so that the topic is not switched all the time). Homework (`EARLY`) is not spread: it starts as early as there is room.
+    - `block` may be {task id: minutes} (study/studyfocus.block_minutes: an exam is reviewed in shorter blocks than homework is worked on); a task not in it gets 120.
     - `effort` ({task id: factor}; see study/quizeffort.py): the time still needed by that task is multiplied by it (the quiz results of its course, and an exam that covers only part of the course, say it needs more or less time).
+    - With `keep_existing` nothing is replaced: every session on the calendar stays and counts as planned time, and the result only adds (a suggestion that the student accepts).
     - With `earliest` (a later moment than now: the week on show in the Calendar), nothing is planned or replaced before it, and a task due before it is left as it is."""
     tz = config.term.zone
     minimum = config.min_block_minutes
@@ -238,6 +282,8 @@ def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earlie
         remove = tuple(sorted(s.id for s in sessions if s.source == AUTO and s.start >= start and s.task_id in replace))          # what lies before the week on show stays
     else:
         remove = tuple(sorted(s.id for s in sessions if s.source == AUTO and s.start >= now))
+    if keep_existing:
+        remove = ()
     kept = [s for s in sessions if s.id not in set(remove)]
     work.sort(key=lambda t: (t.due is None, t.due or now, t.id))
     if not work:
@@ -249,6 +295,10 @@ def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earlie
     school_days = freetime.merge(freetime.awake_intervals(config, first, max(first, last), personal=False))
     horizon = timeutil.day_bounds_utc(term_end, tz)[1]
     add, unplaced, late, extra = [], [], [], []
+    load = {}                                                              # minutes of study planned on each local day so far (the sessions that stay, then each task as it is placed)
+    for k in kept:
+        if k.end > start:
+            load[timeutil.local_day(k.start, tz)] = load.get(timeutil.local_day(k.start, tz), 0) + int((k.end - k.start).total_seconds() // 60)
     for t in work:
         overdue = t.is_overdue(now)
         lo = freetime._release(t, now, tz)
@@ -266,13 +316,18 @@ def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earlie
         usable = pool if t.personal else [(s, e) for s, e in freetime.intersect(pool, school_days)]
         candidates = [(max(s, lo, start), min(e, hi)) for s, e in usable]
         candidates = [(s, e) for s, e in candidates if e - s >= timedelta(minutes=minimum)]
+        size = block.get(t.id, 120) if isinstance(block, dict) else block
         if spread and t.due is not None and not overdue and t.category in EARLY:
-            chunks, left = _place_early(candidates, need, minimum, block)             # homework: begin as early as possible
+            chunks, left = _place_early(candidates, need, minimum, size)             # homework: begin as early as possible
         elif spread and t.due is not None and not overdue:
-            chunks, left = _place_spread(candidates, need, minimum, tz, block)
+            chunks, left = _place_spread(candidates, need, minimum, tz, size, dict(load))
         else:
             chunks, left = _place(candidates, need, minimum)
+        if spread:
+            chunks = _split_long(chunks, candidates, max(MAX_SESSION, size))
         placed = [(s, s + timedelta(minutes=m)) for s, m in chunks]
+        for a, b in placed:
+            load[timeutil.local_day(a, tz)] = load.get(timeutil.local_day(a, tz), 0) + int((b - a).total_seconds() // 60)
         add.extend(Chunk(t.id, s, e) for s, e in placed)
         if placed:
             pool = [(s, e) for s, e in freetime.subtract(pool, placed) if e - s >= timedelta(minutes=minimum)]

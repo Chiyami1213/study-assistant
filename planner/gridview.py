@@ -126,7 +126,7 @@ def _items_by_day(year, month):
     return items
 
 
-def grid_data(days, today, report, show_free=True):
+def grid_data(days, today, report, show_free=True, suggestions=()):
     """Everything the time grid draws for the given days: (items by day, all-day rows by day, the days off, first hour, last hour, minutes of now, free time by day, pixels per hour).
     Classes, activities, events with their travel time, and the study sessions."""
     tz = planner_store.get_term().zone
@@ -145,7 +145,11 @@ def grid_data(days, today, report, show_free=True):
             used[log.session_id] = used.get(log.session_id, 0) + log.minutes
     progress = {s.id: min(1.0, used.get(s.id, 0) / s.minutes) for s in sessions if s.minutes and used.get(s.id)}
     labels = {cid: names.get(f"course:{cid}") or crud.show_code(c.get("code")) or c.get("name") or "" for cid, c in courses.items()}
-    items = {d: plan_grid.day_items(d, blocks, sessions, tasks, colors, levels, tz, progress, task_colors, names, labels) for d in days}
+    try:
+        focus = service.session_focus(session_store.list_sessions() + [c for _i, c in suggestions])           # what each session of an exam is for: every session of the task counts, not only the days on show
+    except Exception:
+        focus = {}
+    items = {d: plan_grid.day_items(d, blocks, sessions, tasks, colors, levels, tz, progress, task_colors, names, labels, suggestions, focus) for d in days}
     allday = _day_items(days[0], days[-1], skip_timed_exams=True, skip_timed=True)
     for b in blocks:
         if b.all_day:
@@ -160,8 +164,9 @@ def grid_data(days, today, report, show_free=True):
     free = {}
     if show_free:
         now_utc = datetime.now(timeutil.UTC)
-        pieces = service.free_time(days[0], days[-1], now_utc)
-        personal_pieces = service.free_time(days[0], days[-1], now_utc, personal=True)                   # in a break or outside the term only personal work can be planned
+        planned = session_store.list_sessions() + [c for _i, c in suggestions]                          # the suggested sessions take their time out of the free time too
+        pieces = service.free_time(days[0], days[-1], now_utc, planned)
+        personal_pieces = service.free_time(days[0], days[-1], now_utc, planned, personal=True)                   # in a break or outside the term only personal work can be planned
         config = planner_store.load_config()
         free = {d: plan_grid.free_items(d, pieces if config.planning_day(d) else personal_pieces, tz) for d in days}
     return items, allday, set(crud.holiday_days(days[0], days[-1])), lo, hi, local_now.hour * 60 + local_now.minute, free, settings.get_calendar_hour_px()

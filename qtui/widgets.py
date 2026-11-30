@@ -1,6 +1,6 @@
 """Small widgets the pages share: a switch, a segmented choice, a theme card."""
-from PySide6.QtCore import QDate, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTextCharFormat
+from PySide6.QtCore import QDate, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF, QTextCharFormat
 from PySide6.QtCore import QEvent
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QButtonGroup, QCalendarWidget, QCheckBox, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
@@ -392,3 +392,238 @@ def pick_date(edit):
     edit.setCalendarPopup(True)
     edit.setCalendarWidget(StyledCalendar())
     return edit
+
+
+class ElidedLabel(QLabel):
+    """A label of a fixed number of lines: a text that does not fit ends in "…" (the full text is the tooltip's job of the caller), so cards with long file names stay the same size.
+    Lines break at spaces, and anywhere inside a word that is longer than a line (file names have none)."""
+
+    def __init__(self, text="", lines=1, width=None, parent=None):
+        super().__init__(parent)
+        self._full, self._lines, self._wrap_width = text or "", max(1, lines), width
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)         # the width comes from the layout; the text never asks for more
+        self.setMinimumWidth(10)
+        self.setTextFormat(Qt.PlainText)
+        self.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        self._fit()
+
+    def setText(self, text):
+        self._full = text or ""
+        self._fit()
+
+    def fullText(self):
+        return self._full
+
+    def _fit(self):
+        from PySide6.QtGui import QFontMetrics, QTextLayout, QTextOption
+        fm = QFontMetrics(self.font())
+        self.setFixedHeight(fm.lineSpacing() * self._lines + 2)
+        width = self.width() - 2 if self.width() > 30 else (self._wrap_width or 120)
+        text = " ".join(self._full.split())
+        lay = QTextLayout(text, self.font())
+        opt = QTextOption()
+        opt.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        lay.setTextOption(opt)
+        lay.beginLayout()
+        spans = []
+        while True:
+            line = lay.createLine()
+            if not line.isValid():
+                break
+            line.setLineWidth(max(10, width))
+            spans.append((line.textStart(), line.textLength()))
+        lay.endLayout()
+        if len(spans) <= self._lines:
+            shown = "\n".join(text[s:s + n].rstrip() for s, n in spans)
+        else:
+            head = [text[s:s + n].rstrip() for s, n in spans[:self._lines - 1]]
+            start = spans[self._lines - 1][0]
+            head.append(fm.elidedText(text[start:], Qt.ElideRight, max(10, width)))
+            shown = "\n".join(head)
+        QLabel.setText(self, shown)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if e.size().width() != e.oldSize().width():
+            self._fit()
+
+
+
+class DayTimeSlider(QWidget):
+    """One day's wake up, start studying and bed times on a bar from 00:00 to 23:59: three round handles to drag (5 minutes at a time, wake up <= start studying < bed). A bed time after midnight
+    (00:30 ...) is chosen by dragging the bed handle past the right end of the bar: its value is then 1440 + the minutes after midnight (up to 05:55, what planner.models.DayWindow allows).
+    `ruler=True` draws only the hours above the sliders."""
+    changed = Signal()
+    STEP = 5
+    LAST = 1439
+
+    def __init__(self, colors=None, ruler=False, parent=None):
+        super().__init__(parent)
+        self.colors = colors or {}
+        self.ruler = ruler
+        self.v = [7 * 60 + 30, 9 * 60 + 30, 24 * 60 + 30]
+        self.active = None
+        self.dragging = None
+        self.setMinimumWidth(220)
+        self.setFixedHeight(22 if ruler else 36)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setFocusPolicy(Qt.NoFocus if ruler else Qt.StrongFocus)
+        self.setCursor(Qt.ArrowCursor if ruler else Qt.PointingHandCursor)
+
+    # the values
+    def times(self):
+        """(wake, study, bed) in minutes from midnight; the bed time is 1440 and more after midnight."""
+        return tuple(self.v)
+
+    def set_times(self, wake, study, bed):
+        self.v = [max(0, min(self.LAST, int(wake))), 0, 0]
+        self.v[1] = max(self.v[0], min(self.LAST, int(study)))
+        self.v[2] = max(self.v[1] + self.STEP, min(1440 + 355, int(bed)))
+        self.update()
+        self._describe()
+
+    @staticmethod
+    def text_of(minutes):
+        from core import settings
+        return settings.fmt_clock(minutes // 60 % 24, minutes % 60) + (" +1" if minutes >= 1440 else "")
+
+    def summary(self):
+        return " · ".join(self.text_of(m) for m in self.v)
+
+    def _describe(self):
+        if not self.ruler:
+            self.setToolTip(f"wake up {self.text_of(self.v[0])}, start studying {self.text_of(self.v[1])}, bed {self.text_of(self.v[2])}: drag the circles; "
+                            "drag the bed circle past the right end for a bed time after midnight".lower())
+
+    # the drawing
+    def _bar(self):
+        return 14.0, float(self.width() - 22), self.height() / 2.0 + (4 if self.ruler else 0)
+
+    def _x(self, minutes):
+        left, right, _y = self._bar()
+        return left + (right - left) * min(minutes, self.LAST) / self.LAST
+
+    def paintEvent(self, e):
+        from core import settings
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        left, right, y = self._bar()
+        border = QColor(self.colors.get("border", "#888888"))
+        text = QColor(self.colors.get("text", "#dddddd"))
+        if self.ruler:
+            f = p.font()
+            f.setPixelSize(11)
+            p.setFont(f)
+            p.setPen(text)
+            for m in (0, 360, 720, 1080, self.LAST):
+                label = settings.fmt_clock(m // 60 % 24, m % 60) if m != self.LAST else settings.fmt_clock(23, 59)
+                x = self._x(m)
+                rect = QRectF(x - 40, 0, 80, 14)
+                align = Qt.AlignHCenter
+                if m == 0:
+                    rect, align = QRectF(x - 14, 0, 80, 14), Qt.AlignLeft
+                elif m == self.LAST:
+                    rect, align = QRectF(x - 66, 0, 80, 14), Qt.AlignRight
+                p.drawText(rect, int(align) | int(Qt.AlignVCenter), label)
+            return
+        p.setPen(Qt.NoPen)
+        groove = QColor(border)
+        groove.setAlpha(120)
+        p.setBrush(groove)
+        p.drawRoundedRect(QRectF(left, y - 2, right - left, 4), 2, 2)
+        for h in (6, 12, 18):                                                     # faint ticks at 06:00, 12:00 and 18:00
+            p.drawRect(QRectF(self._x(h * 60) - 0.5, y - 6, 1, 12))
+        x0, x1, x2 = (self._x(m) for m in self.v)
+        primary = QColor(self.colors.get("primary", "#4c8dff"))
+        awake = QColor(primary)
+        awake.setAlpha(70)
+        p.setBrush(awake)
+        p.drawRoundedRect(QRectF(x0, y - 3, max(2.0, x1 - x0), 6), 3, 3)           # awake, not studying yet
+        p.setBrush(primary)
+        p.drawRoundedRect(QRectF(x1, y - 3, max(2.0, x2 - x1), 6), 3, 3)           # study time
+        if self.v[2] >= 1440:                                                      # a bed time after midnight: a tip at the end of the bar
+            p.drawPolygon(QPolygonF([QPointF(right, y - 6), QPointF(right + 9, y), QPointF(right, y + 6)]))
+        ring = QColor(self.colors.get("bg", "#0e1117"))
+        for i, (m, c) in enumerate(zip(self.v, ("#f5a524", "#4c8dff", "#7c6aff"))):
+            x = self._x(m)
+            p.setPen(QPen(ring, 2))
+            p.setBrush(QColor(c))
+            r = 9 if self.active == i else 8
+            p.drawEllipse(QPointF(x, y), r, r)
+            if self.hasFocus() and self.active == i:
+                p.setPen(QPen(text, 1.5))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(QPointF(x, y), r + 3, r + 3)
+        if self.dragging is not None:                                              # the time of the circle being dragged
+            f = p.font()
+            f.setPixelSize(11)
+            f.setBold(True)
+            p.setFont(f)
+            m = self.v[self.dragging]
+            label = self.text_of(m)
+            w = p.fontMetrics().horizontalAdvance(label) + 12
+            x = min(max(self._x(m), w / 2), self.width() - w / 2)
+            box = QRectF(x - w / 2, 0, w, 15)
+            p.setPen(Qt.NoPen)
+            p.setBrush(text)
+            p.drawRoundedRect(box, 5, 5)
+            p.setPen(ring)
+            p.drawText(box, Qt.AlignCenter, label)
+
+    # the mouse and the keys
+    def _nearest(self, x):
+        best = min(range(3), key=lambda i: (abs(self._x(self.v[i]) - x), -i if x >= self._x(self.v[i]) else i))
+        return best if abs(self._x(self.v[best]) - x) <= 16 else None
+
+    def _minutes_at(self, x, which):
+        left, right, _y = self._bar()
+        if which == 2 and x > right + 6:                                           # past the end: after midnight, 5 minutes for every 3 pixels
+            return 1440 + min(355, int(round((x - right - 6) / 3.0)) * self.STEP)
+        m = int(round(((x - left) / (right - left)) * self.LAST / self.STEP)) * self.STEP
+        return self.LAST if m > self.LAST - self.STEP else max(0, m)
+
+    def _move(self, which, m):
+        lo = 0 if which == 0 else self.v[which - 1] + (self.STEP if which == 2 else 0)
+        hi = self.v[1] if which == 0 else (self.v[2] - self.STEP if which == 1 else 1440 + 355)
+        m = max(lo, min(hi, m))
+        if m != self.v[which]:
+            self.v[which] = m
+            self.update()
+            self._describe()
+            self.changed.emit()
+
+    def mousePressEvent(self, e):
+        if self.ruler or e.button() != Qt.LeftButton:
+            return
+        which = self._nearest(e.position().x())
+        if which is not None:
+            self.dragging = self.active = which
+            self.setFocus()
+            self.update()
+
+    def mouseMoveEvent(self, e):
+        if self.dragging is not None:
+            self._move(self.dragging, self._minutes_at(e.position().x(), self.dragging))
+
+    def mouseReleaseEvent(self, e):
+        self.dragging = None
+        self.update()
+
+    def keyPressEvent(self, e):
+        if self.active is None:
+            self.active = 1
+        step = 60 if e.modifiers() & Qt.ShiftModifier else self.STEP
+        if e.key() in (Qt.Key_Left, Qt.Key_Down):
+            self._move(self.active, self.v[self.active] - step)
+        elif e.key() in (Qt.Key_Right, Qt.Key_Up):
+            self._move(self.active, self.v[self.active] + step)
+        else:
+            super().keyPressEvent(e)
+
+    def focusNextPrevChild(self, nxt):
+        step = 1 if nxt else -1
+        if self.hasFocus() and self.active is not None and 0 <= self.active + step <= 2:
+            self.active += step
+            self.update()
+            return True
+        return super().focusNextPrevChild(nxt)

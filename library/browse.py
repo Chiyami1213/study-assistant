@@ -9,15 +9,25 @@ KINDS = ["Textbook", "Lecture Notes", "Notes", "Homework", "Homework Helper", "H
 # One tab for each family; inside a tab the files order (and, with Sort: Type, group) by these categories.
 HW_GROUP = ("Homework", "Homework Helper", "Homework Solution", "Graded Homework", "Grade Explanation")
 EXAM_GROUP = ("Practice Exam", "Exam", "Exam Helper", "Exam Solution", "Graded Exam", "Exam Grade Explanation", "Exam Preparation", "Exam Reflection")
-FILTERS = ["Textbook", "Lecture Notes", "Notes", "Homework", "Exam", "Syllabus", "Equation Sheet"]       # the pills after "All"
+STUDY_GUIDE = "Study Guide"                 # a category, not a stored kind: the interactive html notes (kind Notes, an .html file); the Note Reader and the quizzes still read them as Notes
+FILTERS = ["Textbook", "Lecture Notes", STUDY_GUIDE, "Notes", "Homework", "Exam", "Syllabus", "Equation Sheet"]       # the pills after "All"
 FILTER_KINDS = {"Homework": HW_GROUP, "Exam": EXAM_GROUP}
+
+
+def is_study_guide(book):
+    return book.get("kind") == "Notes" and str(book.get("pdf_path") or "").lower().endswith((".html", ".htm"))
+
+
+def category(book):
+    """What the Library and a course's Resources call a file: its kind, except that an html note is a Study Guide (other notes, a PDF of handwritten notes ..., stay Notes)."""
+    return STUDY_GUIDE if is_study_guide(book) else book["kind"]
 
 
 def filter_for(kind):
     """The pill a file of this kind appears under (and what an older remembered filter means now)."""
     return "Homework" if kind in HW_GROUP else "Exam" if kind in EXAM_GROUP else kind
 HW_KINDS = HW_GROUP          # kinds that carry a homework number
-PLURAL = {"Textbook": "Textbooks", "Homework Solution": "Homework Solutions", "Exam": "Exams", "Practice Exam": "Practice Exams", "Exam Preparation": "Exam Preparation", "Exam Reflection": "Exam Reflections", "Homework Helper": "Homework Helpers", "Exam Helper": "Exam Helpers", "Exam Solution": "Exam Solutions", "Syllabus": "Syllabi", "Equation Sheet": "Equation Sheets"}
+PLURAL = {"Study Guide": "Study Guides", "Textbook": "Textbooks", "Homework Solution": "Homework Solutions", "Exam": "Exams", "Practice Exam": "Practice Exams", "Exam Preparation": "Exam Preparation", "Exam Reflection": "Exam Reflections", "Homework Helper": "Homework Helpers", "Exam Helper": "Exam Helpers", "Exam Solution": "Exam Solutions", "Syllabus": "Syllabi", "Equation Sheet": "Equation Sheets"}
 
 
 
@@ -104,7 +114,7 @@ def type_tiles(books):
     """[(type name, count)] for the tiles of the Library: one for each family of files that has a file."""
     out = []
     for name in FILTERS:
-        n = sum(b["kind"] in FILTER_KINDS.get(name, (name,)) for b in books)
+        n = sum(category(b) in FILTER_KINDS.get(name, (name,)) for b in books)
         if n:
             out.append((name, n))
     return out
@@ -126,7 +136,7 @@ def course_tiles(books, courses):
 
 
 def books_of_type(books, name):
-    return [b for b in books if b["kind"] in FILTER_KINDS.get(name, (name,))]
+    return [b for b in books if category(b) in FILTER_KINDS.get(name, (name,))]
 
 
 def books_of_course(books, course_id):
@@ -183,8 +193,8 @@ def _sorted_groups(books, sort_by):
         return [("", sorted(books, key=lambda b: (b["added_at"] or "", b["id"]), reverse=True), None)]
     if sort_by == "Type":
         groups = {}
-        for b in sorted(books, key=lambda b: (KINDS.index(b["kind"]) if b["kind"] in KINDS else 99, b["title"].lower())):
-            groups.setdefault(PLURAL.get(b["kind"], b["kind"]), []).append(b)
+        for b in sorted(books, key=lambda b: (KINDS.index(b["kind"]) if b["kind"] in KINDS else 99, not is_study_guide(b), b["title"].lower())):
+            groups.setdefault(PLURAL.get(category(b), category(b)), []).append(b)
         return [(heading, items, None) for heading, items in groups.items()]
     if sort_by == "Course":
         # Courses in menu order (Active, Self-Study, Completed); files without a course go last.

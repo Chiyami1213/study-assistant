@@ -13,7 +13,7 @@ from qtui import anim
 from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
 from qtui.library_dialogs import EditBookDialog, ImportDialog, RemoveDialog
-from qtui.widgets import MenuChoice, Segmented
+from qtui.widgets import ElidedLabel, MenuChoice, Segmented
 from library import importer as LI
 
 PAGE = 120                                   # files drawn at once in a list; the rest come with Show More
@@ -58,14 +58,10 @@ class BookCard(QFrame):
         self.cover_size = (w, h)
         self._paint_cover()
         linked = [courses[i] for i in book["course_ids"] if i in courses]
-        kind = book["kind"] + (f" · {'HW' if book['kind'] in browse.HW_KINDS else 'Lec'} {book['lecture']}" if book.get("lecture") else "")
-        title = QLabel(book["title"])
-        title.setWordWrap(True)
+        kind = browse.category(book) + (f" · {'HW' if book['kind'] in browse.HW_KINDS else 'Lec'} {book['lecture']}" if book.get("lecture") else "")
+        title = ElidedLabel(book["title"], 2, 176 - 20 - 30 if not tile else 400 - 20 - 70 - 10 - 30)       # every card and tile has the same size: a title that does not fit ends in "..."
         title.setStyleSheet("font-weight: 600; background: transparent;")
-        if tile:
-            title.setMaximumHeight(60)                      # a card lets a long title wrap onto as many lines as it needs (a capped height made the lines overlap the chips)
-        else:
-            title.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.MinimumExpanding)
+        title.setToolTip(book["title"].lower())
         menu = QToolButton()
         menu.setText("···")
         menu.setCursor(Qt.PointingHandCursor)
@@ -76,7 +72,7 @@ class BookCard(QFrame):
         pop.addAction("Edit Details…", lambda: self.edit_requested.emit(book["id"]))
         pop.addAction("Remove from Library…", lambda: self.remove_requested.emit(book["id"]))
         menu.setMenu(pop)
-        kind_label = QLabel(kind)
+        kind_label = ElidedLabel(kind, 1, 176 - 20 if not tile else 400 - 20 - 70 - 10 - 30)
         kind_label.setObjectName("muted")
         chips = QHBoxLayout()
         chips.setSpacing(4)
@@ -96,16 +92,14 @@ class BookCard(QFrame):
             lay.addWidget(kind_label)
             lay.addLayout(chips)
             small = " · ".join(x for x in (book["edition"], book.get("year")) if x)
-            if small or book["author"]:
-                extra = QLabel(" · ".join(x for x in (book["author"], small) if x))
-                extra.setObjectName("muted")
-                extra.setWordWrap(True)
-                lay.addWidget(extra)
+            extra = ElidedLabel(" · ".join(x for x in (book["author"], small) if x), 1, 176 - 20)     # always there (empty when there is nothing): all cards are as high as each other
+            extra.setObjectName("muted")
+            lay.addWidget(extra)
             lay.addStretch(1)
             lay.activate()
-            self.setFixedHeight(lay.totalHeightForWidth(176))               # a wrapped title needs more lines at this width than its size hint says: the card is as high as its text needs
+            self.setFixedHeight(lay.sizeHint().height())
         else:
-            self.setFixedSize(400, 116)
+            self.setFixedSize(400, 128)
             lay = QHBoxLayout(self)
             lay.setContentsMargins(10, 10, 10, 10)
             lay.addWidget(self.cover)
@@ -138,7 +132,7 @@ class BookCard(QFrame):
         super().mouseReleaseEvent(e)
 
 
-TYPE_ICONS = {"Textbook": "course", "Lecture Notes": "board", "Notes": "description", "Homework": "clipboard", "Exam": "fact_check", "Syllabus": "list", "Equation Sheet": "sigma"}
+TYPE_ICONS = {"Textbook": "course", "Lecture Notes": "board", "Study Guide": "sparkle", "Notes": "description", "Homework": "clipboard", "Exam": "fact_check", "Syllabus": "list", "Equation Sheet": "sigma"}
 
 
 class Tile(QFrame):

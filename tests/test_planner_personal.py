@@ -155,7 +155,7 @@ def test_homework_starts_as_early_as_possible_in_long_blocks_while_other_work_is
     exam = T.Task(2, "Midterm", None, "Exam", due, 600, None, "todo", 0)
     r = S.autoplan(cfg, [hw, exam], [], [], NOW, spread=True)
     mine = [ch for ch in r.add if ch.task_id == 1]
-    assert len(mine) == 1 and mine[0].minutes == 300 and timeutil.local_day(mine[0].start, NY) == MON and timeutil.to_local(mine[0].start, NY).hour == 9        # one block, the first morning
+    assert [m.minutes for m in mine] == [150, 150] and timeutil.local_day(mine[0].start, NY) == MON and timeutil.to_local(mine[0].start, NY).hour == 9        # the first morning; a session is never longer than 3 hours: two with a break
     other = [ch for ch in r.add if ch.task_id == 2]
     assert len(other) == 5 and len({timeutil.local_day(ch.start, NY) for ch in other}) == 5                                    # the exam is spread
     # a free morning of two hours is long enough for a block: the work starts there, the rest follows in one block the next day
@@ -165,4 +165,4 @@ def test_homework_starts_as_early_as_possible_in_long_blocks_while_other_work_is
     # a gap shorter than a block is not used while a day with a whole block comes soon after
     wall = [c.Block(at(MON, 10), at(MON, 17), "class", "Class", True)]
     r3 = S.autoplan(cfg, [hw], wall, [], NOW, spread=True)
-    assert [(timeutil.local_day(ch.start, NY), ch.minutes) for ch in r3.add] == [(MON + timedelta(days=1), 300)]
+    assert [(timeutil.local_day(ch.start, NY), ch.minutes) for ch in r3.add] == [(MON + timedelta(days=1), 150), (MON + timedelta(days=1), 150)]

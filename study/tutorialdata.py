@@ -10,7 +10,7 @@ STEPS = [
     ("files", "Add Your Files", "Put slides, textbooks, homework and exams in the Library: one file, a zip or a whole folder. Your own files are only copied, never changed.", "Add Files", "Files"),
     ("guides", "Make Study Guides With AI", "Library > Import > Prompt for AI writes the prompt for Claude, ChatGPT or Gemini. Paste it in a chat with your slides, download the HTML guide it makes and import it here.", "Make a Prompt", "AI Guides"),
     ("tasks", "Add Your Tasks", "Task List > Import From Syllabus reads the homework and exams of your courses, and Import From Calendar brings in Canvas, Brightspace, Google Calendar or Shovel. Or add a task yourself.", "Open the Task List", "Tasks"),
-    ("schedule", "Build Your Study Schedule", "Auto-Plan fills your free time with study sessions, earliest deadline first, and the cushion shows whether your work fits before each deadline.", "Open the Calendar", "Schedule"),
+    ("schedule", "Build Your Study Schedule", "Auto-Plan suggests study sessions for your free time, spread over the days before each deadline; you tick the ones you want on your calendar, and the cushion shows whether your work fits.", "Open the Calendar", "Schedule"),
 ]
 
 
@@ -38,7 +38,7 @@ TOUR = [
     dict(main="guides", page="Library", open="prompt", target="css:[data-testid=stDialog] [data-testid=stCode]", title="Copy the Prompt", text="Copy this prompt into a chat with your AI together with your slides. Download the HTML page it makes and import it with Add a File."),
     dict(main="tasks", page="Calendar", cal_page="Task List", target="css:.st-key-tk_import_open button", title="Import From Syllabus", text="Reads the homework and exams of your courses (their course pages and syllabus files) and adds them as tasks for you to check."),
     dict(main="tasks", page="Calendar", cal_page="Task List", target="css:.st-key-tk_cal_open button", title="Import From Calendar", text="Paste the private calendar link of Canvas, Brightspace, Google Calendar or Shovel, or import an .ics file; the tasks and events stay up to date."),
-    dict(main="schedule", page="Calendar", cal_page="Calendar", target="css:.st-key-cal_autoplan button", title="Auto-Plan", text="Click Auto-Plan and the free time before each deadline is filled with study sessions, earliest deadline first. The banner warns you when work does not fit."),
+    dict(main="schedule", page="Calendar", cal_page="Calendar", target="css:.st-key-cal_autoplan button", title="Auto-Plan", text="Click Auto-Plan and it suggests study sessions in your free time before each deadline. Tick the box at the bottom right of a session to add it to your calendar. The banner warns you when work does not fit."),
     dict(main="done", page="Home", target="", title="You Are Ready", text="That is everything to get started. Open the Note Reader to read your study guides next to their slides, and come back to Home to see what is due. You can start this tour again from Home any time."),
 ]
 

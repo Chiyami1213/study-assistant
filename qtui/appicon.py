@@ -31,10 +31,14 @@ def icon():
     return ic
 
 
+# a new name each time the taskbar keeps showing an old picture: Windows remembers the icon it first saw for an identity
+APP_ID = "StudyAssistant.Desktop.Qt"
+
+
 def set_app_id():
     """Windows: its own identity for the taskbar, so the icon of this app (not the one of python.exe) is shown and its windows group under it."""
     try:
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("StudyAssistant.Desktop")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     except Exception:
         pass

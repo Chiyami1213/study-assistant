@@ -906,8 +906,12 @@ class CoursesPage(QWidget):
         files = [b for b in crud.list_books() if course["id"] in b["course_ids"] and crud.in_part(b["title"], course.get("part"))]
         order = lambda b: ((0, crud._natural_key(b["lecture"])) if b.get("lecture") else (1, []), crud._natural_key(b["title"]))
         courses = {c["id"]: c for c in crud.list_courses(section=None)}
-        for heading, kinds, empty in (("Course Notes", ("Lecture Notes",), "No course notes yet."), ("Notes", ("Notes",), "No notes yet."), ("Textbooks", ("Textbook",), "No textbooks yet.")):
-            items = sorted((b for b in files if b["kind"] in kinds), key=order)
+        from library import browse
+        for heading, kinds, empty in (("Course Notes", ("Lecture Notes",), "No course notes yet."), ("Study Guides", (browse.STUDY_GUIDE,), "No study guides yet."), ("Notes", ("Notes",), "No notes yet."),
+                                      ("Textbooks", ("Textbook",), "No textbooks yet.")):
+            items = sorted((b for b in files if browse.category(b) in kinds), key=order)
+            if not items and heading == "Notes":
+                continue                                                        # most courses keep their notes as study guides: no empty Notes heading
             lay.addWidget(self._h(f"{heading} ({len(items)})"))
             if not items:
                 lay.addWidget(QLabel(f"{empty} Add a file in the Library and choose this course."))

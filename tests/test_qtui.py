@@ -638,3 +638,20 @@ def test_the_planner_settings_window_edits_the_personal_time_and_the_class_trave
     assert [i["name"] for i in settings.get_personal_time()] == ["Dinner"]
     dlg2 = PlannerSettingsDialog({})
     assert [r[2].text() for r in dlg2.personal_rows] == ["Dinner"]               # and it comes back when the window opens again
+
+
+def test_library_cards_and_tiles_are_all_the_same_size_and_long_titles_end_in_dots(qapp, fresh_data):
+    from qtui.covers import CoverCache
+    from qtui.pages.library_page import BookCard
+    from qtui.widgets import ElidedLabel
+    cache = CoverCache()
+
+    def book(i, title, author):
+        return {"id": 900 + i, "title": title, "kind": "Lecture Notes", "lecture": str(i), "course_ids": [], "edition": "", "year": "", "author": author, "added_at": "2026-01-01", "pdf_path": "", "cover_path": None}
+    books = [book(1, "Short", ""), book(2, "A Very Long Title " * 8, "A Very Long Author Name, Another Very Long Author Name"), book(3, "Vorticity_Transport_Equation_Supplements_Lecture_14_Final_Version_v2.html", "X")]
+    for tile in (False, True):
+        cards = [BookCard(b, {}, cache, tile=tile) for b in books]
+        assert len({(c.width(), c.height()) for c in cards}) == 1
+    label = ElidedLabel("word " * 60, 2, 150)
+    label.resize(150, label.height())
+    assert label.text().count("\n") == 1 and label.text().endswith("…")

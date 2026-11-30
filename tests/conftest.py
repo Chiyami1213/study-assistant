@@ -29,4 +29,5 @@ def fresh_data():
     settings.set_personal_time([])                         # the tests of the planner count the free time to the minute: no shower, no meals, no travel to class, and Auto-Plan fills the first days (each of these has its own test)
     settings.set_class_commute(0, 0)
     settings.set_planner_spread(False)
+    settings.set_planner_auto_block(False)
     yield

@@ -66,7 +66,7 @@ def _clip(day, start, end, tz):
     return minute(s), minute(e)
 
 
-def day_items(day, blocks, sessions, tasks, course_colors, levels, tz, progress=None, task_colors=None, names=None, course_labels=None):
+def day_items(day, blocks, sessions, tasks, course_colors, levels, tz, progress=None, task_colors=None, names=None, course_labels=None, suggestions=(), focus=None):
     """The items of one local day. `tasks`: {task id: Task}; `course_colors`: {course id: color}; `levels`: {task id: cushion level}."""
     items = []
     exam_starts = {(b.owner_id, _clip(day, b.start, b.end, tz)[0]) for b in blocks
@@ -102,7 +102,18 @@ def day_items(day, blocks, sessions, tasks, course_colors, levels, tz, progress=
         task = tasks.get(s.task_id)
         color = (task_colors or {}).get(s.task_id) or (course_colors.get(task.course_id, NEUTRAL) if task else NEUTRAL)
         label = (course_labels or {}).get(task.course_id) if task else None                      # which course the session is for
-        items.append(Item("session", task.title if task else "Study", span[0], span[1], color, f"{label} · Study" if label else "Study", f"session:{s.id}", levels.get(s.task_id, ""), s.source == "manual", (progress or {}).get(s.id, 0.0)))
+        what = (focus or {}).get((s.task_id, s.start)) or "Study"                                # "Review Lec 4 (45 %), HW 3": what this session is for (study/studyfocus.py)
+        items.append(Item("session", task.title if task else "Study", span[0], span[1], color, f"{label} · {what}" if label else what, f"session:{s.id}", levels.get(s.task_id, ""), s.source == "manual", (progress or {}).get(s.id, 0.0)))
+    for index, s in suggestions:                                            # what Auto-Plan suggests (not saved): [(index, Chunk)]
+        span = _clip(day, s.start, s.end, tz)
+        if not span:
+            continue
+        task = tasks.get(s.task_id)
+        color = (task_colors or {}).get(s.task_id) or (course_colors.get(task.course_id, NEUTRAL) if task else NEUTRAL)
+        label = (course_labels or {}).get(task.course_id) if task else None
+        what = (focus or {}).get((s.task_id, s.start))
+        sub = " · ".join(x for x in (label, "Suggested", what) if x)
+        items.append(Item("suggestion", task.title if task else "Study", span[0], span[1], color, sub, f"suggest:{index}"))
     items.sort(key=lambda i: (i.start, i.end, i.kind, i.title))
     return items
 

@@ -2,6 +2,7 @@
 into the schedule, the study timer, and the Task List beside it. A block of the grid is moved, resized or opened (drag it, drag its top or bottom edge, click it); dragging over empty time adds a study
 session or an event; a block of the panel dropped on the grid adds its weekly time or a study session. The windows are in `qtui/planner_dialogs.py`."""
 import calendar
+import time
 from datetime import date, datetime, timedelta
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
@@ -43,6 +44,7 @@ class PlannerGrid(QWidget):
     dropped = Signal(str, object, int)            # a block of the panel (course:3, activity:2, event:0) dropped at a day and a minute
     delete_requested = Signal(str)
     scaled = Signal(int)                          # the height of an hour (pixels) after the hour labels were dragged
+    suggestion_ticked = Signal(int)               # the check box of a study session that Auto-Plan suggests: add it to the calendar
 
     def __init__(self):
         super().__init__()
@@ -188,6 +190,13 @@ class PlannerGrid(QWidget):
                 p.setFont(bold)
                 p.drawText(r.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(f"{it.title}  {plan_grid.hhmm(it.start)} - {plan_grid.hhmm(it.end)}", Qt.ElideRight, int(r.width() - 10)))
                 return
+        elif it.kind == "suggestion":                                         # what Auto-Plan suggests: a light dotted box with a check box at its bottom right
+            fill = QColor(color)
+            fill.setAlpha(24)
+            p.setBrush(fill)
+            p.setPen(QPen(color, 1.6, Qt.DotLine))
+            p.drawRoundedRect(r, 6, 6)
+            p.setPen(QColor(self.palette_colors["text"]))
         elif it.kind == "session":
             fill = QColor(color)
             fill.setAlpha(46)
@@ -222,7 +231,22 @@ class PlannerGrid(QWidget):
             below = 14 + wanted + 2                                             # the second line starts under the last line of the title, never over it
             if it.sub and inner.height() > below + 14 and it.kind != "commute":
                 p.setFont(small)
-                p.drawText(inner.adjusted(0, below, 0, 0), Qt.AlignTop | Qt.AlignLeft, it.sub)
+                p.save()
+                p.setClipRect(inner)                                           # a long line (what to review) wraps, and never runs out of its block
+                p.drawText(inner.adjusted(0, below, -18 if it.kind == "suggestion" else 0, 0), Qt.AlignTop | Qt.AlignLeft | Qt.TextWordWrap, it.sub)
+                p.restore()
+        if it.kind == "suggestion":
+            box = self._check_rect(r)
+            p.setBrush(QColor(self.palette_colors["bg"]))
+            p.setPen(QPen(QColor(self.palette_colors["text"]), 1.6))
+            p.drawRoundedRect(box, 4, 4)
+
+    @staticmethod
+    def _check_rect(r):
+        """The check box at the bottom right of a suggested session (in the middle of the right edge when the block is short)."""
+        size = 16.0
+        y = r.bottom() - size - 6 if r.height() >= 40 else r.center().y() - size / 2
+        return QRectF(r.right() - size - 6, y, size, size)
 
     def _hit(self, pos):
         for r, it, d in reversed(self.hits):
@@ -250,7 +274,7 @@ class PlannerGrid(QWidget):
         return int(round(minutes / SNAP) * SNAP)
 
     def _editable(self, it):
-        return bool(it.ref) and it.kind not in ("commute", "personal")
+        return bool(it.ref) and it.kind not in ("commute", "personal", "suggestion")
 
     def _zone(self, it, r, pos):
         if not self._editable(it):
@@ -291,6 +315,11 @@ class PlannerGrid(QWidget):
             self.drag = {"kind": "scale", "press": pos, "start": self._geometry()[2], "px": self._geometry()[2], "moved": False}
             return
         for r, it, d in reversed(self.hits):
+            if it.kind == "suggestion" and r.contains(pos):                     # a suggestion is not dragged or opened: only its check box does something
+                if self._check_rect(r).adjusted(-5, -5, 5, 5).contains(pos):
+                    self.suggestion_ticked.emit(int(it.ref.split(":")[1]))
+                return
+        for r, it, d in reversed(self.hits):
             if r.contains(pos) and it.kind not in ("commute", "personal"):
                 kind = self._zone(it, r, pos)
                 self.drag = {"kind": kind, "item": it, "day": d, "rect": r, "press": pos, "moved": False, "ghost": QRectF(r), "target": (d, it.start, it.end)}
@@ -315,6 +344,12 @@ class PlannerGrid(QWidget):
             self.setToolTip("drag up or down to change the height of an hour")
             return
         hit = self._hit(pos)
+        if hit and hit[0].kind == "suggestion":
+            r = next(r for r, i, dd in reversed(self.hits) if i is hit[0])
+            on_box = self._check_rect(r).adjusted(-5, -5, 5, 5).contains(pos)
+            self.setCursor(Qt.PointingHandCursor if on_box else Qt.ArrowCursor)
+            self.setToolTip("tick the box to add this study session to your calendar" if on_box else f"{hit[0].title}\n{plan_grid.hhmm(hit[0].start)} - {plan_grid.hhmm(hit[0].end)}\n{hit[0].sub}")
+            return
         if hit:
             it, d = hit
             r = next(r for r, i, dd in reversed(self.hits) if i is it)
@@ -395,7 +430,7 @@ class PlannerGrid(QWidget):
 
     def contextMenuEvent(self, e):
         hit = self._hit(e.pos())
-        if not hit or hit[0].kind in ("commute", "personal"):
+        if not hit or hit[0].kind in ("commute", "personal", "suggestion"):
             return
         it, d = hit
         ref = it.open_ref or it.ref
@@ -549,6 +584,11 @@ class CalendarPage(QWidget):
         self.month = (self.anchor.year, self.anchor.month)
         self.show_free = True
         self.dismissed = set()
+        self._changed_soon = QTimer(self)
+        self._changed_soon.setSingleShot(True)
+        self._changed_soon.timeout.connect(lambda: (self.panel.refresh(), self.changed.emit()))
+        self.suggestion = {}                                                     # {number: Chunk}: the study sessions Auto-Plan suggests and the student has not ticked yet (kept in settings.json until ticked, discarded or over)
+        self._load_suggestions()
         root = QVBoxLayout(self)
         root.setContentsMargins(40, 76, 40, 12)
         root.setSpacing(8)
@@ -602,7 +642,7 @@ class CalendarPage(QWidget):
         plan = QPushButton("Auto-Plan")
         plan.setObjectName("primary")
         plan.setProperty("tour", "autoplan")
-        plan.setToolTip("places study sessions for the tasks that have a due date, earliest deadline first")
+        plan.setToolTip("suggests study sessions for the tasks that have a due date, spread evenly over the days; tick the ones you want on your calendar")
         plan.clicked.connect(self.auto_plan)
         sched = QPushButton("Edit Schedule")
         sched.setProperty("tour", "edit_schedule")
@@ -663,6 +703,7 @@ class CalendarPage(QWidget):
         self.grid.created.connect(self._created)
         self.grid.dropped.connect(self._dropped)
         self.grid.scaled.connect(self._zoom_to)
+        self.grid.suggestion_ticked.connect(self._accept_one)
         self.grid.delete_requested.connect(self._delete)
         self.gscroll = QScrollArea()
         self.gscroll.setWidgetResizable(True)
@@ -840,6 +881,7 @@ class CalendarPage(QWidget):
             report = service.cushion_report()
         except Exception:
             report = None
+        self._prune_suggestions()
         self._banner(report)
         left = session_store.count_auto()
         self.clear_plan.setEnabled(bool(left))
@@ -854,7 +896,7 @@ class CalendarPage(QWidget):
         first = gridview._week_start(self.anchor)
         days = [first + timedelta(days=i) for i in range(7)] if self.view == "Week" else [self.anchor]
         self.span.setText(_span_title(self.view, days))
-        data = gridview.grid_data(days, today, report or service.cushion_report(), self.show_free)
+        data = gridview.grid_data(days, today, report or service.cushion_report(), self.show_free, tuple(self.suggestion.items()))
         self.grid.set_data(days, today, data, self.colors)
         self.cstack.setCurrentWidget(self.gscroll)
 
@@ -1081,12 +1123,57 @@ class CalendarPage(QWidget):
         shown = gridview._week_start(self.anchor) if self.view == "Week" else self.anchor
         if self.view != "Month" and shown > date.today():
             earliest = timeutil.day_bounds_utc(shown, planner_store.get_term().zone)[0]
-        result, report = service.auto_plan(earliest=earliest)
+        result = service.suggest_plan(earliest=earliest)                          # a suggestion: nothing is saved until the student ticks the box of a session
         placed, left = len(result.add), len(result.unplaced)
-        self.say((f"Planned {placed} study session{'s' if placed != 1 else ''}" + (" from the first day on show." if earliest else ".") if placed else "Nothing to plan: every task is already covered, or has no due date.") +
-                 (f" {left} task{'s' if left != 1 else ''} do not fully fit." if left else "") + self._effort_note(result))
+        self.suggestion = dict(enumerate(result.add))
+        self._save_suggestions()
+        extra = (f" {left} task{'s' if left != 1 else ''} do not fully fit." if left else "") + self._effort_note(result)
+        if placed:
+            shown = self._days_on_show()
+            if not any(shown[0] <= timeutil.local_day(c.start, planner_store.get_term().zone) <= shown[-1] for c in result.add) and self.view != "Month":
+                self.anchor = timeutil.local_day(result.add[0].start, planner_store.get_term().zone)       # none on show: go to the first suggested session
+            self.say(f"Auto-Plan suggests {placed} study session{'s' if placed != 1 else ''} ({plan_grid.fmt_minutes(sum(c.minutes for c in result.add))}): tick the box of the ones you want on your calendar." + extra)
+        else:
+            self.say("Nothing to suggest: every task is already covered, or has no due date." + extra)
         self.refresh()
-        self.changed.emit()
+
+    def _days_on_show(self):
+        first = gridview._week_start(self.anchor)
+        return [first + timedelta(days=i) for i in range(7)] if self.view == "Week" else [self.anchor]
+
+    def _load_suggestions(self):
+        """The suggestions left from before (the app was closed): the ones that still make sense."""
+        from planner.sessions import Chunk
+        try:
+            chunks = [Chunk(i["task"], timeutil.parse_utc(i["start"]), timeutil.parse_utc(i["end"])) for i in settings.get_suggestions()]
+            self.suggestion = dict(enumerate(service.current_suggestions(chunks)))
+        except Exception:
+            self.suggestion = {}
+
+    def _save_suggestions(self):
+        settings.set_suggestions([{"task": c.task_id, "start": timeutil.utc_iso(c.start), "end": timeutil.utc_iso(c.end)} for _k, c in sorted(self.suggestion.items())])
+
+    def _prune_suggestions(self, force=False):
+        """A suggestion that is over, whose task is done or deleted, or that something now stands in the way of, goes quietly (the student is never made to decide)."""
+        if not self.suggestion:
+            return
+        now = time.monotonic()
+        if not force and now - getattr(self, "_pruned_at", 0.0) < 20:                  # the calendar draws very often: look again every 20 seconds
+            return
+        self._pruned_at = now
+        keep = service.current_suggestions(list(self.suggestion.values()))
+        if len(keep) != len(self.suggestion):
+            self.suggestion = dict(enumerate(keep))
+            self._save_suggestions()
+
+    def _accept_one(self, number):
+        chunk = self.suggestion.pop(number, None)
+        if chunk is None:
+            return
+        service.accept_sessions([chunk])
+        self._save_suggestions()
+        self.refresh()
+        self._changed_soon.start(1200)                                                   # the other pages hear of it a moment later, once, however many boxes were ticked
 
     def _effort_note(self, result):
         """" Quiz results gave AE 6451 more time and PHYS 6105 less." for the courses whose quizzes changed the time planned."""

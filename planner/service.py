@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from core import settings
 from study import quizeffort
 
+from .models import PlannerError
 from . import commit_store, freetime, session_store, sessions as S, store, task_store, timeutil, track_store
 
 
@@ -43,6 +44,100 @@ def _effort(tasks, config, now):
     return quizeffort.task_factors([t for t in tasks if not t.is_done], events, quizeffort.course_factors(), lambda t: timeutil.local_day(t.due, tz) if t.due else None)
 
 
+def _blocks(tasks, config, now):
+    """The length of the study blocks of each open task: {task id: minutes} when the app chooses it (the kind of work, the quiz results of the course, the days that are left), else the
+    preferred block for all."""
+    preferred = settings.get_planner_block()
+    if not settings.get_planner_auto_block():
+        return preferred
+    from core import crud
+    from study import studyfocus
+    tz = config.term.zone
+    today = timeutil.local_day(now, tz)
+    averages, out = {}, {}
+    for t in tasks:
+        if t.is_done:
+            continue
+        if t.course_id is not None and t.course_id not in averages:
+            averages[t.course_id] = quizeffort.average_unaided(crud.quiz_stats(t.course_id))
+        days = max(1, (timeutil.local_day(t.due, tz) - today).days) if t.due is not None and t.due > now else None
+        out[t.id] = studyfocus.block_minutes(t.category, preferred, averages.get(t.course_id), t.remaining_minutes, days)
+    return out
+
+
+_FOCUS = {"key": None, "at": 0.0, "value": {}}
+
+
+def session_focus(sessions, now=None):
+    """{(task id, start): what to do in that session} for the sessions (stored ones and suggestions) of the open exam and quiz tasks: the chapters and homework to review, weakest first
+    (study/studyfocus.py)."""
+    import time
+    key = tuple(sorted((s.task_id, s.start) for s in sessions))
+    if _FOCUS["key"] == key and time.monotonic() - _FOCUS["at"] < 30:                   # the calendar draws again and again: the same sessions get the same lines for half a minute
+        return _FOCUS["value"]
+    from core import crud
+    from study import studyfocus
+    config = store.load_config()
+    term, tz = config.term, config.term.zone
+    tasks = task_store.list_tasks(include_done=False)
+    events = crud.list_events(term.start.isoformat(), term.exams_end.isoformat())
+    value = studyfocus.focus_map(tasks, list(sessions), events, lambda t: timeutil.local_day(t.due, tz) if t.due else None)
+    _FOCUS.update(key=key, at=time.monotonic(), value=value)
+    return value
+
+
+def suggest_plan(now=None, include_undated=False, earliest=None):
+    """What Auto-Plan suggests: the study sessions that the unfinished tasks still need, placed around everything on the calendar (nothing on the calendar is changed or replaced, and nothing is
+    saved: the student accepts the sessions they want with `accept_sessions`). Returns the PlanResult (its `add` are the suggested sessions)."""
+    now = _now(now)
+    session_store.clear_finished(now)                                        # a homework or exam finished early: its sessions that have not started are freed
+    split_around_personal(now)
+    config = store.load_config()
+    tasks = task_store.list_tasks(include_done=False)
+    tz = config.term.zone
+    first = timeutil.local_day(max(now, earliest) if earliest else now, tz)
+    open_tasks = [t for t in tasks if t.due is not None or include_undated]
+    last = S.planning_last_day(config, open_tasks, now)
+    blocks = commit_store.commitments(first, max(first, last))
+    effort = _effort(tasks, config, now) if settings.get_planner_quiz_effort() else None
+    return S.autoplan(config, tasks, blocks, session_store.list_sessions(), now, include_undated, earliest, effort, settings.get_planner_spread(), _blocks(tasks, config, now), keep_existing=True)
+
+
+def current_suggestions(chunks, now=None):
+    """The suggested sessions (`Chunk`s) that still make sense, in order: not over yet, the task still open, and nothing on the calendar now in their way (a class, an event, a session, a day that
+    is off). The student is never rushed: a suggestion stays until it is ticked, thrown away or its time has passed, and one that no longer fits is dropped quietly."""
+    now = _now(now)
+    chunks = [c for c in chunks if c.end > now]
+    if not chunks:
+        return []
+    config = store.load_config()
+    tz = config.term.zone
+    first = timeutil.local_day(min(c.start for c in chunks), tz)
+    last = timeutil.local_day(max(c.end for c in chunks), tz)
+    blocks = commit_store.commitments(first, last)
+    taken = list(session_store.list_sessions())
+    out = []
+    for c in sorted(chunks, key=lambda c: (c.start, c.task_id)):
+        try:
+            task = task_store.get_task(c.task_id)
+        except PlannerError:                                                 # the task was deleted
+            continue
+        if task.is_done:
+            continue
+        if any(p.kind in ("session", "busy", "term", "break", "weekend", "time") for p in S.placement_problems(config, c.start, c.end, blocks, taken, task.personal)):
+            continue
+        out.append(c)
+        taken.append(c)                                                      # two suggestions must not overlap each other either
+    return out
+
+
+def accept_sessions(chunks, now=None):
+    """Put the accepted suggested sessions (`Chunk`s of a PlanResult) on the calendar. Returns the new CushionReport."""
+    now = _now(now)
+    session_store.apply_plan(S.PlanResult(tuple(chunks), (), (), ()), now)
+    return cushion_report(now)
+
+
 def auto_plan(now=None, include_undated=False, earliest=None):
     """Plan study sessions for the unfinished tasks (see planner.sessions.autoplan) and save the plan. Returns (PlanResult, CushionReport)."""
     now = _now(now)
@@ -56,7 +151,7 @@ def auto_plan(now=None, include_undated=False, earliest=None):
     last = S.planning_last_day(config, open_tasks, now)
     blocks = commit_store.commitments(first, max(first, last))
     effort = _effort(tasks, config, now) if settings.get_planner_quiz_effort() else None
-    result = S.autoplan(config, tasks, blocks, session_store.list_sessions(), now, include_undated, earliest, effort, settings.get_planner_spread(), settings.get_planner_block())
+    result = S.autoplan(config, tasks, blocks, session_store.list_sessions(), now, include_undated, earliest, effort, settings.get_planner_spread(), _blocks(tasks, config, now))
     session_store.apply_plan(result, now)
     return result, cushion_report(now)
 
