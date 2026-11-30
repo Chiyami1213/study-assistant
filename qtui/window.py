@@ -205,6 +205,27 @@ class MainWindow(QMainWindow):
         folder.mkdir(parents=True, exist_ok=True)
         self.grab().save(str(folder / f"Study Assistant {datetime.now():%Y-%m-%d %H.%M.%S}.png"))
 
+    confirm_quit = True                                      # closing the window asks first (a test or a restart sets it False)
+
+    def closeEvent(self, event):
+        """Closing the window asks "Quit Study Assistant?"; No keeps the app open."""
+        if self.confirm_quit:
+            from PySide6.QtWidgets import QMessageBox
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Question)
+            box.setWindowTitle("Quit Study Assistant")
+            box.setText("Do you want to quit Study Assistant?")
+            box.setInformativeText("Your files and progress are saved.")
+            box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
+            box.setDefaultButton(QMessageBox.No)
+            box.button(QMessageBox.Yes).setText("Quit")
+            box.button(QMessageBox.No).setText("Stay")
+            box.exec()
+            if box.clickedButton() is not box.button(QMessageBox.Yes):
+                event.ignore()
+                return
+        super().closeEvent(event)
+
     def toggle_full_screen(self):
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
 

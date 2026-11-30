@@ -107,6 +107,7 @@ def test_the_window_has_the_menu_the_settings_page_and_rest_now(qapp, fresh_data
     # Rest Now starts the rest card at once and the reminder starts again
     w.rest.rest_now()
     assert w.rest.mode == "rest" and w.rest.overlay.isVisibleTo(w) and w.rest.logic.refused == 0
+    w.confirm_quit = False
     w.close()
 
 
@@ -557,3 +558,26 @@ def test_task_list_boxes_are_edited_where_they_stand(qapp, fresh_data):
     due.editor.setDate(QDate(2026, 12, 22))
     due.close_editor(True)
     assert timeutil.to_local(task_store.get_task(tid).due, timeutil.zone("America/New_York")).day == 22
+
+
+def test_closing_the_window_asks_first_and_stay_keeps_the_app_open(qapp, fresh_data, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from core import settings
+    from qtui.window import MainWindow
+    settings.set_tutorial(mode="dismissed", welcomed=True)
+    w = MainWindow()
+    w.show()
+    answers = []
+
+    def pick(yes):
+        def run(box):
+            answers.append(box.text())
+            btn = box.button(QMessageBox.Yes if yes else QMessageBox.No)
+            monkeypatch.setattr(QMessageBox, "clickedButton", lambda self: btn)
+            return 0
+        return run
+    monkeypatch.setattr(QMessageBox, "exec", pick(False))
+    assert w.close() is False and w.isVisible()                          # Stay
+    assert answers and "quit" in answers[0].lower()
+    monkeypatch.setattr(QMessageBox, "exec", pick(True))
+    assert w.close() is True and not w.isVisible()                       # Quit
