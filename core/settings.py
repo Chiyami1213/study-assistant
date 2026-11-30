@@ -107,6 +107,66 @@ def qt_time_format():
     return "h:mm AP" if get_time_format() == "12h" else "HH:mm"
 
 
+def get_personal_time():
+    """The personal time of every day (shower, meals ...): [{"name", "start": "HH:MM", "minutes", "on"}]. Until the student has changed it, the four presets of planner.personal.DEFAULTS."""
+    saved = _load().get("personal_time")
+    if isinstance(saved, list):
+        return [{"name": str(i.get("name", "")), "start": str(i.get("start", "12:00")), "minutes": int(i.get("minutes", 30)), "on": bool(i.get("on", True))} for i in saved if isinstance(i, dict)]
+    from planner import personal
+    return [dict(i) for i in personal.DEFAULTS]
+
+
+def set_personal_time(items):
+    data = _load()
+    data["personal_time"] = [{"name": str(i["name"]).strip(), "start": str(i["start"]), "minutes": int(i["minutes"]), "on": bool(i.get("on", True))} for i in items]
+    _save(data)
+
+
+def get_class_commute():
+    """Minutes of travel before and after every class: (before, after); 10 and 10 until changed."""
+    v = _load().get("class_commute") or {}
+    return int(v.get("before", 10)), int(v.get("after", 10))
+
+
+def set_class_commute(before, after):
+    data = _load()
+    data["class_commute"] = {"before": max(0, min(240, int(before))), "after": max(0, min(240, int(after)))}
+    _save(data)
+
+
+def get_planner_spread():
+    """Whether Auto-Plan shares a task's time over the days until its deadline (on by default) instead of using the first free days."""
+    return bool((_load().get("planner_study") or {}).get("spread", True))
+
+
+def set_planner_spread(on):
+    data = _load()
+    data["planner_study"] = {**(data.get("planner_study") or {}), "spread": bool(on)}
+    _save(data)
+
+
+def get_planner_block():
+    """The length in minutes of a study block Auto-Plan aims for when it spreads a task over the days (120 until changed): few long blocks, not many short ones."""
+    return max(30, min(480, int((_load().get("planner_study") or {}).get("block", 120))))
+
+
+def set_planner_block(minutes):
+    data = _load()
+    data["planner_study"] = {**(data.get("planner_study") or {}), "block": max(30, min(480, int(minutes)))}
+    _save(data)
+
+
+def get_planner_quiz_effort():
+    """Whether Auto-Plan gives a course more time when its quizzes went badly and a little less when they went well (on by default)."""
+    return bool((_load().get("planner_study") or {}).get("quiz_effort", True))
+
+
+def set_planner_quiz_effort(on):
+    data = _load()
+    data["planner_study"] = {**(data.get("planner_study") or {}), "quiz_effort": bool(on)}
+    _save(data)
+
+
 def get_planner_study():
     """Which days the planner may place study on: {"weekends": True, "breaks": False} (weekends are planned as any day; a break is not unless this says so)."""
     v = _load().get("planner_study") or {}
@@ -115,7 +175,7 @@ def get_planner_study():
 
 def set_planner_study(**changes):
     data = _load()
-    data["planner_study"] = {**get_planner_study(), **{k: bool(v) for k, v in changes.items() if k in ("weekends", "breaks")}}
+    data["planner_study"] = {**(data.get("planner_study") or {}), **get_planner_study(), **{k: bool(v) for k, v in changes.items() if k in ("weekends", "breaks")}}
     _save(data)
 
 

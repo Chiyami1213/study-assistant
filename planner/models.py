@@ -153,6 +153,8 @@ class PlannerConfig:
     min_block_minutes: int = DEFAULT_MIN_BLOCK
     weekends: bool = True                 # study may be planned on a Saturday and a Sunday
     breaks: bool = False                  # study may be planned in a break (a holiday)
+    class_commute: tuple = (0, 0)         # minutes of travel before and after every class
+    personal: tuple = ()                  # the Routines of every day (planner.personal): shower, meals ...
 
     def __post_init__(self):
         check_min_block(self.min_block_minutes)

@@ -775,12 +775,21 @@ class EventDialog(Dialog):
         self.free.setChecked(not ev.busy or ev.all_day)
         self.free.setToolTip("on: it shows on the calendar, but study may be planned over it")
         form.addRow("", self.free)
+        self.covers = QLineEdit(self._covers())
+        self.covers.setPlaceholderText("HW 3, HW 4; Chapters 5 and 6")
+        self.covers.setToolTip("for an exam: what it tests. Leave it empty (or write everything so far) when it covers the whole course: Auto-Plan plans about half of the usual study time for an exam that covers only part of it")
+        form.addRow("Covers", self.covers)
         self.lay.addLayout(form)
         self.footer("Save", "Delete")
         self.all_day.toggled.connect(self._all_day)
         self._all_day()
         self.delete_btn.clicked.connect(self._delete)
         self.save_btn.clicked.connect(self._save)
+
+    def _covers(self):
+        with commit_store._conn() as conn:
+            row = conn.execute("SELECT covers FROM events WHERE id=?", (self.event_id,)).fetchone()
+        return (row["covers"] or "") if row else ""
 
     def _all_day(self, *_):
         on = self.all_day.isChecked()
@@ -804,6 +813,7 @@ class EventDialog(Dialog):
         if problem:
             warn(self, "Event", problem)
             return
+        crud.set_event_covers(self.event_id, self.covers.text())
         self.anchor = when
         self.changed = True
         self.accept()

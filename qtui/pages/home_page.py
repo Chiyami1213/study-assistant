@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QProgres
 
 from core import crud, settings
 from library import homedata as hd
-from qtui import icons
+from qtui import anim, icons
 from qtui.flow import FlowLayout
 from study import tutorialdata as TD
 
@@ -318,11 +318,10 @@ class HomePage(QWidget):
         head = QToolButton()
         head.setStyleSheet("QToolButton { border: none; background: transparent; font-weight: 700; font-size: 15px; padding: 6px 0; }")
         head.setCursor(Qt.PointingHandCursor)
+        self.done_head, self.done_count = head, len(rows)
         head.setText(f"{'▾' if self.open_completed else '▸'}  Completed ({len(rows)})")
         head.clicked.connect(self._toggle_completed)
         lay.addWidget(head, 0, Qt.AlignLeft)
-        if not self.open_completed:
-            return
         box = QFrame()                                                         # the same box as Upcoming Work: one frame, a thin line between the rows
         box.setObjectName("box")
         bl = QVBoxLayout(box)
@@ -335,6 +334,8 @@ class HomePage(QWidget):
                 line.setObjectName("rowline")
                 bl.addWidget(line)
         lay.addWidget(box)
+        box.setVisible(self.open_completed)                                   # built always, so it can slide open and shut
+        self.done_box = box
 
     def _done_item(self, day, title, kind, course, item_id):
         frame = QFrame()
@@ -367,7 +368,12 @@ class HomePage(QWidget):
 
     def _toggle_completed(self):
         self.open_completed = not self.open_completed
-        self.refresh()
+        box = getattr(self, "done_box", None)
+        try:
+            self.done_head.setText(f"{'▾' if self.open_completed else '▸'}  Completed ({self.done_count})")
+            anim.slide(box, self.open_completed)
+        except (AttributeError, RuntimeError):                                 # nothing built yet or the page was redrawn: draw it again
+            self.refresh()
 
     def _complete(self, kind, item_id):
         hd._complete(kind, item_id)

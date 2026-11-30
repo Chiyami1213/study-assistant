@@ -4,7 +4,7 @@ session or an event; a block of the panel dropped on the grid adds its weekly ti
 import calendar
 from datetime import date, datetime, timedelta
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QVBoxLayout,
                                QWidget)
@@ -177,7 +177,18 @@ class PlannerGrid(QWidget):
             p.setBrush(QBrush(color, Qt.BDiagPattern))
             p.drawRoundedRect(r, 4, 4)
             return
-        if it.kind == "session":
+        if it.kind == "personal":                                              # a shower or a meal: a soft box with a plain edge
+            fill = QColor(color)
+            fill.setAlpha(60)
+            p.setBrush(fill)
+            p.setPen(QPen(color, 1))
+            p.drawRoundedRect(r, 6, 6)
+            p.setPen(QColor(self.palette_colors["text"]))
+            if r.height() < 44:                                                 # a short one (30 minutes): the name and the time on one line
+                p.setFont(bold)
+                p.drawText(r.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(f"{it.title}  {plan_grid.hhmm(it.start)} - {plan_grid.hhmm(it.end)}", Qt.ElideRight, int(r.width() - 10)))
+                return
+        elif it.kind == "session":
             fill = QColor(color)
             fill.setAlpha(46)
             p.setBrush(fill)
@@ -206,10 +217,12 @@ class PlannerGrid(QWidget):
         p.drawText(inner, Qt.AlignTop | Qt.AlignLeft, f"{plan_grid.hhmm(it.start)} - {plan_grid.hhmm(it.end)}")
         if inner.height() > 28:
             p.setFont(bold)
+            wanted = p.fontMetrics().boundingRect(QRect(0, 0, max(10, int(inner.width())), 2000), int(Qt.TextWordWrap), it.title).height()      # a long title takes more lines
             p.drawText(inner.adjusted(0, 14, 0, 0), Qt.AlignTop | Qt.AlignLeft | Qt.TextWordWrap, it.title)
-            if it.sub and inner.height() > 52 and it.kind != "commute":
+            below = 14 + wanted + 2                                             # the second line starts under the last line of the title, never over it
+            if it.sub and inner.height() > below + 14 and it.kind != "commute":
                 p.setFont(small)
-                p.drawText(inner.adjusted(0, 32, 0, 0), Qt.AlignTop | Qt.AlignLeft, it.sub)
+                p.drawText(inner.adjusted(0, below, 0, 0), Qt.AlignTop | Qt.AlignLeft, it.sub)
 
     def _hit(self, pos):
         for r, it, d in reversed(self.hits):
@@ -237,7 +250,7 @@ class PlannerGrid(QWidget):
         return int(round(minutes / SNAP) * SNAP)
 
     def _editable(self, it):
-        return bool(it.ref) and it.kind != "commute"
+        return bool(it.ref) and it.kind not in ("commute", "personal")
 
     def _zone(self, it, r, pos):
         if not self._editable(it):
@@ -278,7 +291,7 @@ class PlannerGrid(QWidget):
             self.drag = {"kind": "scale", "press": pos, "start": self._geometry()[2], "px": self._geometry()[2], "moved": False}
             return
         for r, it, d in reversed(self.hits):
-            if r.contains(pos) and it.kind != "commute":
+            if r.contains(pos) and it.kind not in ("commute", "personal"):
                 kind = self._zone(it, r, pos)
                 self.drag = {"kind": kind, "item": it, "day": d, "rect": r, "press": pos, "moved": False, "ghost": QRectF(r), "target": (d, it.start, it.end)}
                 return
@@ -382,7 +395,7 @@ class PlannerGrid(QWidget):
 
     def contextMenuEvent(self, e):
         hit = self._hit(e.pos())
-        if not hit or hit[0].kind == "commute":
+        if not hit or hit[0].kind in ("commute", "personal"):
             return
         it, d = hit
         ref = it.open_ref or it.ref
@@ -820,6 +833,10 @@ class CalendarPage(QWidget):
         self.stack.setCurrentIndex(0)
         today = date.today()
         try:
+            service.split_around_personal()                                     # a meal in the middle of a study session splits it in two
+        except Exception:
+            pass
+        try:
             report = service.cushion_report()
         except Exception:
             report = None
@@ -1067,9 +1084,24 @@ class CalendarPage(QWidget):
         result, report = service.auto_plan(earliest=earliest)
         placed, left = len(result.add), len(result.unplaced)
         self.say((f"Planned {placed} study session{'s' if placed != 1 else ''}" + (" from the first day on show." if earliest else ".") if placed else "Nothing to plan: every task is already covered, or has no due date.") +
-                 (f" {left} task{'s' if left != 1 else ''} do not fully fit." if left else ""))
+                 (f" {left} task{'s' if left != 1 else ''} do not fully fit." if left else "") + self._effort_note(result))
         self.refresh()
         self.changed.emit()
+
+    def _effort_note(self, result):
+        """" Quiz results gave AE 6451 more time and PHYS 6105 less." for the courses whose quizzes changed the time planned."""
+        if not result.extra:
+            return ""
+        more, less = [], []
+        tasks = {t.id: t for t in task_store.list_tasks()}
+        courses = {c["id"]: c for c in crud.list_courses(section=None)}
+        for task_id, minutes in result.extra:
+            c = courses.get(getattr(tasks.get(task_id), "course_id", None))
+            name = (crud.show_code(c["code"]) or c["name"]) if c else None
+            if name and name not in more + less:
+                (more if minutes > 0 else less).append(name)
+        parts = [f"{', '.join(names)} {word}" for names, word in ((more, "more time"), (less, "less time")) if names]
+        return " Quiz results gave " + " and ".join(parts) + "." if parts else ""
 
     def _clear_plan(self):
         n = session_store.count_auto()

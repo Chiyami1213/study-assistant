@@ -13,6 +13,7 @@ DAY_START_HOUR, DAY_END_HOUR = 6, 24
 WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 LEVEL_COLORS = {freetime.GREEN: "#2f9e5f", freetime.YELLOW: "#d9a400", freetime.RED: "#e0392b"}
 ACTIVITY_COLOR, EVENT_COLOR, NEUTRAL = "#0f766e", "#6b7280", "#6b7280"
+PERSONAL_COLOR = "#7c8db5"                                      # shower, meals ... (planner/personal.py)
 SNAP_MINUTES = 15
 
 
@@ -84,6 +85,8 @@ def day_items(day, blocks, sessions, tasks, course_colors, levels, tz, progress=
             color = b.color or ACTIVITY_COLOR
         elif b.kind == "commute":
             color = course_colors.get(b.owner_id, EVENT_COLOR)
+        elif b.kind == "personal":
+            color = PERSONAL_COLOR
         else:
             color = course_colors.get(b.owner_id, EVENT_COLOR)
         ref = f"event:{b.ref_id}" if b.kind == "event" else ""

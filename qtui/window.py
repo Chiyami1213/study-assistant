@@ -31,6 +31,8 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(appicon.icon())
         from qtui import buttonicons
         buttonicons.install(QGuiApplication.instance())            # the icons of the buttons (Merge Courses, Add Course ...)
+        from qtui import combomenu
+        combomenu.install(QGuiApplication.instance())              # every drop-down box opens the same menu as Sort By (a tick, no coloured bar)
         self.resize(1440, 900)
         self.setMinimumSize(760, 520)
         self.page, self.course = "Home", None

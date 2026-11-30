@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFrame, QGridL
                                QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSpinBox, QTextEdit, QTimeEdit, QVBoxLayout, QWidget)
 
 from core import database, settings
+from qtui import anim
 from qtui.widgets import Switch
 
 SECTIONS = ["Backup", "Keyboard Shortcuts", "Help", "Report an Issue", "Danger Zone", "About"]
@@ -676,8 +677,8 @@ class _Expander(QWidget):
         lay.addWidget(self.body)
 
     def _set_text(self):
-        self.head.setText(f"{'▾' if self.body.isVisible() else '▸'}  {self.title}")
+        self.head.setText(f"{'▾' if anim.is_open(self.body) else '▸'}  {self.title}")
 
     def _toggle(self):
-        self.body.setVisible(not self.body.isVisible())
+        anim.slide(self.body, not anim.is_open(self.body))
         self._set_text()

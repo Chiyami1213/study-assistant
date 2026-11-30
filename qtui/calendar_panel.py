@@ -6,6 +6,7 @@ from PySide6.QtGui import QColor, QDrag
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 from core import crud, settings
+from qtui import anim
 from planner import actions as A
 from planner import commit_store
 from planner import plan_grid
@@ -105,10 +106,10 @@ class Fold(QWidget):
         lay.addWidget(self.body)
 
     def _text(self):
-        self.head.setText(f"{'▾' if self.body.isVisible() else '▸'}  {self.title}")
+        self.head.setText(f"{'▾' if anim.is_open(self.body) else '▸'}  {self.title}")
 
     def _toggle(self):
-        self.body.setVisible(not self.body.isVisible())
+        anim.slide(self.body, not anim.is_open(self.body))
         self._text()
 
 

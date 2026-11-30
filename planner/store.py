@@ -119,4 +119,5 @@ def set_term_dates(start, classes_end, exams_end):
 def load_config():
     """The whole setup as one validated PlannerConfig."""
     study = settings.get_planner_study()
-    return PlannerConfig(get_term(), get_awake(), get_min_block(), study["weekends"], study["breaks"])
+    from . import personal
+    return PlannerConfig(get_term(), get_awake(), get_min_block(), study["weekends"], study["breaks"], settings.get_class_commute(), personal.from_settings(settings.get_personal_time()))

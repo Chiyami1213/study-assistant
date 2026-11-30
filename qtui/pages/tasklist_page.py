@@ -10,6 +10,7 @@ from planner import linkdone, service, session_store, store as planner_store, ta
 from planner.models import PlannerError
 from planner import tasklist as TL
 from planner.tasks import CATEGORIES as TL_CATEGORIES
+from qtui import anim
 from qtui.widgets import MenuChoice
 from qtui.task_dialogs import TaskDialog
 from planner import plan_grid
@@ -103,14 +104,21 @@ class EditCell(QWidget):
         self.label.setToolTip(tip)
         self.label.mousePressEvent = lambda e: self.start()
         self.stack.addWidget(self.label)
-        self.stack.addWidget(editor)
-        editor.setStyleSheet("padding: 4px 8px; min-height: 0;")
+        self.holder = QWidget()                                                # the editor keeps its own height in the middle of the row (it does not stretch to the row)
+        hl = QVBoxLayout(self.holder)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.addStretch(1)
+        hl.addWidget(editor)
+        hl.addStretch(1)
+        self.stack.addWidget(self.holder)
+        editor.setFixedHeight(34)
+        editor.setStyleSheet("padding: 2px 8px; min-height: 0;")
         editor.installEventFilter(self)
         self._open = False
 
     def start(self):
         self._open = True
-        self.stack.setCurrentWidget(self.editor)
+        self.stack.setCurrentWidget(self.holder)
         self.editor.setFocus()
         if isinstance(self.editor, QLineEdit):
             self.editor.selectAll()
@@ -194,6 +202,7 @@ class TaskListPage(QWidget):
         self.group, self.sort, self.desc, self.query = "None", "Due Date", False, ""
         self.open_done = False
         self.folded = set()
+        self.bodies, self.arrows = {}, {}
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(18)
@@ -351,6 +360,7 @@ class TaskListPage(QWidget):
         finished = TL.sort_tasks([t for t in TL.filter_tasks(tasks, courses, self.which, self.query, True) if t.is_done], "Due Date", True, courses)
         self.header.setParent(None)                                          # _clear would delete it with the rows
         _clear(self.lay)
+        self.bodies, self.arrows = {}, {}
         self._fill_header(colors)
         if not shown and not finished:
             self.lay.addWidget(QLabel("No tasks here. Add one with + Add New Task, or read them from a course syllabus with Import and Defaults." if not tasks else "No task matches."))
@@ -359,15 +369,23 @@ class TaskListPage(QWidget):
         for heading, rows in TL.group_tasks(shown, self.group, courses, tz, timeutil.local_day(now, tz)):
             name = heading or "All"
             self.lay.addWidget(self._group_chip(name, len(rows)))
-            if name not in self.folded:
-                for t in rows:
-                    self.lay.addWidget(self._row(t, courses, prefs, cushions, sessions, tz, now))
+            self._group_body(name, rows, name not in self.folded, courses, prefs, cushions, sessions, tz, now)
         if finished:
             self.lay.addWidget(self._group_chip("Completed", len(finished), folded=not self.open_done))
-            if self.open_done:
-                for t in finished:
-                    self.lay.addWidget(self._row(t, courses, prefs, cushions, sessions, tz, now))
+            self._group_body("Completed", finished, self.open_done, courses, prefs, cushions, sessions, tz, now)
         self.lay.addStretch(1)
+
+    def _group_body(self, name, rows, opened, courses, prefs, cushions, sessions, tz, now):
+        """The rows of a group in a widget of their own, so that folding can slide them shut and open."""
+        body = QWidget()
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setSpacing(0)
+        for t in rows:
+            bl.addWidget(self._row(t, courses, prefs, cushions, sessions, tz, now))
+        body.setVisible(opened)
+        self.bodies[name] = body
+        self.lay.addWidget(body)
 
     def _group_chip(self, name, count, folded=None):
         """The heading of a group: an arrow, its name and its number of tasks, in a soft rounded box; a click folds the group."""
@@ -380,6 +398,7 @@ class TaskListPage(QWidget):
         arrow.setCursor(Qt.PointingHandCursor)
         arrow.setToolTip("shows or hides the tasks of this group")
         arrow.clicked.connect(lambda _=False, k=name: self._fold(k))
+        self.arrows[name] = arrow
         chip = QPushButton(f"{name} ({count} task{'s' if count != 1 else ''})")
         chip.setObjectName("groupchip")
         chip.setCursor(Qt.PointingHandCursor)
@@ -409,7 +428,14 @@ class TaskListPage(QWidget):
             self.folded.discard(key)
         else:
             self.folded.add(key)
-        self.refresh()
+        opened = self.open_done if key == "Completed" else key not in self.folded
+        body, arrow = self.bodies.get(key), self.arrows.get(key)
+        if body is None or arrow is None:
+            self.refresh()
+            return
+        from qtui import icons
+        arrow.setIcon(icons.themed("chev_down" if opened else "chev_right", 18))
+        anim.slide(body, opened)
 
     def _toggle_done(self):
         self.open_done = not self.open_done

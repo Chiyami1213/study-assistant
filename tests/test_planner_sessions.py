@@ -231,14 +231,15 @@ def test_random_plans_keep_every_promise(seed):
             assert all(ch.minutes == need for ch in mine)                                                          # a short task: one short session
 
 
-def test_auto_plan_from_a_later_week_plans_from_there_and_leaves_earlier_deadlines_alone():
+def test_auto_plan_from_a_later_week_plans_from_there_and_leaves_earlier_deadlines_and_earlier_sessions_alone():
     due_early, due_late = at(day(3), 17), at(day(17), 17)                     # Thursday of this week, and the Thursday two weeks on
     early_auto = S.Session(1, 1, at(day(1), 9), at(day(1), 11), S.AUTO)       # a plan made earlier for the task due this week
-    late_auto = S.Session(2, 2, at(day(1), 11), at(day(1), 13), S.AUTO)      # the task due later was planned too early, this week
+    this_week = S.Session(2, 2, at(day(1), 11), at(day(1), 12), S.AUTO)      # the task due later has an hour this week
+    next_auto = S.Session(3, 2, at(day(8), 9), at(day(8), 10), S.AUTO)       # and an hour in the week on show
     next_week = timeutil.to_utc(day(7), time(0), NY)
-    r = plan([task(1, due_early, 120), task(2, due_late, 120)], sessions=[early_auto, late_auto], earliest=next_week)
-    assert r.remove == (2,)                                                  # only the later task's session is planned again
+    r = plan([task(1, due_early, 120), task(2, due_late, 120)], sessions=[early_auto, this_week, next_auto], earliest=next_week)
+    assert r.remove == (3,)                                                  # only what lies in the week on show or after it is planned again; this week stays
     assert r.add and all(ch.task_id == 2 and ch.start >= next_week for ch in r.add)
-    assert sum(ch.minutes for ch in r.add) == 120
-    r = plan([task(1, due_early, 120), task(2, due_late, 120)], sessions=[early_auto, late_auto])                  # without it: as before, from now
-    assert r.remove == (1, 2)
+    assert sum(ch.minutes for ch in r.add) == 60                             # 120 minutes in all, 60 of them already this week
+    r = plan([task(1, due_early, 120), task(2, due_late, 120)], sessions=[early_auto, this_week, next_auto])       # without it: as before, from now
+    assert r.remove == (1, 2, 3)

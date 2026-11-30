@@ -142,6 +142,31 @@ def clear_auto(now=None):
         return cur.rowcount
 
 
+def clear_finished(now=None):
+    """Remove the sessions that have not started of the tasks that are done, whoever placed them. Returns how many were removed."""
+    now = now or _now()
+    with _conn() as conn:
+        cur = conn.execute("DELETE FROM study_sessions WHERE start_utc >= ? AND task_id IN (SELECT id FROM tasks WHERE state != 'todo')", (timeutil.utc_iso(now),))
+        conn.commit()
+        return cur.rowcount
+
+
+def apply_split(changes, now=None):
+    """Store the result of `sessions.split_around`: the first piece keeps the session (and its logged time), the other pieces are new sessions of the same task and source; no piece deletes it.
+    Returns how many sessions were split."""
+    now = now or _now()
+    with _conn() as conn:
+        for s, pieces in changes:
+            if not pieces:
+                conn.execute("DELETE FROM study_sessions WHERE id=?", (s.id,))
+                continue
+            conn.execute("UPDATE study_sessions SET start_utc=?, end_utc=? WHERE id=?", (timeutil.utc_iso(pieces[0][0]), timeutil.utc_iso(pieces[0][1]), s.id))
+            conn.executemany("INSERT INTO study_sessions(task_id, start_utc, end_utc, source, created_utc) VALUES (?,?,?,?,?)",
+                             [(s.task_id, timeutil.utc_iso(a), timeutil.utc_iso(b), s.source, timeutil.utc_iso(now)) for a, b in pieces[1:]])
+        conn.commit()
+    return len(changes)
+
+
 def apply_plan(result, now=None):
     """Store an auto-plan in one step: the replaced automatic sessions go, the new ones come."""
     now = now or _now()

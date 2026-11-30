@@ -424,10 +424,10 @@ def test_each_section_of_the_menu_has_an_arrow_that_folds_its_courses(qapp, fres
     bar.refresh_courses()
     arrows = bar.courses.findChildren(QPushButton, "navarrow")
     assert len(arrows) == 2 and len(bar.courses.course_buttons) == 2
-    arrows[0].click()                                                       # the first section (Active) is folded: its course is gone from the list
-    assert "Active" in settings.get_collapsed() and len(bar.courses.course_buttons) == 1
+    arrows[0].click()                                                       # the first section (Active) is folded: its courses slide shut (at once while the menu is not on the screen)
+    assert "Active" in settings.get_collapsed() and bar.courses.sections["Active"][0].isHidden() and not bar.courses.sections["Self-Study"][0].isHidden()
     bar.courses.findChildren(QPushButton, "navarrow")[0].click()            # and unfolded again
-    assert "Active" not in settings.get_collapsed() and len(bar.courses.course_buttons) == 2
+    assert "Active" not in settings.get_collapsed() and not bar.courses.sections["Active"][0].isHidden()
 
 
 def test_the_grade_donut_gives_each_part_its_own_chart_color_and_a_share_of_the_circle(qapp):
@@ -581,3 +581,60 @@ def test_closing_the_window_asks_first_and_stay_keeps_the_app_open(qapp, fresh_d
     assert answers and "quit" in answers[0].lower()
     monkeypatch.setattr(QMessageBox, "exec", pick(True))
     assert w.close() is True and not w.isVisible()                       # Quit
+
+
+def test_every_combo_box_opens_the_same_menu_as_the_sort_boxes(qapp, fresh_data, monkeypatch):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QComboBox
+    from qtui import combomenu
+    combomenu.install(qapp)
+    box = QComboBox()
+    box.addItems(["Homework", "Exam", "Quiz"])
+    box.setCurrentIndex(1)
+    box.resize(160, 30)
+    box.show()
+    menu = combomenu.build_menu(box)
+    assert [a.text() for a in menu.actions()] == ["Homework", "Exam", "Quiz"] and [a.text() for a in menu.actions() if a.isChecked()] == ["Exam"]       # the chosen item has the tick
+    signals = []
+    box.activated.connect(lambda i: signals.append(("activated", i)))
+    box.currentIndexChanged.connect(lambda i: signals.append(("changed", i)))
+    combomenu.choose(box, menu.actions()[2])                                                  # the student picks Quiz
+    assert box.currentText() == "Quiz" and ("changed", 2) in signals and ("activated", 2) in signals
+    # a click on the box shows that menu (not the toolkit's own list); a box you type in keeps its own list
+    shown = []
+    monkeypatch.setattr(combomenu, "show_menu", lambda c: shown.append(c))
+    QTest.mouseClick(box, Qt.LeftButton, Qt.NoModifier, QPoint(20, 10))
+    qapp.processEvents()
+    assert shown == [box]
+    ed = QComboBox()
+    ed.setEditable(True)
+    ed.addItems(["a", "b"])
+    ed.show()
+    QTest.mouseClick(ed, Qt.LeftButton, Qt.NoModifier, QPoint(ed.width() - 8, 10))
+    qapp.processEvents()
+    assert shown == [box]
+
+
+def test_the_planner_settings_window_edits_the_personal_time_and_the_class_travel(qapp, fresh_data):
+    from core import settings
+    from qtui.planner_settings import PlannerSettingsDialog
+    dlg = PlannerSettingsDialog({})
+    assert dlg.personal_rows == [] and (dlg.travel_before.value(), dlg.travel_after.value()) == (0, 0)         # the tests start with none
+    dlg.personal_rows and None
+    dlg._personal_row({"name": "Shower", "start": "22:00", "minutes": 30, "on": True})
+    dlg._personal_row({"name": "Dinner", "start": "20:00", "minutes": 90, "on": True})
+    dlg.travel_before.setValue(10)
+    dlg.travel_after.setValue(15)
+    dlg._save_planner()
+    assert [(i["name"], i["start"], i["minutes"]) for i in settings.get_personal_time()] == [("Shower", "22:00", 30), ("Dinner", "20:00", 90)]
+    assert settings.get_class_commute() == (10, 15)
+    dlg.personal_rows[0][2].setText("")                                        # a row without a name is refused, nothing else is saved
+    dlg.travel_before.setValue(20)
+    dlg._save_planner()
+    assert "name" in dlg.planner_msg.text().lower() and settings.get_class_commute() == (10, 15)
+    dlg._personal_remove(dlg.personal_rows[0][0])
+    dlg._save_planner()
+    assert [i["name"] for i in settings.get_personal_time()] == ["Dinner"]
+    dlg2 = PlannerSettingsDialog({})
+    assert [r[2].text() for r in dlg2.personal_rows] == ["Dinner"]               # and it comes back when the window opens again

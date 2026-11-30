@@ -4,11 +4,12 @@ from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea, QTableWidget,
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QTableWidget,
                                QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from core import crud
 from library import browse
+from qtui import anim
 from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
 from qtui.library_dialogs import EditBookDialog, ImportDialog, RemoveDialog
@@ -61,7 +62,10 @@ class BookCard(QFrame):
         title = QLabel(book["title"])
         title.setWordWrap(True)
         title.setStyleSheet("font-weight: 600; background: transparent;")
-        title.setMaximumHeight(40 if not tile else 60)
+        if tile:
+            title.setMaximumHeight(60)                      # a card lets a long title wrap onto as many lines as it needs (a capped height made the lines overlap the chips)
+        else:
+            title.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.MinimumExpanding)
         menu = QToolButton()
         menu.setText("···")
         menu.setCursor(Qt.PointingHandCursor)
@@ -98,6 +102,8 @@ class BookCard(QFrame):
                 extra.setWordWrap(True)
                 lay.addWidget(extra)
             lay.addStretch(1)
+            lay.activate()
+            self.setFixedHeight(lay.totalHeightForWidth(176))               # a wrapped title needs more lines at this width than its size hint says: the card is as high as its text needs
         else:
             self.setFixedSize(400, 116)
             lay = QHBoxLayout(self)
@@ -190,13 +196,13 @@ class Fold(QWidget):
         self.head.setStyleSheet("QPushButton { text-align: left; border: none; background: transparent; font-weight: 700; font-size: 15px; padding: 6px 0; }")
         self.head.setCursor(Qt.PointingHandCursor)
         self.title, self.count, self.body = title, count, body
-        self.head.clicked.connect(lambda: self.set_open(not self.body.isVisible()))
+        self.head.clicked.connect(lambda: self.set_open(not anim.is_open(self.body)))
         lay.addWidget(self.head)
         lay.addWidget(body)
         self.set_open(open_)
 
     def set_open(self, on):
-        self.body.setVisible(on)
+        anim.slide(self.body, on)
         self.head.setText(f"{'▾' if on else '▸'}  {self.title}   ({self.count})")
         self.update()
 

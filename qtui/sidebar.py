@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from core import crud, settings
-from qtui import courseicon, icons
+from qtui import anim, courseicon, icons
 from qtui.theme import MENU_W, RAIL_W, SIDEBAR
 
 TOP = ["Home", "Calendar", "Library", "Note Reader", "Quiz", "Courses"]
@@ -36,7 +36,7 @@ class CourseList(QWidget):
                 w.hide()
                 w.setParent(None)
                 w.deleteLater()
-        self.spans, self.course_buttons = [], {}
+        self.spans, self.course_buttons, self.sections = [], {}, {}
         collapsed = set(settings.get_collapsed())
         for status in SECTIONS:
             items = crud.courses_by_status(status)
@@ -63,8 +63,10 @@ class CourseList(QWidget):
             h.addWidget(arrow)
             h.addStretch(1)
             self.lay.addWidget(row)
-            if status in collapsed:
-                continue
+            body = QWidget()                                        # the courses of the section in a widget of their own, so that folding slides them shut and open
+            bl = QVBoxLayout(body)
+            bl.setContentsMargins(0, 0, 0, 0)
+            bl.setSpacing(0)
             rows = []
             for c in items:
                 b = QPushButton("  " + (crud.show_code(c["code"]) or c["name"]))
@@ -78,19 +80,38 @@ class CourseList(QWidget):
                 r.setFixedHeight(40)
                 b.setMinimumHeight(36)
                 hh = QHBoxLayout(r); hh.setContentsMargins(60, 0, 8, 0); hh.addWidget(b)
-                self.lay.addWidget(r)
+                bl.addWidget(r)
                 rows.append(r)
                 self.course_buttons[c["id"]] = b
+            self.lay.addWidget(body)
+            body.setVisible(status not in collapsed)
+            self.sections[status] = (body, arrow)
             if rows:
-                self.spans.append((rows[0], rows[-1]))
+                self.spans.append((body, rows[0], rows[-1]))
         self.updateGeometry()
+
+    def toggle(self, status, opened):
+        """Fold or unfold one section: its arrow turns and its courses slide shut or open (the line beside them follows)."""
+        got = self.sections.get(status)
+        if got is None:
+            return
+        body, arrow = got
+        arrow.setIcon(icons.icon("chev_down" if opened else "chev_right", SIDEBAR["muted"], 16))
+        anim.slide(body, opened)
+        a = getattr(body, "_sa_anim", None)
+        if a is not None:
+            a.valueChanged.connect(lambda _v: self.update())
+            a.finished.connect(self.update)
 
     def paintEvent(self, e):
         p = QPainter(self)
         p.setPen(QColor(SIDEBAR["line"]))
         p.drawLine(26, 2, 26, self.height() - 2)           # from the middle of the icon of Courses
-        for first, last in self.spans:
-            p.drawLine(51, first.geometry().top(), 51, last.geometry().bottom())
+        for body, first, last in self.spans:
+            if body.isVisible():                                  # while a section slides, the line follows it
+                top = first.mapTo(self, first.rect().topLeft()).y()
+                bottom = min(last.mapTo(self, last.rect().bottomLeft()).y(), body.mapTo(self, body.rect().bottomLeft()).y())
+                p.drawLine(51, top, 51, bottom)
         p.end()
 
 
@@ -202,7 +223,7 @@ class Sidebar(QFrame):
         collapsed = set(settings.get_collapsed())
         collapsed.symmetric_difference_update({status})
         settings.set_collapsed(collapsed)
-        self.courses.fill(self.course, self.page)
+        self.courses.toggle(status, status not in collapsed)
 
     def _choose(self, cid):
         self.course_chosen.emit(cid)

@@ -222,6 +222,12 @@ def blocks(config, series, exceptions, events, first, last):
     for o in occurrences(series, exceptions, first, last, config.term):
         s, e = occurrence_interval(o, tz)
         found.append(Block(s, e, "class" if o.kind == COURSE else "activity", o.name, o.busy, o.owner_id, o.meeting_id, o.color, o.location, o.changed))
+        if o.kind == COURSE and o.busy:                                  # traveling to and from a class takes time too
+            before, after = config.class_commute
+            if before:
+                found.append(Block(s - timedelta(minutes=before), s, "commute", f"Travel to {o.name}", True, o.owner_id))
+            if after:
+                found.append(Block(e, e + timedelta(minutes=after), "commute", f"Travel from {o.name}", True, o.owner_id))
     for ev in events:
         found.append(Block(ev.start, ev.end, "event", ev.title, ev.busy, ev.course_id, ev.id, "", ev.location, all_day=ev.all_day, source=ev.source))
         if ev.busy and not ev.all_day:                                  # traveling takes time too
@@ -229,6 +235,14 @@ def blocks(config, series, exceptions, events, first, last):
                 found.append(Block(ev.busy_start, ev.start, "commute", f"Travel to {ev.title}", True, ev.course_id, ev.id))
             if ev.commute_after:
                 found.append(Block(ev.end, ev.busy_end, "commute", f"Travel from {ev.title}", True, ev.course_id, ev.id))
+    if config.personal:                                                 # the personal time of each day, moved around what is already on the calendar
+        from . import personal
+        busy = [(b.start, b.end) for b in found if b.busy and not b.all_day]
+        day = first
+        while day <= last:
+            for r, s, e in personal.place(config.personal, day, busy, tz):
+                found.append(Block(s, e, "personal", r.name, True))
+            day += timedelta(days=1)
     found = [b for b in found if b.end > lo and b.start < hi]
     found.sort(key=lambda b: (b.start, b.end, b.kind, b.label))
     return found
