@@ -181,6 +181,14 @@ def _split_long(chunks, candidates, cap=MAX_SESSION):
     return out
 
 
+def _fits(chunks, pool):
+    """Do the chunks [(start, minutes)] lie in the free pieces `pool` without overlapping each other?"""
+    spans = sorted((s, s + timedelta(minutes=m)) for s, m in chunks)
+    if any(b[0] < a[1] for a, b in zip(spans, spans[1:])):
+        return False
+    return all(any(lo <= a and b <= hi for lo, hi in pool) for a, b in spans)
+
+
 EARLY = ("Homework",)                    # work that is started as early as there is room, in long blocks, and not spread toward the deadline
 
 
@@ -324,7 +332,9 @@ def autoplan(config, tasks, blocks, sessions, now, include_undated=False, earlie
         else:
             chunks, left = _place(candidates, need, minimum)
         if spread:
-            chunks = _split_long(chunks, candidates, max(MAX_SESSION, size))
+            cut = _split_long(chunks, candidates, max(MAX_SESSION, size))
+            if _fits(cut, pool):                                           # the breaks made between the parts must not run into another block of the same task
+                chunks = cut
         placed = [(s, s + timedelta(minutes=m)) for s, m in chunks]
         for a, b in placed:
             load[timeutil.local_day(a, tz)] = load.get(timeutil.local_day(a, tz), 0) + int((b - a).total_seconds() // 60)

@@ -102,3 +102,14 @@ def test_one_session_is_never_longer_than_three_hours_and_lec_0_is_not_a_chapter
     assert tight[1][0] == s + timedelta(minutes=150)                                                  # no room for a break: side by side
     assert _split_long([(s, 180)], []) == [(s, 180)]
     assert [i[0] for i in studyfocus.chapter_items([{"lecture": "0", "title": "Overview", "pct": 100}, {"lecture": "1", "title": "A", "pct": 50}])] == ["Lec 0", "Lec 1"]
+
+
+def test_suggested_sessions_never_overlap_each_other_even_with_breaks_between_split_parts(setup):
+    settings.set_planner_spread(True)
+    settings.set_planner_auto_block(True)
+    due = at(MON + timedelta(days=2), 17)
+    for name, cat, est in (("A", "Exam", 600), ("B", "Exam", 600), ("C", "Project", 300), ("D", "Homework", 300)):
+        ts.add_task(name, due=due, estimate=est, category=cat)
+    result = service.suggest_plan(NOW)
+    spans = sorted((c.start, c.end) for c in result.add)
+    assert all(b[0] >= a[1] for a, b in zip(spans, spans[1:]))
