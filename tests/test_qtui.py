@@ -655,3 +655,19 @@ def test_library_cards_and_tiles_are_all_the_same_size_and_long_titles_end_in_do
     label = ElidedLabel("word " * 60, 2, 150)
     label.resize(150, label.height())
     assert label.text().count("\n") == 1 and label.text().endswith("…")
+
+
+def test_the_loading_bar_fills_evenly_over_a_second_and_never_gets_ahead_of_the_work():
+    from qtui.splash import MIN_SPLASH, progress
+    assert progress(0, 100) == 0 and progress(MIN_SPLASH / 2, 100) == 50 and progress(5, 100) == 100
+    assert progress(MIN_SPLASH, 40) == 40 and progress(0.2, 90) == 20                  # held back by the work, or by the even fill
+
+
+def test_the_loading_screen_draws_and_runs_to_a_hundred_percent(qapp):
+    from qtui.splash import Splash
+    s = Splash()
+    s.show()
+    s.stage(30)
+    s.finish()
+    assert s.shown_value == 100 and not s.grab().isNull()
+    s.close()

@@ -28,7 +28,17 @@ def run(argv=None):
     app = QApplication(argv)
     app.setApplicationName("Study Assistant")
     app.setWindowIcon(appicon.icon())
+    from PySide6.QtGui import QFontDatabase
+    from pathlib import Path
+    for pattern in ("Quicksand-*.ttf", "SourceSansPro-*.otf", "AtkinsonHyperlegible-*.ttf"):          # the text font of the interface (Quicksand) and the font of the old interface (Source Sans), both SIL Open Font License
+        for f in sorted((Path(__file__).parent / "fonts").glob(pattern)):
+            QFontDatabase.addApplicationFont(str(f))
+    from qtui.splash import Splash
+    splash = Splash()                                                   # the loading screen with its bar, while the program starts
+    splash.show()
+    splash.stage(5)
     init_db()
+    splash.stage(20)
     from PySide6.QtWebEngineCore import QWebEngineProfile
     profile = QWebEngineProfile.defaultProfile()                       # what the web views keep lives with the user's other files, not in the user profile
     folder = DATA_DIR / "webview_qt"
@@ -40,16 +50,16 @@ def run(argv=None):
     web.setAttribute(QWebEngineSettings.WebAttribute.ScrollAnimatorEnabled, True)
     web.setAttribute(QWebEngineSettings.WebAttribute.Accelerated2dCanvasEnabled, True)
     web.setAttribute(QWebEngineSettings.WebAttribute.WebGLEnabled, True)
-    from PySide6.QtGui import QFontDatabase
-    from pathlib import Path
-    for pattern in ("Quicksand-*.ttf", "SourceSansPro-*.otf", "AtkinsonHyperlegible-*.ttf"):          # the text font of the interface (Quicksand) and the font of the old interface (Source Sans), both SIL Open Font License
-        for f in sorted((Path(__file__).parent / "fonts").glob(pattern)):
-            QFontDatabase.addApplicationFont(str(f))
+    splash.stage(40)
     startup()
+    splash.stage(60)
     from qtui.window import MainWindow
     win = MainWindow()
+    splash.stage(92)
     win.fit_to_screen()
+    splash.finish()
     win.show()
+    splash.close()                                                     # after the window is up: closing the last window earlier would end the program
     win.sync_calendars()
     return app.exec()
 
