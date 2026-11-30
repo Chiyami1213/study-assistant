@@ -62,6 +62,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.home)
         self.courses = CoursesPage()
         self.courses.open_book.connect(self.open_book)
+        self.courses.open_book_alone.connect(lambda i: self.open_book(i, alone=True))
         self.courses.quiz_requested.connect(self.open_quiz)
         self.courses.open_book_page.connect(lambda i, p: self.open_book(i, p))
         self.courses.tree_requested.connect(self.open_tree)
@@ -207,7 +208,7 @@ class MainWindow(QMainWindow):
     def toggle_full_screen(self):
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
 
-    def open_book(self, book_id, page=None, goto=None):
+    def open_book(self, book_id, page=None, goto=None, alone=False):
         """Any file of the Library: a PDF, an HTML page, a helper beside its paper, a grade explanation beside the graded paper."""
         book = crud.get_book(book_id)
         if not book:
@@ -215,7 +216,7 @@ class MainWindow(QMainWindow):
         if self.stack.currentWidget() is not self.viewer:
             self.back_page = self.page if self.page in ("Library", "Courses", "Note Reader", "Home", "Quiz") else "Library"
             self.history = []
-        self.viewer.show_book(book, page, goto)
+        self.viewer.show_book(book, page, goto, alone)
         self.stack.setCurrentWidget(self.viewer)
         self.sidebar.set_current("Library", self.course)
 

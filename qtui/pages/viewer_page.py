@@ -77,7 +77,8 @@ class ViewerPage(QWidget):
         self.colors = colors
 
     # ---------------------------------------------------------------- showing a file
-    def show_book(self, book, page=None, goto=None):
+    def show_book(self, book, page=None, goto=None, alone=False):
+        """`alone`: a paper is shown without its helper or grade explanation beside it."""
         self.book, self.sel, self.panel_book, self.open_flags = book, None, None, set()
         self.title.setText(book["title"])
         self.message.hide()
@@ -94,7 +95,9 @@ class ViewerPage(QWidget):
             return
         kind = book["kind"]
         helper = grade = None
-        if kind in ("Homework", "Exam", "Practice Exam") and book["course_ids"]:
+        if alone:
+            self.mode = "paper"
+        elif kind in ("Homework", "Exam", "Practice Exam") and book["course_ids"]:
             helper = vd.sibling(book, ("Homework Helper",) if kind == "Homework" else ("Exam Helper",))
             self.mode = "helper_written" if helper else "helper_auto"
         elif kind in ("Graded Homework", "Graded Exam"):

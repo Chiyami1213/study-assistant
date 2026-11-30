@@ -196,6 +196,7 @@ class Banner(PhotoCard):
 class Row(QFrame):
     """A line of a list: the title (with the files that belong to it as links), the date, a status and the grade."""
     open_book = Signal(int)
+    open_alone = Signal(int)                                           # a link that shows the file by itself, with nothing beside it
 
     def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub=""):
         super().__init__()
@@ -207,12 +208,12 @@ class Row(QFrame):
         head = QHBoxLayout()
         name = QLabel(f"<b>{title}</b>")
         head.addWidget(name)
-        for label, book_id in links:
+        for label, book_id, *alone in links:
             b = QPushButton(label)
             b.setCursor(Qt.PointingHandCursor)
             b.setFlat(True)
             b.setStyleSheet("QPushButton { border: none; color: #4c8dff; padding: 0 6px; background: transparent; } QPushButton:hover { text-decoration: underline; }")
-            b.clicked.connect(lambda _=False, i=book_id: self.open_book.emit(i))
+            b.clicked.connect(lambda _=False, i=book_id, a=bool(alone and alone[0]): (self.open_alone if a else self.open_book).emit(i))
             head.addWidget(b)
         head.addStretch(1)
         col.addLayout(head)
@@ -242,6 +243,7 @@ def _grade_text(item):
 
 class CoursesPage(QWidget):
     open_book = Signal(int)
+    open_book_alone = Signal(int)                          # a problem file or a graded paper without its helper or grade explanation beside it
     quiz_requested = Signal(int)
     tree_requested = Signal()
     tour_requested = Signal(int)
@@ -504,6 +506,7 @@ class CoursesPage(QWidget):
     def _row(self, *args, **kw):
         r = Row(*args, **kw)
         r.open_book.connect(self.open_book)
+        r.open_alone.connect(self.open_book_alone)
         return r
 
     # ---- Overview
@@ -724,8 +727,14 @@ class CoursesPage(QWidget):
 
         def row(h):
             status, css = cd._homework_status(h, today)
-            links = [(label, b["id"]) for label, kind in (("Problem", "Homework"), ("Solution", "Homework Solution"), ("Graded", "Graded Homework"), ("Helper", "Homework Helper"),
-                                                          ("Grade Explanation", "Grade Explanation")) if (b := cd._homework_book(course["id"], h["title"], kind))]
+            links = []
+            for label, kind, opens, alone in (("Problem", "Homework", "Homework", True), ("Solution", "Homework Solution", None, False), ("Graded", "Graded Homework", "Graded Homework", True),
+                                              ("Helper", "Homework Helper", "Homework", False), ("Grade Explanation", "Grade Explanation", "Graded Homework", False)):
+                b = cd._homework_book(course["id"], h["title"], kind)
+                if not b:
+                    continue
+                target = b if opens is None else (cd._homework_book(course["id"], h["title"], opens) or b)       # a helper opens the problem file with the helper beside it
+                links.append((label, target["id"], alone))
             return self._row(h["title"], cd._when(h["due_date"], h.get("due_time")), status, css, (h.get("problem_md") or "").strip(), links, _grade_text(h))
 
         if not finished:
