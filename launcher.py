@@ -15,7 +15,7 @@ from pathlib import Path
 
 def _bundled_libraries():
     """Never called: it only lets the build see which Qt modules the interface uses (qtui itself is read from the project folder, so the build cannot see its imports)."""
-    from PySide6 import QtCore, QtGui, QtNetwork, QtPdf, QtPdfWidgets, QtWebChannel, QtWebEngineCore, QtWebEngineWidgets, QtWidgets  # noqa: F401
+    from PySide6 import QtCore, QtGui, QtNetwork, QtPdf, QtPdfWidgets, QtSvg, QtWebChannel, QtWebEngineCore, QtWebEngineWidgets, QtWidgets  # noqa: F401
 
 
 def find_project():

@@ -752,6 +752,8 @@ class CalendarPage(QWidget):
 
     # ---------------------------------------------------------------- terms, state
     def set_colors(self, colors):
+        if colors == self.colors:                                     # the colors the page was drawn with (start-up): nothing to draw again
+            return
         self.colors = colors
         self.free_box.colors = colors
         self.free_box.update()

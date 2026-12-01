@@ -378,9 +378,15 @@ CREATE INDEX IF NOT EXISTS idx_quiz_review   ON quizzes(course_id, next_review);
 """
 
 
+_FOLDERS_MADE = set()                      # the folders get_conn has made sure of (a thousand connections at start-up must not make them a thousand times)
+
+
 def get_conn() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    PDF_DIR.mkdir(parents=True, exist_ok=True)
+    folders = (str(DB_PATH.parent), str(PDF_DIR))
+    if folders not in _FOLDERS_MADE:
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        PDF_DIR.mkdir(parents=True, exist_ok=True)
+        _FOLDERS_MADE.add(folders)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

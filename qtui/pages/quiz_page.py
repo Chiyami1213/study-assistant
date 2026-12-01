@@ -204,6 +204,8 @@ class QuizPage(QWidget):
 
     # ---------------------------------------------------------------- the main page, courses and the list
     def set_colors(self, colors):
+        if colors == self.colors:                                     # the colors the page was drawn with (start-up): nothing to draw again
+            return
         self.colors = colors
         if self.run is None:
             self.show_home() if self.at_home else self.show_list()
@@ -223,11 +225,12 @@ class QuizPage(QWidget):
         cap.setWordWrap(True)
         self.hlay.addWidget(cap)
         everyone = [c for s in crud.STATUSES for c in crud.courses_by_status(s)]
+        books = crud.list_books()                                      # read once for all the courses
         shown, without = 0, 0
         for status in crud.STATUSES:
             items = []
             for c in crud.courses_by_status(status):
-                chapters = quizrun.course_chapters(c)
+                chapters = quizrun.course_chapters(c, books)
                 if chapters:
                     items.append(QuizTile(c, chapters, crud.quiz_stats(c["id"])))
                 else:
@@ -265,7 +268,8 @@ class QuizPage(QWidget):
         self.show_list()
 
     def reload_courses(self, select=None):
-        courses = [c for s in crud.STATUSES for c in crud.courses_by_status(s) if quizrun.course_chapters(c)]          # only the courses that have quizzes
+        books = crud.list_books()
+        courses = [c for s in crud.STATUSES for c in crud.courses_by_status(s) if quizrun.course_chapters(c, books)]          # only the courses that have quizzes
         self.courses.blockSignals(True)
         self.courses.clear()
         for c in courses:

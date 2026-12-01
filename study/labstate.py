@@ -33,11 +33,11 @@ def _remember(**values):
         settings.set_lab({**lab, **values})
 
 
-def _course_notes(course_id):
-    """The course's HTML notes in the Library (type Notes), in lecture order."""
+def _course_notes(course_id, books=None):
+    """The course's HTML notes in the Library (type Notes), in lecture order. `books`: crud.list_books() when many courses are asked in a row (read once)."""
     def order(b):
         nums = [int(n) for n in re.findall(r"\d+", b.get("lecture") or "")]
         return (nums[0] if nums else 999, nums[1:] or [0], b["title"].lower())
 
-    return sorted((b for b in crud.list_books() if course_id in b["course_ids"] and b["kind"] == "Notes"
+    return sorted((b for b in (crud.list_books() if books is None else books) if course_id in b["course_ids"] and b["kind"] == "Notes"
                    and b["pdf_path"].lower().endswith((".html", ".htm"))), key=order)

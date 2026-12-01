@@ -112,7 +112,8 @@ class ReaderWindow(QFrame):
         self.courses_by_id = courses
         order = {c["id"]: n for n, c in enumerate(c for s in crud.STATUSES for c in crud.courses_by_status(s))}
         if self.win["type"] == "notes":
-            ids = [i for i in order if LS._course_notes(i)]
+            books = self._books()
+            ids = [i for i in order if LS._course_notes(i, books)]
         else:
             own = lambda b: next((i for i in b["course_ids"] if i in courses), 0)
             ids = sorted({own(b) for b in self._books()}, key=lambda i: (order.get(i, 999), i))

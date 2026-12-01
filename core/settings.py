@@ -1,5 +1,6 @@
 """User preferences (appearance, color theme, eye rest, quizzes ...) persisted to settings.json in the data folder."""
 import json
+import marshal
 import os
 import shutil
 import threading
@@ -228,17 +229,39 @@ def _read(path):
     return None
 
 
+_CACHE = {}                                  # {"key": (file, modified, size), "bytes": the settings as marshal wrote them}
+
+
+def _stamp():
+    try:
+        st = SETTINGS_FILE.stat()
+        return (str(SETTINGS_FILE), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 def _load():
     """All settings. A file that cannot be read falls back to the last good copy (settings.json.bak), never to an empty set that a save would
-    then write over everything."""
+    then write over everything.
+    The parsed file is kept until the file changes (a page asks for settings hundreds of times while it opens); every caller gets a copy of its own, which it may change."""
+    stamp = _stamp()
+    if stamp is not None and _CACHE.get("key") == stamp:
+        return marshal.loads(_CACHE["bytes"])
     data = _read(SETTINGS_FILE)
     if data is None and SETTINGS_FILE.exists() and SETTINGS_FILE.stat().st_size > 2:
         data = _read(SETTINGS_BACKUP)
-    return data if isinstance(data, dict) else {}
+        stamp = None                                              # the copy of the last good file: read it again next time
+    data = data if isinstance(data, dict) else {}
+    if stamp is not None:
+        _CACHE["key"], _CACHE["bytes"] = stamp, marshal.dumps(data)
+    else:
+        _CACHE.clear()
+    return data
 
 
 def _save(data):
     """Written to a temporary file and moved into place, so a reader never sees half a file; the previous good file is kept as .bak."""
+    _CACHE.clear()
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = SETTINGS_FILE.with_name(f"settings.{os.getpid()}.{threading.get_ident()}.tmp")       # one per writer
     tmp.write_text(json.dumps(data), encoding="utf-8")

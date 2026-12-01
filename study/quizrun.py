@@ -108,10 +108,10 @@ def _sections(path, mtime, size=0):
     return quizgen.sections_of(open(path, encoding="utf-8", errors="replace").read())
 
 
-def course_chapters(course):
-    """[{book, name, questions, path}] for the course's HTML notes that have questions, in lecture order."""
+def course_chapters(course, books=None):
+    """[{book, name, questions, path}] for the course's HTML notes that have questions, in lecture order. `books`: crud.list_books() when the caller asks for many courses in a row (read once)."""
     out = []
-    for b in sorted((b for b in crud.list_books() if course["id"] in b["course_ids"] and crud.in_part(b["title"], course.get("part"))
+    for b in sorted((b for b in (crud.list_books() if books is None else books) if course["id"] in b["course_ids"] and crud.in_part(b["title"], course.get("part"))
                      and b["kind"] in ("Notes", "Lecture Notes") and b["pdf_path"].lower().endswith((".html", ".htm"))),
                     key=browse._course_order):
         path = data_path(b["pdf_path"])
