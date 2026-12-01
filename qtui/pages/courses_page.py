@@ -250,18 +250,18 @@ class Row(QFrame):
             btn.setCursor(Qt.PointingHandCursor)
             btn.clicked.connect(self.grade_requested.emit)
             self._grade_btn = btn
-            lay.addWidget(btn)
+            lay.addWidget(btn, 0, Qt.AlignVCenter)                     # centered at its own height: never stretched with a tall row
         if when:
             date = QLabel(when)
             date.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             self._date = date
-            lay.addWidget(date)
+            lay.addWidget(date, 0, Qt.AlignVCenter)
         if status:
             pill = QLabel(status)
             pill.setAlignment(Qt.AlignCenter)
             self._pill = pill
-            pill.setStyleSheet(f"border: 1px solid {STATUS_COLORS.get(css, '#6b7280')}; color: {STATUS_COLORS.get(css, '#6b7280')}; border-radius: 10px; padding: 4px 12px;")
-            lay.addWidget(pill)
+            pill.setStyleSheet(f"border: 1px solid {STATUS_COLORS.get(css, '#6b7280')}; color: {STATUS_COLORS.get(css, '#6b7280')}; border-radius: 10px; padding: 3px 12px;")
+            lay.addWidget(pill, 0, Qt.AlignVCenter)
 
 
     _grade_btn = _date = _pill = None

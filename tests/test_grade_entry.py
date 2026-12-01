@@ -160,3 +160,14 @@ def test_the_links_of_every_row_keep_their_own_column():
             if b.text() in HOMEWORK_SLOTS and not b.isHidden():
                 seen.setdefault(b.text(), set()).add(b.mapTo(host, b.rect().topLeft()).x())
     assert seen and all(len(xs) == 1 for xs in seen.values()), seen                      # each link starts at one x on every row
+
+
+def test_the_status_pill_and_the_button_keep_their_own_height_in_a_tall_row():
+    _qt()
+    from PySide6.QtWidgets import QApplication
+    from qtui.pages.courses_page import Row
+    row = Row("HW 1", "Mon, Nov 9 \u00b7 22:00", "Done", "done", "", (), "Grade 9/10\nline one\nline two\nline three\nline four", can_grade=True)
+    row.resize(900, 200)
+    row.show()
+    QApplication.processEvents()
+    assert row._pill.height() < 45 and row._grade_btn.height() < 50 and row.height() > 90      # the row is tall, they are not
