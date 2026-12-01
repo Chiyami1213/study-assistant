@@ -282,6 +282,25 @@ _MARKS = r"""<script>
     inp.dispatchEvent(new P.KeyboardEvent('keydown', {key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true}));
     inp.blur();
   }
+  function place(el) {                                         // "@<page>,<y>,<x>" from data-page / data-y / data-x of the element or the nearest one around it (a paper with no grade report)
+    var e = el && el.closest ? el.closest('[data-page]') : null; if (!e) return '';
+    var pg = parseInt(e.getAttribute('data-page'), 10); if (!(pg > 0)) return '';
+    var y = parseFloat(e.getAttribute('data-y')), x = parseFloat(e.getAttribute('data-x'));
+    return '@' + pg + (y >= 0 && y <= 100 ? ',' + y + (x >= 0 && x <= 100 ? ',' + x : '') : '');
+  }
+  function places() {                                          // every place the page names, sent once: the app draws them on the paper from the start
+    var out = [];
+    [].forEach.call(document.querySelectorAll('section.card[id][data-page]'), function (c) {
+      if (/^(p\d+|ec[\w-]*)$/i.test(c.id)) out.push((/^ec/i.test(c.id) ? 'ec' : c.id) + place(c));
+    });
+    [].forEach.call(document.querySelectorAll('.gc'), function (g, i) {
+      var b = g.querySelector('.badge'), tx = b ? b.textContent.trim() : '', at = place(g);
+      if (at) out.push('c' + (/^\d+$/.test(tx) ? tx : String(i + 1)) + at);
+    });
+    [].forEach.call(document.querySelectorAll('section.card [data-y]:not(.gc)'), function (r) { var at = place(r); if (at) out.push('x' + at); });
+    if (out.length) send('places:' + out.join(';'));
+  }
+  if (document.readyState === 'complete') setTimeout(places, 300); else window.addEventListener('load', function () { setTimeout(places, 300); });
   function pick(card, gc, rubric, part) {
     var again = card && card.classList.contains('rd-sel');
     [].forEach.call(document.querySelectorAll('.rd-sel'), function (x) { x.classList.remove('rd-sel'); });
@@ -292,26 +311,26 @@ _MARKS = r"""<script>
   }
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t.closest) return;
-    var tile = t.closest('a[href^="#p"]');                       // score tile or contents entry of a problem
+    var tile = t.closest('a[href^="#p"], a[href^="#ec"]');       // score tile or contents entry of a problem (or of the extra credit, id "ec")
     if (tile) {
-      var m = /^#p(\d+)$/.exec(tile.getAttribute('href'));
-      if (m) { pick(document.getElementById('p' + m[1]), null, true); send('mark:p' + m[1]); }
+      var m = /^#(p\d+|ec[\w-]*)$/i.exec(tile.getAttribute('href'));
+      if (m) { pick(document.getElementById(m[1]), null, true); send('mark:' + (/^ec/i.test(m[1]) ? 'ec' : m[1]) + place(document.getElementById(m[1]))); }
       return;
     }
     if (t.closest('a, button, label, input, textarea, select')) return;
     var card = t.closest('section.card'), gc = t.closest('.gc');
     if (!card) return;
-    var n = /^p(\d+)$/.exec(card.id || '');
+    var n = /^p(\d+)$/.exec(card.id || ''), extra = /^ec[\w-]*$/i.test(card.id || '');          // a problem card "p3", or the extra credit card "ec"
     var part = t.closest('div.part, div.partb'), pl = part && part.querySelector('.pl');         // a lettered part (sub-problem) of a helper
     var letter = pl ? (pl.textContent || '').replace(/[^a-z]/gi, '').toLowerCase() : '';
-    if (n && part && /^[a-z]$/.test(letter)) { pick(card, null, false, part); send('mark:p' + n[1] + letter); return; }
+    if (n && part && /^[a-z]$/.test(letter)) { pick(card, null, false, part); send('mark:p' + n[1] + letter + place(part)); return; }
     var b = gc && gc.querySelector('.badge');
     if (gc && b) {         // a grader comment: its badge number, or (badges that are letters) its place among the page's comments
       var tx = b ? b.textContent.trim() : '';
       var num = /^\d+$/.test(tx) ? tx : String([].indexOf.call(document.querySelectorAll('.gc'), gc) + 1);
-      pick(card, gc); send('mark:c' + num);
+      pick(card, gc); send('mark:c' + num + place(gc));
     }
-    else if (n) { pick(card, null, !t.closest('summary')); send('mark:p' + n[1]); }   // a fold's own title toggles that fold itself
+    else if (n || extra) { pick(card, null, !t.closest('summary')); send('mark:' + (n ? 'p' + n[1] : 'ec') + place(t)); }   // a fold's own title toggles that fold itself
   });
 })();
 </script>"""

@@ -1,0 +1,162 @@
+"""Adding a score to a homework or an exam in the app: the pure reading of what was typed, the window, and the buttons of the Homework and Exams tabs."""
+import os
+from datetime import date, timedelta
+
+import pytest
+
+from core import crud
+from library import coursedata as cd
+
+pytestmark = pytest.mark.usefixtures("fresh_data")
+TODAY = date.today()
+
+
+def test_parse_grade():
+    assert cd.parse_grade("97", "100") == (97.0, 100.0)
+    assert cd.parse_grade("48,6", "50") == (48.6, 50.0)
+    assert cd.parse_grade(" 18 ", "") == (18.0, 100.0)                      # no total typed: out of 100
+    assert cd.parse_grade("", "50") == (None, None)                         # empty score = not graded
+    assert cd.parse_grade("110", "100") == (110.0, 100.0)                   # extra credit is allowed
+    for bad in (("abc", "100"), ("-1", "100"), ("5", "0"), ("5", "x"), ("nan", "100"), ("inf", "100")):
+        with pytest.raises(ValueError):
+            cd.parse_grade(*bad)
+
+
+def _course():
+    cid = crud.add_course("PHYS 1", "Physics", "Fall 2026", 0, "Active")
+    hw = crud.add_homework(cid, "HW 1", (TODAY - timedelta(days=5)).isoformat(), "", "")
+    crud.set_homework_status(hw, "verified")
+    ev = crud.add_event("Midterm 1", (TODAY - timedelta(days=2)).isoformat(), cid)
+    return crud.get_course(cid), hw, ev
+
+
+def _qt():
+    pytest.importorskip("PySide6")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+def test_the_window_saves_edits_and_clears_a_homework_grade():
+    _qt()
+    from PySide6.QtWidgets import QDialogButtonBox
+    from qtui.course_dialogs import GradeDialog
+    _course_, hw, _ev = _course()
+    item = next(h for h in crud.list_homework(_course_["id"]))
+    dlg = GradeDialog("homework", item)
+    assert dlg.windowTitle() == "Add Grade" and not dlg.clear_btn.isEnabled()
+    dlg.score.setText("97")
+    dlg.note.setPlainText("late penalty")
+    dlg._save()
+    got = crud.list_homework(_course_["id"])[0]
+    assert (got["score"], got["points"], got["grade_note"]) == (97.0, 100.0, "late penalty")
+    again = GradeDialog("homework", got)                                      # opens with what is saved
+    assert again.windowTitle() == "Edit Grade" and again.score.text() == "97" and again.note.toPlainText() == "late penalty" and again.clear_btn.isEnabled()
+    again.score.setText("x")
+    assert not again.buttons.button(QDialogButtonBox.Save).isEnabled()
+    again._clear()
+    got = crud.list_homework(_course_["id"])[0]
+    assert got["score"] is None and got["points"] is None and got["grade_note"] is None
+
+
+def test_the_window_saves_an_exam_grade():
+    _qt()
+    from qtui.course_dialogs import GradeDialog
+    course, _hw, ev = _course()
+    event = next(e for e in cd._exam_items(course))
+    dlg = GradeDialog("exam", event)
+    dlg.score.setText("71.5")
+    dlg.points.setText("80")
+    dlg._save()
+    got = next(e for e in cd._exam_items(course))
+    assert (got["score"], got["points"]) == (71.5, 80.0)
+
+
+def _buttons(widget):
+    from PySide6.QtWidgets import QPushButton
+    return [b.text() for b in widget.findChildren(QPushButton) if b.text() in ("Add Grade", "Edit Grade")]
+
+
+def test_the_tabs_offer_add_grade_and_edit_grade():
+    _qt()
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from qtui.pages.courses_page import CoursesPage
+    course, hw, ev = _course()
+    page = CoursesPage()
+    for tab, name in ((page._tab_homework, "HW 1"), (page._tab_exams, "Midterm 1")):
+        host = QWidget()
+        tab(QVBoxLayout(host), course)
+        assert _buttons(host) == ["Add Grade"], name
+    crud.set_homework_grade(hw, 97, 100)
+    crud.set_event_grade(ev, 70, 100)
+    for tab in (page._tab_homework, page._tab_exams):
+        host = QWidget()
+        tab(QVBoxLayout(host), course)
+        assert _buttons(host) == ["Edit Grade"]
+    upcoming = crud.add_homework(course["id"], "HW 2", (TODAY + timedelta(days=5)).isoformat(), "", "")
+    host = QWidget()
+    page._tab_homework(QVBoxLayout(host), course)
+    assert _buttons(host) == ["Edit Grade"]                                    # a homework not due yet has no button until it has a grade
+    assert upcoming
+
+
+def test_the_buttons_of_the_rows_line_up_whatever_the_dates():
+    _qt()
+    from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
+    from qtui.pages.courses_page import Row
+    host = QWidget()
+    lay = QVBoxLayout(host)
+    for when, status in (("Thu, Nov 12 · 11:00", "Done"), ("Thu, Oct 1 · 11:00", "Open"), ("Wed, Sep 30 · 11:59 PM", "Upcoming")):
+        lay.addWidget(Row("HW", when, status, "done", "", (), "Grade 9/10 (90%)", can_grade=True))
+    host.resize(900, 300)
+    host.show()
+    from PySide6.QtWidgets import QApplication
+    QApplication.processEvents()
+    lefts = {b.mapTo(host, b.rect().topLeft()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Grade"}
+    rights = {b.mapTo(host, b.rect().topRight()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Grade"}
+    assert len(lefts) == 1 and len(rights) == 1
+
+
+def test_a_course_with_only_a_final_ahead_has_no_past_exams_section():
+    _qt()
+    from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+    from qtui.pages.courses_page import CoursesPage
+    cid = crud.add_course("AE 2", "Course", "Fall 2026", 0, "Active")
+    crud.add_event("Final Exam", (TODAY + timedelta(days=20)).isoformat(), cid)
+    host = QWidget()
+    CoursesPage()._tab_exams(QVBoxLayout(host), crud.get_course(cid))
+    heads = [l.text() for l in host.findChildren(QLabel)]
+    assert any(t.startswith("Upcoming Exams (1)") for t in heads) and not any(t.startswith("Past Exams") for t in heads)
+
+
+def test_a_date_of_another_year_is_not_cut_off():
+    _qt()
+    from PySide6.QtWidgets import QApplication
+    from qtui.pages.courses_page import Row
+    row = Row("AE 6451 Exam", "Mon, Dec 15, 2025 · 09:00", "Done", "done", "", (), "Not graded", can_grade=True)
+    row.resize(900, 60)
+    row.show()
+    QApplication.processEvents()
+    assert row._date.width() >= row._date.sizeHint().width()
+    assert row._grade_btn.geometry().right() < row._date.geometry().left()
+
+
+def test_the_links_of_every_row_keep_their_own_column():
+    _qt()
+    from PySide6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
+    from qtui.pages.courses_page import HOMEWORK_SLOTS, Row
+    host = QWidget()
+    lay = QVBoxLayout(host)
+    rows = (("HW 10", [("Problem", 1, True), ("Helper", 2, False)]), ("HW 5", [("Problem", 1, True), ("Solution", 3, False), ("Graded", 4, False), ("Helper", 2, False)]),
+            ("HW 7", [("Problem", 1, True), ("Graded", 4, False), ("Helper", 2, False)]))
+    for title, links in rows:
+        lay.addWidget(Row(title, "Mon, Nov 2 \u00b7 23:59", "Done", "done", "", links, "x", slots=HOMEWORK_SLOTS, widest_title="HW 10"))
+    host.resize(1000, 400)
+    host.show()
+    QApplication.processEvents()
+    seen = {}
+    for r in host.findChildren(Row):
+        for b in r.findChildren(QPushButton):
+            if b.text() in HOMEWORK_SLOTS and not b.isHidden():
+                seen.setdefault(b.text(), set()).add(b.mapTo(host, b.rect().topLeft()).x())
+    assert seen and all(len(xs) == 1 for xs in seen.values()), seen                      # each link starts at one x on every row

@@ -677,12 +677,18 @@ def delete_book_quiz_attempts(book_id, part):
     _exec("DELETE FROM quiz_attempts WHERE book_id=? AND part=?", (book_id, part))
 
 
-def clear_quiz_attempts(course_id, book_id=None):
-    """Delete the recorded attempts of a course's quizzes (of one quiz when book_id is given). Only done when the user asks."""
+def clear_quiz_attempts(course_id, book_id=None, part=None):
+    """Delete the recorded attempts of a course's quizzes: all of them, those of one chapter (`book_id`), or those of one quiz of a chapter (`book_id` and `part`: conceptual, speed, guided or
+    closed-book). Saved, unfinished quizzes are not touched. Only done when the user asks."""
     if book_id is None:
         _exec("DELETE FROM quiz_attempts WHERE course_id=?", (course_id,))
-    else:
+    elif part is None:
         _exec("DELETE FROM quiz_attempts WHERE course_id=? AND book_id=?", (course_id, book_id))
+    else:
+        ids = [a["id"] for a in _all("SELECT id, part FROM quiz_attempts WHERE course_id=? AND book_id=?", (course_id, book_id))
+               if (a["part"] if a["part"] in QUIZ_PARTS else "concept") == part]         # an attempt with no part is a conceptual one
+        for i in ids:
+            _exec("DELETE FROM quiz_attempts WHERE id=?", (i,))
 
 
 def quiz_stats(course_id):

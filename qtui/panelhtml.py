@@ -125,7 +125,12 @@ def grade_body(book, open_flags=()):
     links, total = grade_header(book)
     out = ["<h2>Grade Explanation</h2>", f'<div class="row">{links}</div>']
     if total is None:
-        out.append('<div class="cap">Not graded yet.</div>')
+        rec = vd.recorded_grade(book)
+        if rec:                                                          # graded by hand and entered in the app (Add Grade)
+            out.append(f"<h3>{rec[0]:g} / {rec[1]:g} ({rec[0] / rec[1]:.0%})</h3>")
+            out.append('<div class="cap">The grade is the one you entered in the app. The grader\'s comments are on the paper.</div>')
+        else:
+            out.append('<div class="cap">Not graded yet.</div>')
         return "".join(out)
     got, of = data["total"]
     out.append(f"<h3>{_e(total)}</h3>")

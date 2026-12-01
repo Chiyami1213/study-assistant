@@ -270,7 +270,21 @@ class PdfCanvas(QAbstractScrollArea):
             a, b = self._to_box(box, index, x0, y0), self._to_box(box, index, x1, y1)
             r = QRectF(a, b).normalized()
             active = bool(m.get("active"))
-            color = QColor("#1d6cb0" if active else "#5a8fc0")
+            color = QColor(m["color"]) if m.get("color") else QColor("#1d6cb0" if active else "#5a8fc0")
+            if m.get("badge"):                                  # a numbered round badge (the grader's comment)
+                rad = 12 if active else 9
+                p.save()
+                p.setPen(QPen(QColor("#ffffff"), 2 if active else 1.2))
+                p.setBrush(color)
+                p.drawEllipse(r.center(), rad, rad)
+                font = p.font()
+                font.setPixelSize(12 if active else 10)
+                font.setBold(True)
+                p.setFont(font)
+                p.setPen(QColor("#ffffff"))
+                p.drawText(QRectF(r.center().x() - rad, r.center().y() - rad, 2 * rad, 2 * rad), Qt.AlignCenter, str(m.get("label") or ""))
+                p.restore()
+                continue
             if m.get("sentence"):
                 p.fillRect(r, QColor(color.red(), color.green(), color.blue(), 150 if active else 70))
                 continue
@@ -278,7 +292,7 @@ class PdfCanvas(QAbstractScrollArea):
             p.setBrush(QColor(color.red(), color.green(), color.blue(), 38 if active else 14))
             p.drawRoundedRect(r, 4, 4)
             label = str(m.get("label") or "")[:48]
-            if label and active:
+            if label and (active or m.get("chip")):
                 p.setPen(Qt.NoPen)
                 p.setBrush(color)
                 chip = QRectF(r.left(), r.top() - 20, min(260, 14 + 7.2 * len(label)), 18)

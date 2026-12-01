@@ -68,6 +68,10 @@ QPushButton#primary:disabled {{ background: {c['border']}; border-color: {c['bor
 QSpinBox, QDoubleSpinBox, QLineEdit, QComboBox {{ background: {c['input']}; border: 1px solid {c['border']}; border-radius: 8px; padding: 7px 10px; min-height: 22px; }}
 QSpinBox:disabled {{ color: {c['border']}; }}
 QFrame#card {{ background: {c['card']}; border: 1px solid {c['border']}; border-radius: 10px; }}
+QTableWidget {{ background: {c['card']}; alternate-background-color: {c['card']}; border: 1px solid {c['border']}; border-radius: 10px; gridline-color: {c['border']}; }}
+QTableWidget QHeaderView::section, QTableWidget QTableCornerButton::section {{ background: {c['card']}; border: none; border-bottom: 1px solid {c['border']}; border-right: 1px solid {c['border']}; padding: 4px 8px; font-weight: 600; }}
+QTableWidget QHeaderView {{ background: {c['card']}; border: none; }}
+QTableWidget::item {{ padding: 2px 8px; }}
 QTabWidget::pane {{ border: none; border-top: 1px solid {c['border']}; top: -1px; }}
 QTabBar {{ background: transparent; border: none; qproperty-drawBase: 0; }}
 QTabBar::tab {{ background: transparent; border: none; border-bottom: 2px solid transparent; padding: 9px 14px; margin-right: 4px; font-weight: 600; }}

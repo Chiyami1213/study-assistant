@@ -44,8 +44,15 @@ def lost(item_text):
 
 def from_report(path, solution_pages=None):
     """{source, total, problems: [{n, title, score, max, page, solution_page, items: [{text, lost, comment}]}],
-    comments: [{id, text, page, problem}]} from a Gradescope grade report PDF."""
+    comments: [{id, text, page, problem}]} from a Gradescope grade report PDF. The file is closed again whatever happens (on Windows an open PDF cannot be replaced)."""
     doc = pymupdf.open(path)
+    try:
+        return _from_document(doc, solution_pages)
+    finally:
+        doc.close()
+
+
+def _from_document(doc, solution_pages=None):
     first = next(i for i, p in enumerate(doc) if "Question assigned to the following page" in p.get_text())
     text = re.sub(r"[-]", "", "\n".join(doc[i].get_text() for i in range(first)))
     total = re.search(r"([\d.]+) / ([\d.]+) pts", text)

@@ -57,7 +57,8 @@ Rules:
 2. **One card per problem**: `<section class="card" id="p1">`, `id="p2"`, ... with the number exactly as in the grade report. A click on a card shows that page of the graded paper and marks the place.
 3. **The scoreboard tiles and the table-of-contents links** point to the cards: `href="#p1"`, `href="#p2"`, ...
 4. **Each grader comment** is one element with class `gc` that contains a numbered badge: `<div class="gc"><span class="badge">3</span> ...</div>`. The number is the number of that comment in the grade report (the Gradescope report), counted in the report's own order. A click on the comment shows its place on the graded paper. Keep problem numbers and comment numbers the same as the report's; do not renumber.
-5. Links to my notes and sibling pages (see **Links**).
+5. **Where things are on the graded paper** (needed when the graded paper is not a Gradescope copy: a scan the grader marked by hand, or a paper with only a total): give each card `data-page="<page of the graded PDF on which the problem starts>"` (page 1 is the first page of the PDF), for example `<section class="card" id="p2" data-page="4">`. Any element inside a card that points at one place on the paper (a `gc` comment, a `part`, a row of the score table, a line of "why points were lost") may carry its own `data-page` and `data-y` (how far down that page the place is, from 0 at the top to 100 at the bottom) and, for a grader's mark, `data-x` (0 at the left edge to 100 at the right). My app draws these on the paper and shows the place when I click it. An extra credit problem is a card with `id="ec"`.
+6. Links to my notes and sibling pages (see **Links**).
 
 ## Exam Grade Explanation
 

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHB
 from core import crud, settings
 from library import coursedata as cd
 from library import photos, syllabus
-from qtui.course_dialogs import AddCourseDialog, AddLinkDialog, EditCourseDialog
+from qtui.course_dialogs import AddCourseDialog, AddLinkDialog, EditCourseDialog, GradeDialog
 from qtui.course_editors import EquationSheets, MergeDialog, OutlineDialog, SyllabusAddDialog, SyllabusEditDialog, auto_build
 from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
@@ -193,27 +193,46 @@ class Banner(PhotoCard):
             lay.addWidget(_white(meta, "font-size: 14px;"))
 
 
+HOMEWORK_SLOTS = ["Problem", "Solution", "Graded", "Helper"]
+EXAM_SLOTS = ["Exam", "Solution", "Graded", "Preparation", "Reflection", "Statistics"]
+
+
 class Row(QFrame):
     """A line of a list: the title (with the files that belong to it as links), the date, a status and the grade."""
     open_book = Signal(int)
     open_alone = Signal(int)                                           # a link that shows the file by itself, with nothing beside it
 
-    def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub=""):
+    grade_requested = Signal()                                         # the Add Grade / Edit Grade button
+
+    def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub="", can_grade=False, slots=None, widest_title=None, widest_when=None):
+        """`slots`: the names of the links a list has in their order (Problem, Solution, Graded, Helper ...): every link keeps its own column, and a row without one leaves its place empty, so the links of
+        all the rows line up. `widest_title`: the longest title of the list (the titles take the same width)."""
         super().__init__()
+        self._widest, self._widest_when = widest_title, widest_when
         self.setObjectName("listrow")                                  # rows of one list join into one bordered box (see CoursesPage._group_rows)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(16, 10, 16, 10)
+        lay.setSpacing(16)                                             # the same gap between the grade button, the date and the status
         col = QVBoxLayout()
         col.setSpacing(2)
         head = QHBoxLayout()
         name = QLabel(f"<b>{title}</b>")
+        self._name = name
         head.addWidget(name)
-        for label, book_id, *alone in links:
+        have = {label: (book_id, bool(alone and alone[0])) for label, book_id, *alone in links}
+        order = list(slots or []) + [label for label, *_ in links if label not in (slots or [])]
+        for label in order:
             b = QPushButton(label)
             b.setCursor(Qt.PointingHandCursor)
             b.setFlat(True)
             b.setStyleSheet("QPushButton { border: none; color: #4c8dff; padding: 0 6px; background: transparent; } QPushButton:hover { text-decoration: underline; }")
-            b.clicked.connect(lambda _=False, i=book_id, a=bool(alone and alone[0]): (self.open_alone if a else self.open_book).emit(i))
+            if label in have:
+                b.clicked.connect(lambda _=False, i=have[label][0], a=have[label][1]: (self.open_alone if a else self.open_book).emit(i))
+            else:                                                      # this row has no such link: its place stays empty
+                policy = b.sizePolicy()
+                policy.setRetainSizeWhenHidden(True)
+                b.setSizePolicy(policy)
+                b.hide()
             head.addWidget(b)
         head.addStretch(1)
         col.addLayout(head)
@@ -224,12 +243,67 @@ class Row(QFrame):
                 lab.setWordWrap(True)
                 col.addWidget(lab)
         lay.addLayout(col, 1)
+        if can_grade:
+            graded = bool(grade) and grade != "Not graded"
+            btn = QPushButton("Edit Grade" if graded else "Add Grade")
+            btn.setToolTip("change the score of this one" if graded else "type the score you got for this one")
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.clicked.connect(self.grade_requested.emit)
+            self._grade_btn = btn
+            lay.addWidget(btn)
         if when:
-            lay.addWidget(QLabel(when))
+            date = QLabel(when)
+            date.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            self._date = date
+            lay.addWidget(date)
         if status:
             pill = QLabel(status)
-            pill.setStyleSheet(f"border: 1px solid {STATUS_COLORS.get(css, '#6b7280')}; color: {STATUS_COLORS.get(css, '#6b7280')}; border-radius: 10px; padding: 1px 10px; font-size: 12px;")
+            pill.setAlignment(Qt.AlignCenter)
+            self._pill = pill
+            pill.setStyleSheet(f"border: 1px solid {STATUS_COLORS.get(css, '#6b7280')}; color: {STATUS_COLORS.get(css, '#6b7280')}; border-radius: 10px; padding: 4px 12px;")
             lay.addWidget(pill)
+
+
+    _grade_btn = _date = _pill = None
+
+    def showEvent(self, e):
+        """The button, the date and the status get the same width on every row, so they line up. Measured here, when the fonts and paddings of the app's style are known."""
+        super().showEvent(e)
+        if self._widest:                                              # every title of the list as wide as the longest, so the links start in the same place
+            text, width = self._name.text(), 0
+            self._name.ensurePolished()
+            for t in ([self._widest] if isinstance(self._widest, str) else self._widest):
+                self._name.setText(f"<b>{t}</b>")
+                width = max(width, self._name.sizeHint().width())
+            self._name.setText(text)
+            self._name.setMinimumWidth(width + 8)
+        if self._grade_btn is not None:
+            b, text, width = self._grade_btn, self._grade_btn.text(), 0
+            b.ensurePolished()
+            for t in ("Edit Grade", "Add Grade"):
+                b.setText(t)
+                width = max(width, b.sizeHint().width())
+            b.setText(text)
+            b.setFixedWidth(width + 4)
+        for lab, wide in ((self._date, self._widest_when or ["Wed, Sep 30 · 11:59 PM"]), (self._pill, ["Upcoming"])):
+            if lab is not None:
+                text, width = lab.text(), 0
+                lab.ensurePolished()
+                for t in ([wide] if isinstance(wide, str) else wide):          # the widest text of the list, measured in pixels (not by its letters)
+                    lab.setText(t)
+                    width = max(width, lab.sizeHint().width())
+                lab.setText(text)
+                lab.setFixedWidth(max(width, lab.sizeHint().width()) + 4)
+
+
+def _fit_table(table):
+    """A table as tall as its rows, so all of it shows and nothing scrolls (the rows are as high as their text and padding need)."""
+    table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    table.ensurePolished()
+    table.resizeRowsToContents()
+    rows = sum(table.rowHeight(r) for r in range(table.rowCount()))
+    table.setFixedHeight(table.horizontalHeader().height() + rows + 2 * table.frameWidth() + 2)
 
 
 def _grade_text(item):
@@ -509,6 +583,17 @@ class CoursesPage(QWidget):
         r.open_alone.connect(self.open_book_alone)
         return r
 
+    def _grade_row(self, kind, item, *args, **kw):
+        """A homework or exam row with its Add Grade / Edit Grade button."""
+        r = self._row(*args, can_grade=True, **kw)
+        r.grade_requested.connect(lambda: self._edit_grade(kind, item))
+        return r
+
+    def _edit_grade(self, kind, item):
+        if GradeDialog(kind, item, self.window()).exec():
+            self.changed.emit()
+            self.refresh_current_tab()
+
     # ---- Overview
     def _goals(self, lay, data, homework, events, assumed):
         """What the work still to come must average to finish with an A or a B (the cutoffs of the syllabus)."""
@@ -544,7 +629,7 @@ class CoursesPage(QWidget):
             for c, text in enumerate(row):
                 table.setItem(r, c, QTableWidgetItem(text))
         table.horizontalHeader().setFixedHeight(52)
-        table.setFixedHeight(56 + 30 * len(rows))
+        _fit_table(table)
         lay.addWidget(table)
         note = QLabel(f"Still to come: {left_hw} homework, {left_ex} exam{'' if left_ex == 1 else 's'}, and any other part of the grade not yet graded. Each remaining item counts the same within its part."
                       + (" The syllabus lists no cutoffs, so 90 / 80 is assumed." if assumed else ""))
@@ -643,7 +728,7 @@ class CoursesPage(QWidget):
                         sw.fill(pie.slice_color(i))
                         item.setIcon(QIcon(sw))
                     t.setItem(i, c, item)
-            t.setFixedHeight(34 + 30 * len(data["rows"]))
+            _fit_table(t)
             right.addWidget(t)
             right.addStretch(1)
         lay.addWidget(self._h("Syllabus"))
@@ -725,22 +810,29 @@ class CoursesPage(QWidget):
         finished = crud.course_status(course) == "Completed"
         upcoming, not_graded, past = cd.homework_groups(homework, today, finished)
 
-        def row(h):
+        widest = [h["title"] for h in homework]
+        widest_when = [cd._when(h["due_date"], h.get("due_time")) for h in homework]
+
+        def row(h, can_grade=True):
             status, css = cd._homework_status(h, today)
             links = []
-            for label, kind, opens, alone in (("Problem", "Homework", "Homework", True), ("Solution", "Homework Solution", None, False), ("Graded", "Graded Homework", "Graded Homework", True),
-                                              ("Helper", "Homework Helper", "Homework", False), ("Grade Explanation", "Grade Explanation", "Graded Homework", False)):
+            for label, kind, opens, alone in (("Problem", "Homework", "Homework", True), ("Solution", "Homework Solution", None, False), ("Graded", "Graded Homework", "Graded Homework", False),
+                                              ("Helper", "Homework Helper", "Homework", False)):
                 b = cd._homework_book(course["id"], h["title"], kind)
+                if not b and kind == "Graded Homework":
+                    b = cd._homework_book(course["id"], h["title"], "Grade Explanation")          # Graded: the graded paper beside the grade explanation (the paper as handed in when there is no graded one)
                 if not b:
                     continue
                 target = b if opens is None else (cd._homework_book(course["id"], h["title"], opens) or b)       # a helper opens the problem file with the helper beside it
                 links.append((label, target["id"], alone))
-            return self._row(h["title"], cd._when(h["due_date"], h.get("due_time")), status, css, (h.get("problem_md") or "").strip(), links, _grade_text(h))
+            args = (h["title"], cd._when(h["due_date"], h.get("due_time")), status, css, (h.get("problem_md") or "").strip(), links, _grade_text(h))
+            opts = dict(slots=HOMEWORK_SLOTS, widest_title=widest, widest_when=widest_when)                      # every link in its own column
+            return self._grade_row("homework", h, *args, **opts) if can_grade else self._row(*args, **opts)
 
         if not finished:
             lay.addWidget(self._h(f"Upcoming Homework ({len(upcoming)})"))
             for h in upcoming:
-                lay.addWidget(row(h))
+                lay.addWidget(row(h, can_grade=bool(h.get("score") is not None)))          # not due yet: only a grade it already has can be changed
             if not upcoming:
                 lay.addWidget(QLabel("Nothing due."))
         if not_graded:                                                         # handed in, waiting for a grade
@@ -760,6 +852,9 @@ class CoursesPage(QWidget):
         upcoming = [] if finished else [e for e in exams if e["date"] >= today and not e.get("done")]
         past = list(exams) if finished else [e for e in exams if e["date"] < today or e.get("done")]
 
+        widest = [e["title"] for e in exams]
+        widest_when = [cd._when(e["date"], e.get("time")) for e in exams]
+
         def row(e, done):
             links = []
             for label, kind, word in (("Exam", "Exam", None), ("Solution", "Exam Solution", None), ("Graded", "Graded Exam", None), ("Preparation", "Exam Preparation", None),
@@ -767,9 +862,13 @@ class CoursesPage(QWidget):
                 if word and not done:
                     continue
                 b = cd._exam_book(course["id"], e["title"], kind, word)
+                if not b and kind == "Graded Exam":
+                    b = cd._exam_book(course["id"], e["title"], "Exam Grade Explanation", None)
                 if b:
                     links.append((label, b["id"]))
-            return self._row(e["title"], cd._when(e["date"], e.get("time")), "Done" if done else "Upcoming", "done" if done else "open", f"Covers {e['covers']}" if e.get("covers") else "", links, _grade_text(e))
+            args = (e["title"], cd._when(e["date"], e.get("time")), "Done" if done else "Upcoming", "done" if done else "open", f"Covers {e['covers']}" if e.get("covers") else "", links, _grade_text(e))
+            opts = dict(slots=EXAM_SLOTS, widest_title=widest, widest_when=widest_when)
+            return self._grade_row("exam", e, *args, **opts) if done or e.get("score") is not None else self._row(*args, **opts)
 
         if not exams:
             lay.addWidget(self._h("Exams"))
@@ -781,11 +880,10 @@ class CoursesPage(QWidget):
                     lay.addWidget(row(e, False))
                 if not upcoming:
                     lay.addWidget(QLabel("No exams left this term."))
-            lay.addWidget(self._h(f"Past Exams ({len(past)})"))
-            for e in reversed(past):
-                lay.addWidget(row(e, True))
-            if not past:
-                lay.addWidget(QLabel("None yet."))
+            if past:                                                           # no exam has happened yet (a course with only a final ahead): no empty Past Exams heading
+                lay.addWidget(self._h(f"Past Exams ({len(past)})"))
+                for e in reversed(past):
+                    lay.addWidget(row(e, True))
         practice = [b for b in crud.list_books() if b["kind"] == "Practice Exam" and course["id"] in b["course_ids"] and crud.in_part(b["title"], course.get("part"))]
         if practice:
             lay.addWidget(self._h(f"Practice Exams ({len(practice)})"))

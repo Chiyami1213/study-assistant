@@ -1,5 +1,5 @@
 """The menu on the left: a rail of icons that opens to the full menu when the mouse is over it. Courses has its list below it (Active, Self-Study, Completed) beside thin grey lines."""
-from PySide6.QtCore import Property, QEasingCurve, QPropertyAnimation, QSize, Qt, Signal
+from PySide6.QtCore import Property, QEasingCurve, QEvent, QPropertyAnimation, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
@@ -27,6 +27,8 @@ class CourseList(QWidget):
         self.lay.setSpacing(0)
         self.spans = []                                   # (first row, last row) of each section, for its line
         self.course_buttons = {}
+        self.sections = {}
+        self.hover_opened = set()                         # the sections the mouse opened (they close again when it leaves the menu; a click keeps one open)
 
     def fill(self, current_course, page):
         while self.lay.count():
@@ -37,6 +39,7 @@ class CourseList(QWidget):
                 w.setParent(None)
                 w.deleteLater()
         self.spans, self.course_buttons, self.sections = [], {}, {}
+        self.hover_opened = set()
         collapsed = set(settings.get_collapsed())
         for status in SECTIONS:
             items = crud.courses_by_status(status)
@@ -48,6 +51,8 @@ class CourseList(QWidget):
             head.setToolTip("click to fold or unfold this list")
             head.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
             head.clicked.connect(lambda _=False, s=status: self._on_section(s))
+            head.setProperty("section", status)
+            head.installEventFilter(self)                          # the mouse on the name opens a folded list
             arrow = QPushButton()                                  # the arrow beside the name: > while the list is folded, v while it is open
             arrow.setObjectName("navarrow")
             arrow.setCursor(Qt.PointingHandCursor)
@@ -56,6 +61,8 @@ class CourseList(QWidget):
             arrow.setIcon(icons.icon("chev_right" if status in collapsed else "chev_down", SIDEBAR["muted"], 16))
             arrow.setIconSize(QSize(16, 16))
             arrow.clicked.connect(lambda _=False, s=status: self._on_section(s))
+            arrow.setProperty("section", status)
+            arrow.installEventFilter(self)
             row = QWidget()
             row.setFixedHeight(32)
             h = QHBoxLayout(row); h.setContentsMargins(47, 0, 8, 0); h.setSpacing(0)
@@ -89,6 +96,25 @@ class CourseList(QWidget):
             if rows:
                 self.spans.append((body, rows[0], rows[-1]))
         self.updateGeometry()
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Enter and obj.property("section"):
+            self.hover_open(obj.property("section"))
+        return super().eventFilter(obj, event)
+
+    def hover_open(self, status):
+        """The mouse is on the name of a folded section: its courses slide open (only while the mouse stays in the menu; the saved fold state is not changed)."""
+        if status in set(settings.get_collapsed()) and status not in self.hover_opened and status in self.sections:
+            self.hover_opened.add(status)
+            self.toggle(status, True)
+
+    def release_hover(self):
+        """The mouse left the menu: the sections it opened fold again, unless a click has kept them open since."""
+        folded = set(settings.get_collapsed())
+        for status in self.hover_opened:
+            if status in folded:
+                self.toggle(status, False)
+        self.hover_opened = set()
 
     def toggle(self, status, opened):
         """Fold or unfold one section: its arrow turns and its courses slide shut or open (the line beside them follows)."""
@@ -129,6 +155,7 @@ class Sidebar(QFrame):
         self._anim.setDuration(160)
         self._anim.setEasingCurve(QEasingCurve.OutCubic)
         self.page, self.course = "Home", None
+        self.hover_courses = False                     # the mouse is on Courses: its list is open whatever page is shown
         self.inner = QWidget(self)
         outer = QVBoxLayout(self.inner)
         outer.setContentsMargins(10, 18, 10, 14)
@@ -160,6 +187,7 @@ class Sidebar(QFrame):
         self.setProperty("rail", True)
         for b in self.buttons.values():                        # the closed rail: a button is as wide as its icon box (the outline of the current page closes around it)
             b.setMaximumWidth(RAIL_W - 20)
+            b.installEventFilter(self)                         # the mouse on Courses opens its list, on any other item closes it again
         self.courses.hide()
 
     # ---- the width of the rail (grows while the mouse is over the menu) ----
@@ -176,7 +204,7 @@ class Sidebar(QFrame):
         if bool(self.property("rail")) == rail:
             return
         self.setProperty("rail", rail)
-        self.courses.setVisible(self.page == "Courses" and not rail)               # the list of courses is only in the open menu
+        self.courses.setVisible(self._courses_wanted() and not rail)               # the list of courses is only in the open menu
         for name, b in self.buttons.items():                     # the closed rail: a button is just as wide as its icon box, so the outline of the current page closes around it
             b.setMaximumWidth(RAIL_W - 20 if rail else 16777215)
         for w in [self] + self.findChildren(QWidget):
@@ -195,8 +223,31 @@ class Sidebar(QFrame):
         super().enterEvent(e)
 
     def leaveEvent(self, e):
+        self.hover_courses = False
+        self.courses.release_hover()
         self._slide(RAIL_W)
         super().leaveEvent(e)
+
+    def _courses_wanted(self):
+        """The list of courses is shown on the Courses page, and while the mouse is on Courses."""
+        return self.page == "Courses" or self.hover_courses
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Enter and obj in self.buttons.values():
+            self._hover(obj is self.buttons["Courses"])
+        return super().eventFilter(obj, event)
+
+    def _hover(self, on_courses):
+        """The mouse came onto an item of the menu: Courses opens its list (it slides open), any other item closes a list that only the mouse had opened."""
+        self.hover_courses = on_courses
+        if self.property("rail"):
+            return                                        # the menu is still opening: `_set_rail` shows the list when it is open
+        if self._courses_wanted():
+            if self.courses.isHidden():
+                self.courses.fill(self.course, self.page)
+                anim.slide(self.courses, True)
+        elif not self.courses.isHidden():
+            anim.slide(self.courses, False)
 
     def resizeEvent(self, e):
         self.inner.setGeometry(0, 0, MENU_W, self.height())
@@ -236,6 +287,6 @@ class Sidebar(QFrame):
         for name, b in self.buttons.items():
             b.setProperty("current", name == page)
             _repolish(b)
-        self.courses.setVisible(page == "Courses" and not self.property("rail"))
-        if page == "Courses":
+        self.courses.setVisible(self._courses_wanted() and not self.property("rail"))
+        if page == "Courses" or not self.courses.isHidden():
             self.courses.fill(course_id, page)

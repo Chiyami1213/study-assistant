@@ -64,6 +64,14 @@ class ViewerPage(QWidget):
         self.total.setStyleSheet("font-size: 20px; font-weight: 700; background: transparent;")
         hl.addWidget(self.total)
         hl.addStretch(1)
+        self.place_hint = QLabel()                                           # a paper with no grade report: what to do when the place of the picked problem is not known
+        self.place_hint.setObjectName("muted")
+        hl.addWidget(self.place_hint)
+        self.place_btn = QPushButton("Set Place on Paper")
+        self.place_btn.setToolTip("click a problem or a comment in the page on the right, scroll the paper to the page it is on, then press this: the app remembers the place")
+        self.place_btn.clicked.connect(self._set_place)
+        self.place_btn.hide()
+        hl.addWidget(self.place_btn)
         rl.addWidget(self.head)
         self.web = NoteView()
         self.web.bridge.message.connect(self.on_message)
@@ -77,10 +85,13 @@ class ViewerPage(QWidget):
         self.colors = colors
 
     # ---------------------------------------------------------------- showing a file
-    def show_book(self, book, page=None, goto=None, alone=False):
-        """`alone`: a paper is shown without its helper or grade explanation beside it."""
+    def show_book(self, book, page=None, goto=None, alone=False, explanation=None):
+        """`alone`: a paper is shown without its helper or grade explanation beside it. `explanation`: the written grade explanation that goes beside this paper (set when a grade explanation
+        was opened: it is shown with the graded paper, or with the paper as it was handed in when there is no graded one)."""
         self.book, self.sel, self.panel_book, self.open_flags = book, None, None, set()
-        self.title.setText(book["title"])
+        self.page_places = {}
+        self.places = {}                                                     # what a written grade explanation says about a paper with no grade report: {key: (page, y, x)}
+        self.title.setText(book["title"] + (" (As Handed In)" if explanation is not None and book["kind"] in ("Homework", "Exam") else ""))
         self.message.hide()
         self.head.hide()
         path = data_path(book["pdf_path"])
@@ -88,6 +99,10 @@ class ViewerPage(QWidget):
             self._only_message("The stored file is missing.")
             return
         if path.suffix.lower() in (".html", ".htm"):
+            paper = vd.graded_paper(book) if book["kind"] in vd.EXPLANATIONS and not alone else None
+            if paper is not None:                                            # a grade explanation: the graded paper (or the paper as handed in) on the left, the page on the right
+                self.show_book(paper, page, goto, explanation=book)
+                return
             self.mode = "html"
             self.pdf.hide()
             self.split.widget(1).show()
@@ -97,12 +112,13 @@ class ViewerPage(QWidget):
         helper = grade = None
         if alone:
             self.mode = "paper"
-        elif kind in ("Homework", "Exam", "Practice Exam") and book["course_ids"]:
+        elif explanation is None and kind in ("Homework", "Exam", "Practice Exam") and book["course_ids"]:
             helper = vd.sibling(book, ("Homework Helper",) if kind == "Homework" else ("Exam Helper",))
             self.mode = "helper_written" if helper else "helper_auto"
-        elif kind in ("Graded Homework", "Graded Exam"):
-            grade = vd.sibling(book, ("Grade Explanation",) if kind == "Graded Homework" else ("Exam Grade Explanation",))
-            if gradereport.load(book["id"]) is None:                         # a Gradescope graded copy carries its own report: read it once
+        elif explanation is not None or kind in ("Graded Homework", "Graded Exam"):
+            graded = kind in ("Graded Homework", "Graded Exam")
+            grade = explanation or vd.sibling(book, ("Grade Explanation",) if kind == "Graded Homework" else ("Exam Grade Explanation",))
+            if graded and gradereport.load(book["id"]) is None:              # a Gradescope graded copy carries its own report: read it once
                 try:
                     gradereport.read_into(book["id"], path)
                 except Exception:
@@ -112,6 +128,16 @@ class ViewerPage(QWidget):
             self.mode = "paper"
         self.pdf.show()
         self.pdf.open(book, page or 1)
+        self.place_btn.hide()
+        self.place_hint.setText("")
+        if kind in ("Graded Homework", "Graded Exam") and not alone:
+            if self._has_report():
+                self.pdf.set_marks(vd.grade_marks(book, path), show=False)   # the grader's marks (the score of each problem, the numbered comments) are on the paper from the start
+            else:                                                            # a scan the grader marked: the places the student set by hand (the written page adds its own when it loads)
+                self.places = vd.stored_places(book["id"])
+                self.pdf.set_marks(vd.place_marks(path, self.places), show=False)
+                self.place_btn.setVisible(self.mode == "grade_written")
+                self.place_btn.setEnabled(False)
         side = self.mode != "paper"
         self.split.widget(1).setVisible(side)
         if self.mode == "helper_written":
@@ -123,7 +149,7 @@ class ViewerPage(QWidget):
             self.panel_book = grade
             self._grade_header()
             data = gradereport.load(book["id"])
-            self._load_written(grade, marks=bool(data and data.get("total")))
+            self._load_written(grade, marks=True)                           # a click marks the paper: from its grade report, from the places the page names, or by the text of the paper
         elif self.mode == "grade_auto":
             self._load_panel(panelhtml.grade_body(book, self.open_flags))
         if side:
@@ -152,13 +178,17 @@ class ViewerPage(QWidget):
             w = self.head_buttons.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        problem, solution = (vd.sibling(self.book, k) for k in (("Exam",) if self.book["kind"] == "Graded Exam" else ("Homework",), ("Exam Solution",) if self.book["kind"] == "Graded Exam" else ("Homework Solution",)))
-        for label, target in (("Open Exam" if self.book["kind"] == "Graded Exam" else "Open Homework", problem), ("Open Solution", solution)):
+        exam = self.book["kind"] in ("Graded Exam", "Exam")
+        problem, solution = (vd.sibling(self.book, k) for k in (("Exam",) if exam else ("Homework",), ("Exam Solution",) if exam else ("Homework Solution",)))
+        for label, target in (("Open Exam" if exam else "Open Homework", problem), ("Open Solution", solution)):
             if target:
                 b = QPushButton(label)
                 b.clicked.connect(lambda _=False, t=target: self.open_requested.emit(t["id"], 1, None))
                 self.head_buttons.addWidget(b)
         _links, total = panelhtml.grade_header(self.book)
+        if total is None:                                                    # no report with the paper: the grade typed in the app
+            rec = vd.recorded_grade(self.book)
+            total = f"{rec[0]:g} / {rec[1]:g} ({rec[0] / rec[1]:.0%})" if rec else None
         self.total.setText(total or "Not graded yet.")
         self.head.show()
 
@@ -191,13 +221,57 @@ class ViewerPage(QWidget):
         elif action == "select":
             sel, _, page = rest.partition(":")
             self.select(sel, int(page) if page.isdigit() and int(page) else None)
-        elif action == "mark" and re.fullmatch(r"[pc]\d+[a-z]?", rest):      # a problem, a part or a comment of the written page
-            self._mark(rest)
+        elif action == "places":                                              # a written grade explanation names the places on the graded paper (a paper with no grade report)
+            self._places(rest)
+        elif action == "mark" and re.fullmatch(r"(?:[pc]\d+[a-z]?|ec)(?:@[\d.,]+)?", rest):      # a problem, a part or a comment of the written page ("ec": its extra credit), with its place if the page names it
+            key, _, at = rest.partition("@")
+            place = vd.parse_place("@" + at) if at else None
+            self._mark(key, place[1:] if place else None)
 
-    def _mark(self, rest):
+    def _has_report(self):
+        data = gradereport.load(self.book["id"]) or {}
+        return bool(data.get("problems") or data.get("comments"))
+
+    def _places(self, text):
+        """The places the written page names: drawn on a graded paper that has no grade report of its own (a report is exact, so it wins)."""
+        if self.book["kind"] not in ("Graded Homework", "Graded Exam") or self._has_report():
+            return
+        self.page_places = vd.parse_places(text)
+        self.places = {**self.page_places, **vd.stored_places(self.book["id"])}        # a place the student set by hand corrects the page's
+        self.pdf.set_marks(vd.place_marks(data_path(self.book["pdf_path"]), self.places, self.sel), show=False)
+
+    def _set_place(self):
+        """The picked problem or comment is on the page of the paper that is showing: remembered with the paper's grade data."""
+        if not self.sel or self.book is None:
+            return
+        page = self.pdf.canvas.current + 1
+        vd.save_place(self.book["id"], self.sel, page)
+        self.places[self.sel] = (page, None, None)
+        self.place_hint.setText(f"Saved: page {page}")
+        self.pdf.set_marks(vd.place_marks(data_path(self.book["pdf_path"]), self.places, self.sel), show=False)
+
+    def _mark(self, rest, place=None):
         book = self.book
+        if book["kind"] in ("Graded Homework", "Graded Exam") and not self._has_report():       # a scan the grader marked: the places come from the written page
+            if place is not None and tuple(place) == getattr(self, "page_places", {}).get(rest):
+                place = None                                                  # the card's own place: the one in `places` (the student may have corrected it) is used
+            known = self.places.get(rest) or place
+            self.sel = rest
+            self.place_btn.setEnabled(True)
+            self.place_hint.setText("" if known else "Not placed yet: scroll the paper to it, then")
+            if known:
+                self.pdf.go(known[0] if place is None else place[0])
+                self.pdf.set_marks(vd.place_marks(data_path(book["pdf_path"]), self.places, rest, place), show=False)
+            else:                                                             # the page names no place: the heading of the problem, if the paper has text to find it by
+                self.select(rest if rest != "ec" else None, None) if rest[0] == "p" else None
+            return
         if book["kind"] in ("Graded Homework", "Graded Exam"):
             data = gradereport.load(book["id"]) or {}
+            if rest == "ec":                                                  # the extra credit card: the report's problem of that name (or the one worth 0 points)
+                extra = next((x for x in data.get("problems") or [] if re.search(r"extra credit|EC", x.get("title") or "", re.I) or x.get("max") == 0), None)
+                if extra is None:
+                    return
+                rest = f"p{extra['n']}"
             if rest[0] == "c":
                 page = next((c.get("page") for c in data.get("comments") or [] if c["id"] == int(rest[1:])), None)
                 if not any(c["id"] == int(rest[1:]) for c in data.get("comments") or []):
@@ -215,8 +289,10 @@ class ViewerPage(QWidget):
         book = self.book
         self.sel = sel
         path = data_path(book["pdf_path"])
-        if book["kind"] in ("Graded Homework", "Graded Exam"):
+        if book["kind"] in ("Graded Homework", "Graded Exam") and self._has_report():
             marks = vd.grade_marks(book, path, sel)
+            if page:
+                page += vd.report_offset(path)                               # the pages of the grade report count from the student's first page, the report pages come before it
         else:
             marks = vd.problem_marks(book, path, sel)
         if page:

@@ -2,10 +2,10 @@
 from pathlib import Path
 
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout)
 
 from core import crud
-from library import photos
+from library import coursedata, photos
 
 NEW_CATEGORY = "New Category…"
 
@@ -198,4 +198,77 @@ class AddLinkDialog(QDialog):
 
     def _save(self):
         crud.add_link(self.course_id, self.title.text(), self.url.text())
+        self.accept()
+
+
+class GradeDialog(QDialog):
+    """The grade of one homework or exam: the score, what it was out of and the grader's comments. `kind` is "homework" or "exam"; `item` is its row (id, title, score, points, grade_note).
+    Save writes it (an empty score clears the grade)."""
+
+    def __init__(self, kind, item, parent=None):
+        super().__init__(parent)
+        self.kind, self.item = kind, item
+        self.setWindowTitle("Edit Grade" if item.get("score") is not None else "Add Grade")
+        self.setMinimumWidth(440)
+        lay = QVBoxLayout(self)
+        title = QLabel(f"<b>{item['title']}</b>")
+        lay.addWidget(title)
+        form = QFormLayout()
+        n = lambda x: "" if x is None else f"{x:g}"
+        self.score = QLineEdit(n(item.get("score")))
+        self.score.setPlaceholderText("48.6")
+        self.points = QLineEdit(n(item.get("points")) or "100")
+        self.points.setPlaceholderText("100")
+        self.note = QPlainTextEdit(item.get("grade_note") or "")
+        self.note.setPlaceholderText("Comments from the grader, a late penalty ...")
+        self.note.setFixedHeight(80)
+        row = QHBoxLayout()
+        row.addWidget(self.score, 1)
+        row.addWidget(QLabel("out of"))
+        row.addWidget(self.points, 1)
+        form.addRow("Score", row)
+        form.addRow("Notes (Optional)", self.note)
+        lay.addLayout(form)
+        self.hint = QLabel(" ")
+        self.hint.setObjectName("muted")
+        self.hint.setWordWrap(True)
+        lay.addWidget(self.hint)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        self.clear_btn = self.buttons.addButton("Clear Grade", QDialogButtonBox.DestructiveRole)
+        self.clear_btn.setEnabled(item.get("score") is not None)
+        self.clear_btn.setToolTip("takes the grade away again (the homework or exam is listed as not graded)")
+        self.clear_btn.clicked.connect(self._clear)
+        self.buttons.accepted.connect(self._save)
+        self.buttons.rejected.connect(self.reject)
+        lay.addWidget(self.buttons)
+        self.score.textChanged.connect(self._check)
+        self.points.textChanged.connect(self._check)
+        self._check()
+
+    def _parsed(self):
+        return coursedata.parse_grade(self.score.text(), self.points.text())
+
+    def _check(self, *_):
+        try:
+            score, points = self._parsed()
+        except ValueError as e:
+            self.hint.setText(str(e))
+            self.buttons.button(QDialogButtonBox.Save).setEnabled(False)
+            return
+        self.hint.setText(f"{score / points:.1%}" if score is not None else "An empty score means not graded.")
+        self.buttons.button(QDialogButtonBox.Save).setEnabled(True)
+
+    def _write(self, score, points, note):
+        if self.kind == "exam":
+            crud.set_event_grade(self.item["id"], score, points, note)
+        else:
+            crud.set_homework_grade(self.item["id"], score, points, note)
+
+    def _save(self):
+        score, points = self._parsed()
+        self._write(score, points, self.note.toPlainText())
+        self.accept()
+
+    def _clear(self):
+        self._write(None, None, None)
         self.accept()

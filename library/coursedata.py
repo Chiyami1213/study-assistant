@@ -114,6 +114,28 @@ def homework_groups(homework, today, finished=False):
     return upcoming, not_graded, past
 
 
+def parse_grade(score_text, points_text):
+    """(score, points) from what the student typed in the grade window. An empty score clears the grade: (None, None). Raises ValueError with the sentence the window shows."""
+    def number(text, what):
+        try:
+            value = float(str(text).strip().replace(",", "."))
+        except ValueError:
+            raise ValueError(f"{what} must be a number.") from None
+        if value != value or value in (float("inf"), float("-inf")):
+            raise ValueError(f"{what} must be a number.")
+        return value
+
+    if not str(score_text or "").strip():
+        return None, None
+    score = number(score_text, "The score")
+    if score < 0:
+        raise ValueError("The score cannot be below 0.")
+    points = number(points_text if str(points_text or "").strip() else "100", "The total")
+    if points <= 0:
+        raise ValueError("The total must be above 0.")
+    return score, points
+
+
 def _homework_items(course):
     return sorted((h for h in crud.list_homework(course["id"]) if crud.in_part(h["title"], course.get("part"))),
                   key=lambda h: (h["due_date"] or "9999-12-31", crud._natural_key(h["title"])))

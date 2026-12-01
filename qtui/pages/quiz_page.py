@@ -9,7 +9,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 from core import crud, settings
-from qtui import quizhtml
+from qtui import icons, quizhtml
 from qtui.flow import FlowLayout
 from qtui.pages.courses_page import PhotoCard, _white
 from qtui.widgets import Segmented
@@ -118,9 +118,16 @@ class QuizPage(QWidget):
         self.all_btn.clicked.connect(self.show_home)
         top.addWidget(self.all_btn)
         top.addWidget(self.courses)
+        self.clear_all = QPushButton(" Clear Attempt History")                # the top right of the list of quizzes: every recorded attempt of the course
+        self.clear_all.setIcon(icons.icon("trash", icons.text_color(), 18))
+        self.clear_all.setToolTip("deletes every recorded attempt of every quiz of this course; saved unfinished quizzes are kept")
+        self.clear_all.clicked.connect(lambda: self.clear_history(None))
+        self.clear_all.hide()
+        top.addWidget(self.clear_all)
         root.addLayout(top)
         self.stack = QStackedWidget()
         root.addWidget(self.stack, 1)
+        self.stack.currentChanged.connect(self._show_clear_all)
         # the main page: a tile for each course that has quizzes
         self.at_home = True
         self.home_scroll = QScrollArea()
@@ -328,11 +335,8 @@ class QuizPage(QWidget):
         stats = crud.quiz_stats(self.course["id"])
         for c in chapters:
             self.llay.addWidget(self._chapter_card(c, stats.get(c["book"]["id"])))
-        if stats:
-            clear = QPushButton("Clear Attempt History")
-            clear.setFixedWidth(200)
-            clear.clicked.connect(lambda: self.clear_history(None))
-            self.llay.addWidget(clear)
+        self._has_attempts = bool(stats)
+        self._show_clear_all()
         self.llay.addStretch(1)
 
     def _chapter_card(self, c, s):
@@ -376,7 +380,18 @@ class QuizPage(QWidget):
             if not ps and not saved:
                 go.setObjectName("primary")
             go.clicked.connect(lambda _=False, ch=c, p=part: self.start(ch, p))
-            cell.addWidget(go)
+            buttons = QHBoxLayout()
+            buttons.setSpacing(6)
+            buttons.addWidget(go, 1)
+            if ps:                                                     # this quiz has attempts: its own trash can clears just them
+                trash = QPushButton()
+                trash.setObjectName("trash")
+                trash.setIcon(icons.icon("trash", icons.text_color(), 18))
+                trash.setFixedWidth(40)
+                trash.setToolTip(f"deletes the recorded attempts of this {PART_LABEL[part].lower()} only; the other quizzes of the chapter keep theirs")
+                trash.clicked.connect(lambda _=False, ch=c, p=part: self.clear_history(ch["book"]["id"], p, ch["name"]))
+                buttons.addWidget(trash)
+            cell.addLayout(buttons)
             cells.addLayout(cell, 1)
         lay.addLayout(cells)
         for part in parts:
@@ -594,8 +609,10 @@ class QuizPage(QWidget):
             pick.addItem(f"{when} · {PART_LABEL.get(a['part'], a['part'])} · {a['correct']} / {a['total']}", a)
         row.addWidget(QLabel("Attempt"))
         row.addWidget(pick, 1)
-        clear = QPushButton("Clear Attempt History")
-        clear.clicked.connect(lambda: self.clear_history(chapter["book"]["id"]))
+        clear = QPushButton(" Clear Attempt History")
+        clear.setIcon(icons.icon("trash", icons.text_color(), 18))
+        clear.setToolTip("deletes every recorded attempt of this chapter's quizzes")
+        clear.clicked.connect(lambda: self.clear_history(chapter["book"]["id"], None, chapter["name"]))
         row.addWidget(clear)
         self.extra.addLayout(row)
         holder = QVBoxLayout()
@@ -616,11 +633,21 @@ class QuizPage(QWidget):
         show()
         self.stack.setCurrentWidget(self.runview)
 
-    def clear_history(self, book_id):
-        what = "this quiz" if book_id is not None else "every quiz of this course"
+    def clear_history(self, book_id, part=None, name=""):
+        """Delete recorded attempts: all of the course (book_id None), of one chapter, or of one quiz (`part`) of a chapter. Asks first."""
+        if book_id is None:
+            what = "every quiz of this course"
+        elif part is None:
+            what = f"{name or 'this chapter'} (all its quizzes)"
+        else:
+            what = f"the {PART_LABEL[part].lower()} of {name or 'this chapter'}"
         ask = QMessageBox.question(self.window(), "Clear Attempt History", f"Delete all recorded attempts of {what}? The scores in Understanding go back to Not Taken. This cannot be undone.")
         if ask == QMessageBox.Yes:
-            crud.clear_quiz_attempts(self.course["id"], book_id)
-            self.notice = "Attempt history cleared." if book_id is None else "Attempt history of this quiz cleared."
+            crud.clear_quiz_attempts(self.course["id"], book_id, part)
+            self.notice = {True: "Attempt history cleared.", False: "Attempt history of this quiz cleared."}[book_id is None]
             self._drop_run()
             self.show_list()
+
+    def _show_clear_all(self, *_):
+        """The Clear Attempt History button at the top right belongs to the list of a course's quizzes, and only shows when there is something to clear."""
+        self.clear_all.setVisible(bool(getattr(self, "_has_attempts", False)) and self.stack.currentWidget() is self.scroll)
