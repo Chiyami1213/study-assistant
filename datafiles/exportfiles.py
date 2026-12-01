@@ -91,8 +91,14 @@ def _readme():
     return "\r\n".join(lines)
 
 
-def make_export(dest_dir, progress=None, name=None):
-    """Write the zip into dest_dir and return its path. progress(fraction, message) is called along the way. Raises RuntimeError with a clear reason."""
+class Cancelled(RuntimeError):
+    """The student pressed Cancel Export: the unfinished zip is removed and nothing else was changed."""
+
+
+def make_export(dest_dir, progress=None, name=None, cancelled=None):
+    """Write the zip into dest_dir and return its path. progress(fraction, message) is called along the way; `cancelled()` is asked between the blocks of a file and stops the export (raises `Cancelled`,
+    the half-written zip is deleted). Raises RuntimeError with a clear reason."""
+    cancelled = cancelled or (lambda: False)
     progress = progress or (lambda f, m: None)
     dest_dir = Path(dest_dir)
     if _inside(dest_dir, BASE_DIR) or _inside(dest_dir, DATA_DIR):
@@ -120,6 +126,8 @@ def make_export(dest_dir, progress=None, name=None):
                 info._compresslevel = 1
                 with open(src, "rb") as fi, z.open(info, "w", force_zip64=True) as fo:
                     while True:
+                        if cancelled():
+                            raise Cancelled("Export cancelled.")
                         block = fi.read(1 << 20)
                         if not block:
                             break
@@ -163,19 +171,29 @@ def make_export(dest_dir, progress=None, name=None):
 
 
 # --- background job, for the Settings page -------------------------------------------------------------------------------------------------
-JOB = {"running": False, "fraction": 0.0, "message": "", "result": None, "error": None}
+JOB = {"running": False, "fraction": 0.0, "message": "", "result": None, "error": None, "cancel": False, "cancelled": False}
 _lock = threading.Lock()
+
+
+def cancel():
+    """Ask the running export to stop (it stops within a moment and removes its unfinished zip)."""
+    if JOB["running"]:
+        JOB["cancel"] = True
+        JOB["message"] = "Cancelling..."
+    return JOB["running"]
 
 
 def start(dest_dir):
     with _lock:
         if JOB["running"]:
             return False
-        JOB.update(running=True, fraction=0.0, message="Starting...", result=None, error=None)
+        JOB.update(running=True, fraction=0.0, message="Starting...", result=None, error=None, cancel=False, cancelled=False)
 
     def work():
         try:
-            JOB["result"] = str(make_export(dest_dir, lambda f, m: JOB.update(fraction=f, message=m)))
+            JOB["result"] = str(make_export(dest_dir, lambda f, m: JOB.update(fraction=f, message=m), cancelled=lambda: JOB["cancel"]))
+        except Cancelled:
+            JOB["cancelled"] = True
         except Exception as e:
             JOB["error"] = str(e)
         finally:

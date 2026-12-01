@@ -275,10 +275,19 @@ class MoreSettings(QWidget):
         self.lay.addWidget(self.export_info)
         self.export_bar = QProgressBar()
         self.export_bar.setRange(0, 100)
-        self.export_bar.setTextVisible(True)
+        self.export_bar.setTextVisible(False)                          # the bar is thin: its text is in the label above it
         self.export_bar.hide()
         self.export_go = _button("Export My Files", self._start_export, "packs your files into one zip; nothing is changed or removed")
-        self.lay.addWidget(self.export_go, 0, Qt.AlignLeft)
+        self.export_cancel = _button("Cancel Export", self._cancel_export, "stops packing now and deletes the unfinished zip; nothing else is changed")
+        self.export_cancel.hide()
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.export_go)
+        buttons.addWidget(self.export_cancel)
+        buttons.addStretch(1)
+        self.lay.addLayout(buttons)
+        self.export_status = _caption("")
+        self.export_status.hide()
+        self.lay.addWidget(self.export_status)
         self.lay.addWidget(self.export_bar)
         self.export_msg = self._message_label()
         self.lay.addWidget(self.export_msg)
@@ -293,7 +302,11 @@ class MoreSettings(QWidget):
         self.lay.addWidget(self.import_go, 0, Qt.AlignLeft)
         self.import_bar = QProgressBar()
         self.import_bar.setRange(0, 100)
+        self.import_bar.setTextVisible(False)
         self.import_bar.hide()
+        self.import_status = _caption("")
+        self.import_status.hide()
+        self.lay.addWidget(self.import_status)
         self.lay.addWidget(self.import_bar)
         self.import_msg = self._message_label()
         self.lay.addWidget(self.import_msg)
@@ -323,6 +336,11 @@ class MoreSettings(QWidget):
         if self._exp.start(self.export_dest.text().strip()):
             self.export_go.setEnabled(False)
             self._export_was_running = True
+
+    def _cancel_export(self):
+        if self._exp.cancel():
+            self.export_cancel.setEnabled(False)
+            self.export_status.setText("Cancelling...")
 
     def _pick_zip(self):
         start = self.import_zip.text().strip() or str(Path.home() / "Desktop")
@@ -354,18 +372,28 @@ class MoreSettings(QWidget):
 
     def _poll_jobs(self):
         """The progress bars and the result of an export or an import (their threads fill `JOB`)."""
-        for job, bar, msg, go, name in ((self._exp.JOB, self.export_bar, self.export_msg, self.export_go, "_export_was_running"),
-                                        (self._imp.JOB, self.import_bar, self.import_msg, self.import_go, "_import_was_running")):
+        for job, bar, msg, go, name, status in ((self._exp.JOB, self.export_bar, self.export_msg, self.export_go, "_export_was_running", self.export_status),
+                                                (self._imp.JOB, self.import_bar, self.import_msg, self.import_go, "_import_was_running", self.import_status)):
+            exporting = job is self._exp.JOB
             if job["running"]:
                 bar.show()
+                status.show()
                 bar.setValue(int(min(max(job["fraction"], 0.0), 1.0) * 100))
-                bar.setFormat(f"{int(job['fraction'] * 100)}%  {job['message'][:90]}")
+                status.setText(f"{int(job['fraction'] * 100)}%  {job['message'][:110]}")
+                if exporting:
+                    self.export_cancel.setVisible(True)
+                    self.export_cancel.setEnabled(not job.get("cancel"))
                 setattr(self, name, True)
             elif getattr(self, name):
                 setattr(self, name, False)
                 bar.hide()
+                status.hide()
+                if exporting:
+                    self.export_cancel.hide()
                 if job["error"]:
                     self._say(msg, job["error"], ok=False)
+                elif job.get("cancelled"):
+                    self._say(msg, "Export cancelled. The unfinished zip was deleted and nothing else was changed.")
                 elif job["result"]:
                     r = job["result"]
                     if isinstance(r, dict):
