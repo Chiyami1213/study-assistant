@@ -242,6 +242,15 @@ def test_the_quiz_page_takes_a_quiz_saves_it_for_later_and_records_the_attempt(q
     page.view_attempts(chapters[0])
     assert page.run == {"phase": "view"}
     page.leave()
+    page.view_attempts(chapters[0], "concept")                                    # one quiz of the chapter: its own View
+    assert page.run == {"phase": "view"} and "Conceptual Questions" in page.run_title.text()
+    page.leave()
+    page.run = None
+    page.view_attempts(chapters[0], "speed")                                      # no attempts of the speed round: nothing opens
+    assert page.run is None
+    page.show_list()
+    from PySide6.QtWidgets import QPushButton
+    assert [b for b in page.findChildren(QPushButton) if b.text().strip() == "View"]   # the View button sits on the quiz that has attempts
 
 
 def test_the_courses_page_lists_filters_opens_a_course_and_edits_it(qapp, fresh_data):

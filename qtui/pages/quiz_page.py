@@ -361,10 +361,6 @@ class QuizPage(QWidget):
             pill = QLabel(level)
             pill.setStyleSheet(f"background: {LEVEL_COLORS[level]}; color: #ffffff; border-radius: 10px; padding: 2px 12px; font-weight: 600;")
             head.addWidget(pill)
-            view = QPushButton("View")
-            view.setToolTip("opens a finished attempt again: the questions, your answers and the explanations")
-            view.clicked.connect(lambda _=False, ch=c: self.view_attempts(ch))
-            head.addWidget(view)
         else:
             head.addWidget(QLabel("Not taken yet"), 2)
         lay.addLayout(head)
@@ -387,7 +383,12 @@ class QuizPage(QWidget):
             buttons = QHBoxLayout()
             buttons.setSpacing(6)
             buttons.addWidget(go, 1)
-            if ps:                                                     # this quiz has attempts: its own trash can clears just them
+            if ps:                                                     # this quiz has attempts: its own View and trash can
+                view = QPushButton(" View")
+                view.setIcon(icons.icon("eye", icons.text_color(), 18))
+                view.setToolTip(f"opens a finished attempt of this {PART_LABEL[part].lower()} again: the questions, your answers and the explanations")
+                view.clicked.connect(lambda _=False, ch=c, p=part: self.view_attempts(ch, p))
+                buttons.addWidget(view)
                 trash = QPushButton()
                 trash.setObjectName("trash")
                 trash.setIcon(icons.icon("trash", icons.text_color(), 18))
@@ -587,15 +588,17 @@ class QuizPage(QWidget):
         self.notes_box.hide()
         self.stack.setCurrentWidget(self.runview)
 
-    def view_attempts(self, chapter):
-        """The finished attempts of a chapter's quizzes, opened again."""
+    def view_attempts(self, chapter, part=None):
+        """The finished attempts of a chapter's quizzes (of one quiz when `part` is given), opened again."""
         attempts = crud.quiz_attempts(self.course["id"], chapter["book"]["id"])
+        if part:                                                       # an attempt with no part is a conceptual one
+            attempts = [a for a in attempts if (a["part"] if a["part"] in PART_LABEL else "concept") == part]
         if not attempts:
             return
         self.chapter = chapter
         self.run = {"phase": "view"}
         self.clear_extra()
-        self.run_title.setText(chapter["name"])
+        self.run_title.setText(f"{chapter['name']} · {PART_LABEL[part]}" if part else chapter["name"])
         self.save_btn.hide()
         self.finish_btn.hide()
         self.clock.hide()
@@ -610,13 +613,13 @@ class QuizPage(QWidget):
                 when = taken.strftime("%b %d, %Y ") + settings.fmt_clock(taken.hour, taken.minute)
             except (TypeError, ValueError):
                 when = str(a["taken_at"])
-            pick.addItem(f"{when} · {PART_LABEL.get(a['part'], a['part'])} · {a['correct']} / {a['total']}", a)
+            pick.addItem(f"{when} · {a['correct']} / {a['total']}" if part else f"{when} · {PART_LABEL.get(a['part'], a['part'])} · {a['correct']} / {a['total']}", a)
         row.addWidget(QLabel("Attempt"))
         row.addWidget(pick, 1)
         clear = QPushButton(" Clear Attempt History")
         clear.setIcon(icons.icon("trash", icons.text_color(), 18))
-        clear.setToolTip("deletes every recorded attempt of this chapter's quizzes")
-        clear.clicked.connect(lambda: self.clear_history(chapter["book"]["id"], None, chapter["name"]))
+        clear.setToolTip(f"deletes every recorded attempt of this {PART_LABEL[part].lower()}" if part else "deletes every recorded attempt of this chapter's quizzes")
+        clear.clicked.connect(lambda: self.clear_history(chapter["book"]["id"], part, chapter["name"]))
         row.addWidget(clear)
         self.extra.addLayout(row)
         holder = QVBoxLayout()
