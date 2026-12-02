@@ -20,12 +20,14 @@ If you can read my earlier pages for this course (homework grade explanations, h
 - **Table of contents**: scroll-spy highlights the current section; a "Related" block at the bottom links sibling pages.
 - **Compact**: body 14.5 px, line height 1.45, card padding 10 px 14 px, tight tables (12.5 px). Designed for a phone-width study app.
 - **Folding**: all detail is in `<details>` closed by default; a `beforeprint` script opens them all; clicking a table-of-contents link to a folded `details` opens it.
-- **Equations**: `.eqb` boxes, black 1.5 px edge for regular equations, red 2.5 px edge (`--halpha`, with a faint glow) for final results and governing equations.
+- **Equations**: `.eqb` boxes with four edge styles: black 1.5 px for regular equations; yellow 2.5 px (lemon, light `#EFD200`, dark `#FFF159`, with a faint glow) for final results and governing equations to know for the exam; green (mint, light `#2FA77A`, dark `#5BD6A8`) for a definition, written with \(\triangleq\) (the left side is being named, nothing is derived); red (`--halpha`) for a definition that is also a key equation. A box never mixes a definition with non-definition equations (split into numbered 6.4 and 6.4b). The legend lists each edge style as one bullet line with its explanation in parentheses on the same line, and every legend, tooltip or caption names the colors correctly.
 - **Units** in parentheses with a center dot, dimensions in square brackets, every vector with `\vec`, no `/` for division (see the rules).
 - **Title** of each page is the file name (for example `<COURSE> Midterm 1 Grades`); headings in APA title case; fix any formatting problem on every page of that type.
 - **Closed integrals use `\oint`**, never `\oiint`: MathJax does not render it.
 - **Only wide display equations may scroll horizontally, never inline math** (no overflow rule on inline math containers).
+- **No stray backslash before an apostrophe** in any text (hints, tutorial steps, JSON or JS strings): write the apostrophe plainly ("Sutherland's") and search the rendered page for a backslash before an apostrophe before delivery.
 - **Braces on every subscript and superscript** (`C_{n}H_{m}`, `x_{i}^{2}`, never `C_nH_m`), and check every formula with real MathJax 3, not KaTeX alone: bare chained subscripts give a "Double subscripts" error in MathJax.
+- **Case-sensitive tokens keep their case**: the capitalization rules (uppercase labels, Title Case) never change element symbols (Li, Na, Ar) or units (eV, mN, s, kW); wrap them in `<span class="nc">` with `.nc{text-transform:none}` after the main styles.
 - **Light and dark modes** both ship and follow the system theme; light is the base theme and is checked as carefully as dark. Nothing is hard-coded to one theme (no fixed white or black in text, plots, canvases, figures or MathJax output).
 - **Theme toggle**: a fixed Light/Dark button (class `theme-btn`) in the top-right corner that starts on the system theme, sets `data-theme` on the root and saves the choice in `localStorage`. On phones it sits across from the Contents button so they never overlap; hidden when printing; never covers the header text. (My app hides it while reading and makes the page follow the app's own Light or Dark setting.)
 - **Course type**: tailor the page to the course's type (math or physics, engineering, chemistry, biology, language, finance, programming, statistics, humanities, textbook-only) as in the style rules' profile table, and drop what the course does not use (for example no equation boxes in a humanities course).
@@ -33,8 +35,13 @@ If you can read my earlier pages for this course (homework grade explanations, h
 - **Interactive models for engineering and STEM**: use 3D interactive or animated models, and as many interactive plots and labs as help visualize the content (a problem's geometry in 3D, a parameter sweep in a Correct solution or Preparation page), wherever they aid understanding.
 - **Language courses**: show native script (for example kanji and kana) next to the romanization for every example, term and sentence in the target language; bare particles, affixes and English stay romanization-only.
 - **Figures** (problem diagrams, free-body diagrams, system sketches) are detailed, accurate original drawings with leader-line labels, never box-and-arrow placeholders; a 3D figure can be rotated (drag, arrow buttons, Front/Side/Top presets, Reset) and a drag never triggers a click.
-- **Plots and charts**: every curve has its own distinct color, different from every other series and from any line already in the figure; the legend shows line samples matching each curve's dash style and wraps on phones; bars and fills never turn black or too dark in dark mode. Check diagrams for overlaps at extreme slider values, and write quantities such as \(v_e\) as real subscripts, never with underscores.
+- **Labs and diagrams use only the quantities the lecture slides give** (variables, sliders, readouts, plotted quantities), extending the lecture-focused rule.
+- **Lecture-focused content**: page content is lecture-focused; extra material appears only when it is really necessary to help the reader understand the lecture content, and is presented as supplemental (a marked "Beyond the lecture" fold or grey callout), never as part of the main flow. When extra content is pruned, update the practice, self-test and mock-exam items so they test only lecture content.
+- **Lecture-focused examples**: constructed examples, mock-exam problems and patterns practise what the lecture covers; textbook-only results go in a marked "Beyond the lecture" fold, not in the main content.
+- **Assumptions List**: where a page lists assumptions, the most frequently used ones are set in a white box (see the style rules, Assumptions List).
+- **Plots and charts**: every curve has its own distinct color, different from every other series and from any line already in the figure; the legend shows line samples matching each curve's dash style and wraps on phones; the legend is concise (one line of colored samples with short labels) and placed at the best spot inside the plot so it is visible and overlaps no curve or data; bars and fills never turn black or too dark in dark mode. Check diagrams for overlaps at extreme slider values, and write quantities such as \(v_e\) as real subscripts, never with underscores.
 - **Beyond the sources**: content you add beyond the posted solution or slides goes in a grey callout labelled "beyond the slides"; a typo or error in a source is recorded in the notes section, never silently fixed.
+- **Lab tutorials**: a lab on any page uses a short "Tutorial" button with popup steps ending in Takeaways instead of a long description paragraph (see the style rules, Lab Tutorial).
 - **Interactive elements** (hint buttons, check boxes, sliders, readouts) follow the style rules, Interactive Tools: all math in LaTeX, no `/` for division, consistent control spacing, no overlapping labels.
 - Browser storage (`localStorage`) only for per-viewer ticks and the theme choice, always inside `try/catch`.
 
@@ -51,6 +58,7 @@ Purpose: help me solve the homework myself, part by part, with short steps (I am
    - one block per part with a lightbulb button that reveals **hints one step at a time** ("Next hint (2 of 4)"), never the full answer
    - a "done" checkbox per part saved in the browser
 4. Hints give the method and the check, not the numeric answer.
+   - **The task text uses exactly the assignment's symbols**, subscripts and superscripts. Text extraction from a PDF can drop Greek letters (symbol fonts) and leave blanks or odd characters; when that happens, render the page as an image and read the symbols from it, never substitute your own letters. Check: every symbol in a Task line appears in the source problem.
 5. **No AI-policy box** in helpers (my reader app already shows it). Keep every helper of a course in the same format.
 
 ### 2. Homework Grade Explanation
@@ -62,7 +70,7 @@ Purpose: help me solve the homework myself, part by part, with short steps (I am
    - open, not folded: **Grader Comments**, one card per comment, numbered badge, "Grader · part (x), page n", the grader's words quoted exactly
    - fold **What you wrote** (purple edge): a neutral summary of my work
    - fold **Why points were lost** (red edge): the cause, stated plainly
-   - fold **Correct solution** (blue edge): boxed equations, red edge for final results; numbers computed, not recalled
+   - fold **Correct solution** (blue edge): boxed equations, yellow edge for final results; numbers computed, not recalled
    - fold **Notes links** (blue edge): links to the matching sections in my chapter notes
    - **Takeaway** (green edge), 1–2 sentences, always visible
 3. Endings: **Patterns to Carry Forward** (folded, a grid of short cards) and **Notes on the Posted Solution** (folded table of errors or ambiguities in the posted solution, each with the check that found it).
@@ -97,7 +105,7 @@ Sections: Overview, Rules From the Last Exam, Coverage Map, Equation Sheet, Prob
 1. **Header**: coverage as my course software lists it (homework numbers, chapters). If the coverage or date is not listed, state your assumption in the lede and say it needs updating. Scoreboard tiles: one per chapter, plus the relevant homework.
 2. **Rules From the Last Exam**: four short cards drawn from my reflection, then a table of the fixes: habit, the rule to follow on the exam, and the points it was worth. (The first exam of a course has no last exam: leave this section out.)
 3. **Coverage Map** table: topic, links to the matching chapter-note sections, the homework it ties to, priority (High or Medium, red or amber pill). Say the priority is your ranking.
-4. **Equation Sheet**: every equation boxed with a red edge, grouped by chapter, two-column grid on wide screens; each label links to its derivation in my notes.
+4. **Equation Sheet**: every equation boxed with a yellow edge, grouped by chapter, ordered red, then yellow, then green within each chapter, two-column grid on wide screens; each label links to its derivation in my notes.
 5. **Problem Patterns**: one blue-edged fold per likely problem type with: trigger, numbered recipe, a red **Trap** (the exact way points were lost), and a **Check** with numbers you computed. Derive the patterns from an analysis of every past exam, practice exam and homework problem I give you, not from the notes alone.
 6. **Past Work Analysis**: a table of problem types: where each appeared (exam, practice, homework and problem number), how often, points at stake, where points were lost. State which sources were available; if there is no practice exam, say so and do not invent one.
 7. **Predicted Problems**: a ranked list of the problem types most likely to appear, each with its evidence (which past problems and homework it repeats, lecture emphasis) and a likelihood labeled as your judgment. Add one or two lower-likelihood wildcards.
@@ -112,10 +120,10 @@ Sections: Overview, Rules From the Last Exam, Coverage Map, Equation Sheet, Prob
 ## Method
 
 1. **Plan the task list first** and keep it updated. The last step is always checking.
-2. **Read the inputs**: render scanned pages to images at about 110 dpi for reading and 220 dpi for crops of handwriting. Transcribe the grader's marks and comments exactly.
+2. **Read the inputs**: where text extraction leaves blanks or odd characters for symbols, read them from the rendered page image. Render scanned pages to images at about 110 dpi for reading and 220 dpi for crops of handwriting. Transcribe the grader's marks and comments exactly.
 3. **Solve before writing**: compute every number in the solutions with code. If a result contradicts the problem statement, find out why before writing (for example check a second-law balance, the table range, the units).
 4. **Gather the material before opening any skill or template**, then build in stages (header and scoreboard, then each card, then the endings).
-5. **Verify** before publishing: open the page at 390 and 1100 (px) wide, in light and dark, in a headless browser, confirm no sideways scroll, no script errors and that all folds are closed. (Math may not render offline in a sandbox; that is not a bug.)
+5. **Verify** before publishing (recompute every number with a script, and scan for duplicate ids, broken links and citations of missing equations, examples or sections): open the page at 390 and 1100 (px) wide, in light and dark, in a headless browser, confirm no sideways scroll, no script errors and that all folds are closed. (Math may not render offline in a sandbox; that is not a bug.)
 6. {{PUBLISH_STEP}}
 7. {{UPDATE_STEP}}
 8. **Zip**: when I ask, deliver one zip per course with the pages (homework grades and helpers together), named with the same names as the pages.
