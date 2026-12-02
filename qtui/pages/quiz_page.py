@@ -136,7 +136,7 @@ class QuizPage(QWidget):
         self.home_body = QWidget()
         self.home_body.setObjectName("page")
         self.hlay = QVBoxLayout(self.home_body)
-        self.hlay.setContentsMargins(0, 0, 0, 0)
+        self.hlay.setContentsMargins(0, 0, 80, 0)                               # room at the right for the back-to-top button, so it never covers a tile
         self.hlay.setSpacing(10)
         self.home_scroll.setWidget(self.home_body)
         self.stack.addWidget(self.home_scroll)
@@ -147,7 +147,7 @@ class QuizPage(QWidget):
         self.listbody = QWidget()
         self.listbody.setObjectName("page")
         self.llay = QVBoxLayout(self.listbody)
-        self.llay.setContentsMargins(0, 0, 0, 0)
+        self.llay.setContentsMargins(0, 0, 80, 0)                               # room at the right for the back-to-top button, so it never covers a tile
         self.llay.setSpacing(10)
         self.scroll.setWidget(self.listbody)
         self.stack.addWidget(self.scroll)

@@ -26,7 +26,7 @@ HEADING = re.compile(r"(course\s+(outline|topics|content|contents|plan)|topics\s
 STOP = re.compile(r"^(grad(e|ing)|homework|exams?|attendance|policies|policy|textbooks?|references?|academic|honor|office\s+hours|prerequisites?|"
                   r"important\s+dates|learning\s+(outcomes|objectives)|course\s+description|disability|accommodations?|contact|instructor|teaching\s+assistants?)\b", re.I)
 GENERIC_TITLE = re.compile(r"^\s*(week|lecture|lec|class|session|chapter|ch)\s*[\d.\-–]+\s*(lecture|notes?|slides?)?\s*$", re.I)
-FLAT_MARKER = r"(?:Part|Lec(?:ture)?|Week|Wk|Ch(?:apter)?|Unit|Module|Session|Class|Day)\s*[\d\-–]+[a-z]?"
+FLAT_MARKER = r"(?:Part|Lec(?:ture)?|Week|Wk|Ch(?:apter)?|Unit|Module|Session|Class|Day)\s*\d+(?:\.\d+)?(?:[\-\u2013]\d+(?:\.\d+)?)?[a-z]?"       # "Lec 4-5", "Ch 1.1"
 MARKER = re.compile(rf"^(?P<m>(?:[IVXLCDM]+|[A-Za-z]|\d+)\.|{FLAT_MARKER}[.:]?)\s+(?P<t>\S.*)$")
 ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"]
 MINOR = {"a", "an", "the", "and", "but", "or", "nor", "for", "so", "yet", "as", "at", "by", "if", "in", "of", "off", "on", "per", "to", "up", "via", "vs"}
@@ -90,6 +90,13 @@ def from_titles(course_id, part=None):
     else:
         return []
     return [{"level": "L", "marker": f"{prefix} {b['lecture'].strip()}", "title": b["title"], "hours": "", "url": "", "book_id": b["id"], "page": 1} for b in books]
+
+
+def from_guides(course_id, part=None):
+    """Items from the course's html study guides (type Notes) that have a number: one point for each, marked as its file name says ("Ch 1.1", "Lec 21"), titled with the guide's title and linked to it."""
+    from library import naming
+    return [{"level": "L", "marker": naming.note_label(b), "title": b["title"], "hours": "", "url": "", "book_id": b["id"], "page": 1}
+            for k, b in course_files(course_id, part) if k == "Notes" and b["pdf_path"].lower().endswith((".html", ".htm"))]
 
 
 # ---------------------------------------------------------------- the syllabus / Lec 0 slides
@@ -294,7 +301,7 @@ def rows_from_items(items):
     for it in items:
         if it["level"] not in ("L", "I"):
             continue
-        m = re.search(r"\d+(?:[-\u2013]\d+)?", it["marker"] or "")
+        m = re.search(r"\d+(?:\.\d+)?(?:[-\u2013]\d+(?:\.\d+)?)?", it["marker"] or "")
         rows.append({"number": m.group() if m else "", "title": it["title"], "hours": it.get("hours") or ""})
     return rows
 

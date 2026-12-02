@@ -227,10 +227,13 @@ class OutlineDialog(QDialog):
         for w in (self.paste_label, self.paste, self.read):
             lay.addWidget(w)
         bar = QHBoxLayout()
-        self.syl, self.titles = CO.from_syllabus(self.cid, self.part), CO.from_titles(self.cid, self.part)
-        use_syl, use_titles = QPushButton("Use Syllabus Topics"), QPushButton("Use Lecture Titles")
+        self.syl, self.titles, self.guides = CO.from_syllabus(self.cid, self.part), CO.from_titles(self.cid, self.part), CO.from_guides(self.cid, self.part)
+        use_syl, use_titles, use_guides = QPushButton("Use Syllabus Topics"), QPushButton("Use Lecture Titles"), QPushButton("Use Study Guides")
         use_syl.setEnabled(bool(self.syl))
         use_titles.setEnabled(bool(self.titles))
+        use_guides.setEnabled(bool(self.guides))
+        use_guides.setToolTip("fills the box with the html study guides of the course (ch 1.1, lec 21 ... as their file names say); nothing is saved until you press save")
+        use_guides.clicked.connect(lambda: self._fill(self.guides))
         use_syl.setToolTip("fills the box with the topics listed in the syllabus or the lec 0 slides; nothing is saved until you press save")
         use_titles.setToolTip("fills the box with the lecture or chapter titles in the library; nothing is saved until you press save")
         use_syl.clicked.connect(lambda: self._fill(self.syl))
@@ -240,7 +243,7 @@ class OutlineDialog(QDialog):
         save.setToolTip("keeps this outline; the one it replaces is copied to the outlines folder")
         save.clicked.connect(self._save)
         cancel.clicked.connect(self.reject)
-        for w in (use_syl, use_titles, save, cancel):
+        for w in (use_syl, use_titles, use_guides, save, cancel):
             bar.addWidget(w)
         lay.addLayout(bar)
         self.mode.currentTextChanged.connect(self._mode)

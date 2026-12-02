@@ -93,3 +93,11 @@ def test_the_goal_table_lists_a_b_and_c_from_the_highest():
     assert S.goal_grades({"A": 90, "B": 80}) == [("A", 90), ("B", 80)]                                 # a scale of two gives two
     assert S.goal_grades({"A": 90, "B": 80, "D": 60}) == [("A", 90), ("B", 80), ("D", 60)]            # no C: the next one down makes three
     assert S.goal_grades({"A+": 97, "A": 93, "A-": 90, "B+": 87}) == [("A+", 97), ("A", 93), ("A-", 90)]
+
+
+def test_outline_markers_keep_a_chapter_part_number():
+    from library import courseoutline as CO
+    items = CO.from_text("Ch 1.1  Fundamental Concepts\nCh 1.2  Navier-Stokes\nLec 4-5  Supplement")
+    assert [i["marker"] for i in items] == ["Ch 1.1", "Ch 1.2", "Lec 4-5"] and all(i["level"] == "L" for i in items)
+    assert [r["number"] for r in CO.rows_from_items(items)] == ["1.1", "1.2", "4-5"]
+    assert CO.flat_kind(items[:2]) == "Chapters"

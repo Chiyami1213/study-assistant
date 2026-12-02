@@ -16,6 +16,13 @@ def _repolish(w):
     w.style().polish(w)
 
 
+class _MenuBody(QWidget):
+    """The scrolling part of the menu. It is never wider than the menu: a long course name would otherwise make it wider than the scroll area shows, and the outline of the current item lost its right edge."""
+
+    def minimumSizeHint(self):
+        return QSize(0, super().minimumSizeHint().height())
+
+
 class CourseList(QWidget):
     """The courses under Courses: a line down from the icon of the group, and a shorter line beside the courses of each section."""
 
@@ -167,7 +174,7 @@ class Sidebar(QFrame):
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)       # the mouse wheel still scrolls
-        body = QWidget()
+        body = _MenuBody()
         lay = QVBoxLayout(body)
         lay.setContentsMargins(1, 1, 4, 1)                # room for the outline of the current item: the scroll area clips its last pixel row and column (more so at a fractional display scale)
         lay.setSpacing(4)
