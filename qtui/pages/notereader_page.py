@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QP
 
 from core import crud, settings
 from core.database import data_path
+from library import naming
 from qtui import notehtml
 from qtui.pages.pdf_page import PdfPage
 from study import outline
@@ -157,7 +158,7 @@ class ReaderWindow(QFrame):
         self.file.clear()
         if self.win["type"] == "notes":
             files = LS._course_notes(cid)
-            label = lambda b: (f"Lec {b['lecture']} · " if b.get("lecture") else "") + b["title"]
+            label = naming.note_name
         else:
             own = lambda b: next((i for i in b["course_ids"] if i in self.courses_by_id), 0)
             lec = lambda b: (tuple(int(n) for n in re.findall(r"\d+", b.get("lecture") or "")), b["title"].lower())

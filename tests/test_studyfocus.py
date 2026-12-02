@@ -46,3 +46,14 @@ def test_the_block_length_follows_the_kind_of_work_the_quizzes_and_the_days_left
     assert F.block_minutes("Reading", 120) == 60 and F.block_minutes("Exam", 60) == 60          # never longer than the preferred block ...
     assert F.block_minutes("Exam", 120, need=600, days=4) == 150                              # ... except when few days are left
     assert F.block_minutes("Exam", 120, need=600, days=1) == 180 and F.block_minutes("Exam", 120, need=600, days=10) == 90
+
+
+def test_a_chapter_part_number_is_one_chapter_not_a_range():
+    from study import studyfocus as F
+    assert F._lecture_numbers("1.2") == {1}
+    assert F._lecture_numbers("6.1") == {6}
+    assert F._lecture_numbers("4-5") == {4, 5}
+    assert F._lecture_numbers("3") == {3}
+    chapters = [{"lecture": "6.1", "word": "Ch", "title": "T", "pct": None}, {"lecture": "2.3", "word": "Ch", "title": "U", "pct": None}]
+    assert [c[0] for c in F.chapter_items(chapters, wanted={6})] == ["Ch 6.1"]
+    assert [c[0] for c in F.chapter_items([{"lecture": "4", "title": "T", "pct": None}])] == ["Lec 4"]

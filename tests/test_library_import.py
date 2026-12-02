@@ -315,3 +315,8 @@ def test_several_chosen_files_are_listed_like_a_zip_and_a_second_copy_replaces_i
     assert LI.import_all(cands)[:2] == (2, 0) and len(crud.list_books()) == 2
     again = LI.classify([("Lec 1 Notes.html", "Lec 1 Notes.html", len(HTML) + 99, 0.0, lambda: HTML + b"<p>newer</p>")], {}, None)
     assert again[0].status == "Changed" and LI.import_all(again)[:2] == (0, 1) and len(crud.list_books()) == 2
+
+
+def test_a_chapter_part_file_name_gives_its_whole_number_as_the_lecture():
+    kind, title, lecture, _ = LI.guess_fields("AE6009 CH 2.4 Notes.html")
+    assert (kind, lecture) == ("Notes", "2.4")

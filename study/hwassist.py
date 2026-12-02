@@ -11,6 +11,7 @@ import math
 import re
 from functools import lru_cache
 
+from library import naming
 from study import macros
 import pymupdf
 from study import quizgen
@@ -141,7 +142,7 @@ def section_label(section, book):
     """How a part of a note is named on a button: "Lec 6 §2.1" for a subsection, "6.2" (lecture.section) for a whole section."""
     lec = book.get("lecture") if book else None
     if section.get("ssn"):
-        return (f"Lec {lec} " if lec else "") + f"§{section['ssn']}"
+        return (f"{naming.note_label(book)} " if lec else "") + f"§{section['ssn']}"
     return section.get("label") or ((f"{lec}." if lec else "§") + str(section["num"]))
 
 
@@ -325,7 +326,7 @@ def analyze(book, course, books):
         out = []
         for _, ex in best_sections(text, examples, 2, boost=title, floor=EXAMPLE_FLOOR):
             b = by_book.get(ex["book"], {})
-            lec = f" (Lec {b['lecture']})" if b.get("lecture") else ""
+            lec = f" ({naming.note_label(b)})" if b.get("lecture") else ""
             out.append((f"Example {ex['num']} · {tex(ex['title'], ex.get('defs'))}{lec}", ex["book"], ex["sec"]))
         return out
     hand = written_hints(course["code"] or course["name"], book["title"])

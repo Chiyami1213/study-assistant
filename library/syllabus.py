@@ -76,6 +76,17 @@ def letter(percent, data):
     return "F" if assumed else "Below " + min(scale or DEFAULT_SCALE, key=lambda x: x[1])[0], assumed
 
 
+def goal_grades(scale, minimum=3):
+    """[(grade, least percent)] the Overview tab shows "what is needed to finish with", from the highest to the lowest: the plain letters A, B, C (and D when the scale has it) that the syllabus
+    scale gives; a scale with no plain letters (A+, A-, ...) gives its top grades. Always at least `minimum` grades when the scale has that many, an F (or a grade worth 0) never. `scale`: {grade: percent}."""
+    passing = sorted(((g, p) for g, p in scale.items() if p and p > 0 and g.strip().upper() != "F"), key=lambda x: -x[1])
+    plain = [x for x in passing if x[0].strip().upper() in ("A", "B", "C", "D")]
+    chosen = [x for x in plain if x[0].strip().upper() != "D"] or plain
+    if len(chosen) < minimum:
+        chosen = plain if len(plain) >= minimum else passing[:max(minimum, len(plain))]
+    return chosen
+
+
 def _parts(data, homework, events):
     """The graded parts as [(weight fraction, [(score fraction or None, group)])], group "hw", "exam" or "other"; None = not graded."""
     total = sum(r["percent"] for r in data.get("rows") or []) or 1

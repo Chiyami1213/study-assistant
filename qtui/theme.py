@@ -82,9 +82,7 @@ QListWidget::item {{ padding: 10px 12px; border-radius: 8px; margin: 2px 0; bord
 QListWidget::item:hover {{ background: {c['hover']}; }}
 QListWidget::item:selected {{ background: {c['active']}; border: 1px solid {c['accent']}; color: {c['text']}; }}
 QFrame#plain {{ background: transparent; border: none; }}
-QFrame#listrow {{ background: transparent; border: 1px solid {c['border']}; border-top: none; border-radius: 0; }}
-QFrame#listrow[pos="first"], QFrame#listrow[pos="only"] {{ border-top: 1px solid {c['border']}; border-top-left-radius: 10px; border-top-right-radius: 10px; }}
-QFrame#listrow[pos="last"], QFrame#listrow[pos="only"] {{ border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }}
+QFrame#listrow {{ background: transparent; border: 1px solid {c['border']}; border-radius: 10px; }}
 QFrame#box {{ background: transparent; border: 1px solid {c['border']}; border-radius: 10px; }}
 QFrame#statchip {{ background: transparent; border: 1px solid {c['border']}; border-radius: 10px; }}
 QFrame#rowline {{ background: {c['border']}; border: none; min-height: 1px; max-height: 1px; }}

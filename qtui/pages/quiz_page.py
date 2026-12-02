@@ -12,7 +12,7 @@ from core import crud, settings
 from qtui import icons, quizhtml
 from qtui.flow import FlowLayout
 from qtui.pages.courses_page import PhotoCard, _white
-from qtui.widgets import Segmented
+from qtui.widgets import Segmented, TopButton, WebTopButton
 from study import htmlnotes, quizrun
 from study.quizrun import MODE_EACH, MODE_END, PART_LABEL, PASS
 
@@ -151,6 +151,7 @@ class QuizPage(QWidget):
         self.llay.setSpacing(10)
         self.scroll.setWidget(self.listbody)
         self.stack.addWidget(self.scroll)
+        self.tops = [TopButton(self.home_scroll, colors), TopButton(self.scroll, colors)]                 # round back-to-top buttons at the bottom right of the long pages
         # a quiz being taken, a finished one, an attempt opened again
         self.runview = QWidget()
         self.stack.addWidget(self.runview)
@@ -180,6 +181,7 @@ class QuizPage(QWidget):
         self.split = QSplitter(Qt.Horizontal)
         self.split.setChildrenCollapsible(False)
         self.web = CardsView(self)
+        self.tops.append(WebTopButton(self.web, colors))
         self.split.addWidget(self.web)
         self.notes_box = QWidget()
         nl = QVBoxLayout(self.notes_box)
@@ -214,6 +216,8 @@ class QuizPage(QWidget):
         if colors == self.colors:                                     # the colors the page was drawn with (start-up): nothing to draw again
             return
         self.colors = colors
+        for t in self.tops:
+            t.set_colors(colors)
         if self.run is None:
             self.show_home() if self.at_home else self.show_list()
 

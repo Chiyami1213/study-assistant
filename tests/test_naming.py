@@ -50,3 +50,46 @@ def test_the_number_can_come_from_the_title_inside_the_file():
 
 def test_clean_stem_drops_the_extension_the_course_number_and_underscores():
     assert N.clean_stem("AE6009_Lec_17.html") == "Lec 17" and N.clean_stem("PHYS 6105 Week 3.pdf") == "Week 3" and N.clean_stem("plain name.PDF") == "plain name"
+
+
+@pytest.mark.parametrize("orig_name, title, word", [
+    ("AE6009 CH 1.1 Notes.html", "Fundamental Concepts", "Ch"),                  # the file name numbers it as a chapter
+    ("AE6765 Chapter 3 Notes.html", "Chapter 3 Notes", "Ch"),
+    ("AE6009 Lec 21 Notes.html", "Shear-Flow Instability", "Lec"),
+    ("AE6009 Lecture 4-5 Notes.html", "Nondimensionalization", "Lec"),
+    ("Ch 2 Lec 5 Notes.html", "x", "Ch"),                                         # both words: the first one
+    ("Lec 5 and Ch 2.html", "x", "Lec"),
+    ("notes_final.html", "Blasius at Work", "Lec"),                                # neither: a lecture
+    (None, "Chapter 4 Notes", "Ch"),                                              # no file name recorded: the title
+    (None, "Vorticity", "Lec"),
+    ("Orchard 3.html", "x", "Lec"),                                               # "ch" inside a word is no chapter
+])
+def test_a_note_is_a_chapter_or_a_lecture_by_its_file_name(orig_name, title, word):
+    assert N.note_word({"orig_name": orig_name, "title": title}) == word
+
+
+def test_the_label_and_name_of_a_note_use_its_word_and_number():
+    ch = {"orig_name": "AE6009 CH 1.1 Notes.html", "title": "Fundamental Concepts", "lecture": "1.1"}
+    lec = {"orig_name": "AE6009 Lec 21 Notes.html", "title": "Instability", "lecture": "21"}
+    assert (N.note_label(ch), N.note_name(ch)) == ("Ch 1.1", "Ch 1.1 · Fundamental Concepts")
+    assert (N.note_label(lec), N.note_name(lec)) == ("Lec 21", "Lec 21 · Instability")
+    assert (N.note_label({"title": "T", "lecture": ""}), N.note_name({"title": "T", "lecture": None})) == ("", "T")
+
+
+def test_a_chapter_and_part_number_of_a_file_name_is_kept_whole():
+    from library import pdfmeta
+    assert N.default_title("Notes", "AE6009 CH 1.1 Notes.html")[1] == "1.1"
+    assert N.default_title("Notes", "AE6009 Lec 4-5 Notes.html")[1] == "4-5"
+    assert N.default_title("Notes", "AE6009 Chapter 3 Notes.html")[1] == "3"
+    assert pdfmeta.guess_lecture("AE6009 CH 1.1 Notes") == "1.1"
+    assert pdfmeta.split_lecture("Lec 2.3 Stokes Flow")[0] == "2.3"
+
+
+def test_the_goal_table_lists_a_b_and_c_from_the_highest():
+    from library import syllabus as S
+    assert S.goal_grades({"A": 90, "B": 80, "C": 70, "D": 60, "F": 0}) == [("A", 90), ("B", 80), ("C", 70)]
+    assert S.goal_grades({"C": 70, "A": 93, "B": 83}) == [("A", 93), ("B", 83), ("C", 70)]            # the order does not matter
+    assert S.goal_grades(dict(S.DEFAULT_SCALE)) == [("A", 90), ("B", 80), ("C", 70)]
+    assert S.goal_grades({"A": 90, "B": 80}) == [("A", 90), ("B", 80)]                                 # a scale of two gives two
+    assert S.goal_grades({"A": 90, "B": 80, "D": 60}) == [("A", 90), ("B", 80), ("D", 60)]            # no C: the next one down makes three
+    assert S.goal_grades({"A+": 97, "A": 93, "A-": 90, "B+": 87}) == [("A+", 97), ("A", 93), ("A-", 90)]

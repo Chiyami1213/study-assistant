@@ -12,13 +12,41 @@ import re
 COURSE_PREFIX = re.compile(r"^\s*[A-Za-z]{2,5}\s*\d{3,4}[A-Za-z]?\s*[-_:.\s]*")
 HW_NUMBER = re.compile(r"(?:homework|hw|problem\s*set|pset|assignment|ps)[\s_#.\-]*(\d+)", re.I)
 EXAM_ID = re.compile(r"\b(?:(mid[\s-]?term)[\s_#.\-]*(\d+)|(final)(?:[\s_]*exam)?|(exam|test|quiz)[\s_#.\-]*(\d+))\b", re.I)
-NOTE_MARKER = re.compile(r"^\s*(?:ch(?:apter)?|lec(?:ture)?|week|wk|unit|module|part)[\s_.#]*(\d+(?:[\-–]\d+)?)\s*[-–:._\s]*", re.I)
+NOTE_MARKER = re.compile(r"^\s*(?:ch(?:apter)?|lec(?:ture)?|week|wk|unit|module|part)[\s_.#]*(\d+(?:\.\d+)?(?:[\-–]\d+(?:\.\d+)?)?)\s*[-–:._\s]*", re.I)       # "Lec 4-5", "CH 1.1" (chapter, part)
 TRAILING_NOTE = re.compile(r"\s*\((?:lec(?:ture)?|ch(?:apter)?|week)[^)]*\)\s*$", re.I)
 GENERIC = re.compile(r"^(lecture|lec|notes?|slides?|class|chapter|week)?$", re.I)
 
 HOMEWORK_KINDS = {"Homework": "", "Homework Solution": " Solution", "Graded Homework": " Graded", "Homework Helper": " Helper", "Grade Explanation": " Grade Explanation"}
 EXAM_KINDS = {"Exam": "", "Practice Exam": "", "Exam Solution": " Solution", "Graded Exam": " Graded", "Exam Helper": " Helper", "Exam Grade Explanation": " Grade Explanation",
               "Exam Preparation": " Preparation", "Exam Reflection": " Reflection", "Equation Sheet": " Equation Sheet"}
+
+
+_CHAPTER_WORD = re.compile(r"(?<![A-Za-z])(?:chapter|chap|ch)\.?[\s_\-]*\d", re.I)
+_LECTURE_WORD = re.compile(r"(?<![A-Za-z])(?:lecture|lec)\.?[\s_\-]*\d", re.I)
+
+
+def note_word(book):
+    """"Ch" or "Lec": what the numbering of a note is called, decided by the file name it was imported with ("AE6009 CH 1.1 Notes.html", "Chapter 3 Notes.html" -> "Ch"; "Lec 21 Notes.html" -> "Lec";
+    when both words are in the name, the first one). A note with no recorded file name is judged by its title, and when neither names a chapter it is a lecture. `book`: a Library row (dict)."""
+    for text in ((book or {}).get("orig_name") or "", (book or {}).get("title") or ""):
+        c, l = _CHAPTER_WORD.search(text), _LECTURE_WORD.search(text)
+        if c and (not l or c.start() < l.start()):
+            return "Ch"
+        if l:
+            return "Lec"
+    return "Lec"
+
+
+def note_label(book):
+    """"Ch 1.1" or "Lec 21": the numbering of a note with its word; "" when the note has no number."""
+    lecture = str((book or {}).get("lecture") or "").strip()
+    return f"{note_word(book)} {lecture}" if lecture else ""
+
+
+def note_name(book):
+    """"Ch 1.1 · Title" (just the title when the note has no number)."""
+    label = note_label(book)
+    return (label + " · " if label else "") + (book or {}).get("title", "")
 
 
 def clean_stem(name):

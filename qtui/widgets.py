@@ -210,6 +210,31 @@ class TopButton(QToolButton):
         return False
 
 
+class WebTopButton(TopButton):
+    """The same round button over a web view (the cards of a quiz scroll inside it): shown once the page is scrolled down, a click scrolls it back to the top."""
+
+    def __init__(self, view, colors):
+        QToolButton.__init__(self, view)
+        self.area = view
+        self.setObjectName("totop")
+        self.setFixedSize(self.SIZE, self.SIZE)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("back to top")
+        self.set_colors(colors)
+        self.clicked.connect(lambda: view.page().runJavaScript("window.scrollTo({top: 0, behavior: 'smooth'});"))
+        view.page().scrollPositionChanged.connect(lambda pos: self._sync(pos.y()))
+        view.installEventFilter(self)
+        self.hide()
+
+    def _sync(self, y=0):
+        self.setVisible(y > self.SHOWN_AFTER)
+        self._place()
+
+    def _place(self):
+        self.move(self.area.width() - self.SIZE - self.MARGIN - 12, self.area.height() - self.SIZE - self.MARGIN)
+        self.raise_()
+
+
 class GradePie(QWidget):
     """A donut of what each part of the grade is worth (the syllabus weights), one chart color for each part (`colors['s1'..'s8']`, then they repeat); the letter grade and the percent in its middle.
     `rows` = [{'item', 'percent'}]; a slice names itself in its tooltip."""

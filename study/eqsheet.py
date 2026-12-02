@@ -9,6 +9,7 @@ import uuid
 
 from core import crud
 from core.database import DATA_DIR, PDF_DIR, data_path, stored_path
+from library import naming
 
 DIR = DATA_DIR / "equation_sheets"
 SHEET_TITLE = re.compile(r"formula sheet|equation sheet", re.I)
@@ -96,8 +97,7 @@ def build(course, event, notes):
     mathjax = cfg.group(0) if cfg else "<script>window.MathJax={tex:{inlineMath:[['\\\\(','\\\\)']],displayMath:[['\\\\[','\\\\]']]},svg:{fontCache:'global'}};</script>"
     parts = ""
     for b, sheet in notes:
-        lec = f"Lec {b['lecture']} · " if b.get("lecture") else ""
-        parts += f'<section class="note"><h2>{html.escape(lec + b["title"])}</h2>{sheet}</section>'
+        parts += f'<section class="note"><h2>{html.escape(naming.note_name(b))}</h2>{sheet}</section>'
     title = f"{course['code']} {event['title']} Equation Sheet"
     return (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{html.escape(title)}</title>{mathjax}<script src='https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js' async></script>"

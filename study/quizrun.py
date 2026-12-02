@@ -10,7 +10,7 @@ from functools import lru_cache
 
 from core import crud, settings
 from core.database import DATA_DIR, data_path
-from library import browse
+from library import browse, naming
 from study import macros
 from study import quizgen
 from study import quizparts
@@ -144,7 +144,7 @@ def course_chapters(course, books=None):
         extra = _extra_parts(str(path), path.stat().st_mtime, path.stat().st_size)
         if qs or extra["speed"] or extra["guided"] or extra["closed"]:
             out.append({"book": b, "questions": qs, "path": path, "speed": extra["speed"], "guided": extra["guided"], "closed": extra["closed"],
-                        "name": (f"Lec {b['lecture']} · " if b.get("lecture") else "") + b["title"]})
+                        "name": naming.note_name(b)})
     return out
 
 

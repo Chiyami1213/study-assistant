@@ -4,7 +4,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QMenu, QPushButton, QScrollArea, QTabWidget, QTableWidget, QToolButton,
                                QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -253,7 +253,7 @@ class Row(QFrame):
             lay.addWidget(btn, 0, Qt.AlignVCenter)                     # centered at its own height: never stretched with a tall row
         if when:
             date = QLabel(when)
-            date.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            date.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)              # the dates of a list start in one column
             self._date = date
             lay.addWidget(date, 0, Qt.AlignVCenter)
         if status:
@@ -296,14 +296,41 @@ class Row(QFrame):
                 lab.setFixedWidth(max(width, lab.sizeHint().width()) + 4)
 
 
-def _fit_table(table):
-    """A table as tall as its rows, so all of it shows and nothing scrolls (the rows are as high as their text and padding need)."""
-    table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-    table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+def _fit_now(table):
     table.ensurePolished()
+    header = table.horizontalHeader()
     table.resizeRowsToContents()
     rows = sum(table.rowHeight(r) for r in range(table.rowCount()))
-    table.setFixedHeight(table.horizontalHeader().height() + rows + 2 * table.frameWidth() + 2)
+    table.setFixedHeight(max(header.height(), header.sizeHint().height()) + rows + 2 * table.frameWidth() + 2)
+
+
+class _TableFit(QObject):
+    """Measures a table again when it is shown and when its font or style changes (the rows and the header are only as high as they will be once the table is on screen), so every row shows."""
+
+    def __init__(self, table):
+        super().__init__(table)
+        self.busy = False
+        table.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        if not self.busy and event.type() in (QEvent.Show, QEvent.FontChange, QEvent.StyleChange, QEvent.LayoutRequest):
+            self.busy = True
+            try:
+                before = obj.height()
+                _fit_now(obj)
+                if obj.height() != before:
+                    obj.updateGeometry()
+            finally:
+                self.busy = False
+        return False
+
+
+def _fit_table(table):
+    """A table as tall as its rows, so all of it shows and nothing scrolls (the rows are as high as their text and padding need; measured again when the table is shown)."""
+    table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    _fit_now(table)
+    _TableFit(table)
 
 
 def _grade_text(item):
@@ -559,7 +586,7 @@ class CoursesPage(QWidget):
 
     @staticmethod
     def _group_rows(lay):
-        """Rows that follow one another form one box: the first has the top corners, the last the bottom ones."""
+        """Marks where each row stands in a run of rows (`pos`: first, mid, last, only). Every row is drawn as a complete box of its own (theme `QFrame#listrow`)."""
         run = []
         items = [lay.itemAt(i).widget() for i in range(lay.count())] + [None]
         for w in items:
@@ -596,7 +623,7 @@ class CoursesPage(QWidget):
 
     # ---- Overview
     def _goals(self, lay, data, homework, events, assumed):
-        """What the work still to come must average to finish with an A or a B (the cutoffs of the syllabus)."""
+        """What the work still to come must average to finish with an A, a B or a C (the cutoffs of the syllabus)."""
         scale = {r["grade"]: r["min"] for r in data.get("scale") or [] if r.get("min") is not None} or dict(syllabus.DEFAULT_SCALE)
         left_hw = sum(1 for h in homework if h.get("score") is None)
         left_ex = sum(1 for e in events if e.get("score") is None)
@@ -609,14 +636,12 @@ class CoursesPage(QWidget):
                 return "Already secured"
             return f"{x:.0%}" if x <= 1 else f"Not reachable ({x:.0%} needed)"
 
-        for grade in ("A", "B"):
-            if grade not in scale:
-                continue
-            got = syllabus.needed(data, homework, events, scale[grade] / 100)
+        for grade, low in syllabus.goal_grades(scale):                       # A, B and C (at least three), the highest first
+            got = syllabus.needed(data, homework, events, low / 100)
             if not got:
                 return
             every, exams_only, hw_avg = got
-            rows.append((f"{grade} ({scale[grade]:g}% or more)", show(every), show(exams_only)))
+            rows.append((f"{grade} ({low:g}% or more)", show(every), show(exams_only)))
         if not rows:
             return
         table = QTableWidget(len(rows), 3)
@@ -675,12 +700,13 @@ class CoursesPage(QWidget):
                 lay.addWidget(QLabel("Nothing is due soon."))
         lay.addWidget(self._h("Grades"))
         hw_avg, ex_avg = cd._percent(homework), cd._percent(exams)
-        cols = QHBoxLayout()                                                    # as on the old page: what you have and what is needed on the left, what each part is worth on the right
+        cols = QHBoxLayout()                                                    # three columns: what you have and what is needed, the donut of what each part is worth, the table of the parts
         cols.setSpacing(30)
-        left, right = QVBoxLayout(), QVBoxLayout()
+        left, middle, right = QVBoxLayout(), QVBoxLayout(), QVBoxLayout()
         left.setSpacing(10)
-        cols.addLayout(left, 3)
-        cols.addLayout(right, 2)
+        cols.addLayout(left, 5)
+        cols.addLayout(middle, 2)
+        cols.addLayout(right, 3)
         lay.addLayout(cols)
         if hw_avg is None and ex_avg is None:
             left.addWidget(QLabel("No grades yet. Homework and exam grades appear here."))
@@ -709,7 +735,8 @@ class CoursesPage(QWidget):
             from qtui.widgets import GradePie
             top, bottom = ("100%", "of the grade") if not est else (syllabus.letter(est[0], data)[0], f"{est[0]:.1f}% now")
             pie = GradePie(data["rows"], top, bottom, _chart_colors())
-            right.addWidget(pie, 0, Qt.AlignHCenter)                           # the donut of what each part is worth, the table under it (one color for each part)
+            middle.addWidget(pie, 0, Qt.AlignHCenter | Qt.AlignTop)             # the donut of what each part is worth, its table in the next column (one color for each part)
+            middle.addStretch(1)
             t = QTableWidget(len(data["rows"]), 3)
             t.setHorizontalHeaderLabels(["Part of the Grade", "Weight", "Your Score So Far"])
             t.verticalHeader().hide()
@@ -795,6 +822,7 @@ class CoursesPage(QWidget):
             h.addWidget(QLabel(f"{pct}%"))
             pill = QLabel(level)
             color = {"Strong": "#2e9e5b", "Passed": "#3b82f6", "Failed": "#d64545"}.get(level, "#6b7280")
+            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")     # the bar in the color of its status (Strong green, Passed blue, Failed red)
             pill.setStyleSheet(f"border: 1px solid {color}; color: {color}; border-radius: 10px; padding: 1px 10px;")
             h.addWidget(pill)
             lay.addWidget(frame)

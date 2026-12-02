@@ -4,11 +4,11 @@ import re
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import crud, settings
-from library import syllabus
+from library import naming, syllabus
 
 
 def _caption(text):
@@ -206,6 +206,11 @@ class OutlineDialog(QDialog):
         lay.addWidget(self.warning)
         self.text = QPlainTextEdit(CO.to_text(self.current))
         self.table = _table(["Number", "Title", "Hours (Optional)"], [[r.get("number"), r.get("title"), r.get("hours")] for r in CO.rows_from_items(self.current)])
+        head = self.table.horizontalHeader()                                  # the number and hours as wide as their headers and text show in full, the title takes the rest
+        head.setStretchLastSection(False)
+        head.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        head.setSectionResizeMode(1, QHeaderView.Stretch)
+        head.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         self.table_bar = _table_buttons(self.table, ["", "", ""])
         self.table_bar_host = QWidget()
         self.table_bar_host.setLayout(self.table_bar)
@@ -410,7 +415,7 @@ class EquationSheets(QWidget):
         if not cands:
             lay.addWidget(_caption("No notes with a formula sheet yet. A sheet is built from the Formula Sheet section of the course notes."))
             return
-        self.labels = {b["id"]: (f"Lec {b['lecture']} · " if b.get("lecture") else "") + b["title"] for b, _ in cands}
+        self.labels = {b["id"]: naming.note_name(b) for b, _ in cands}
         lay.addWidget(_caption("Choose the notes each exam covers, then build the sheet. It uses the formula sheet of each chosen note."))
         self.lists = {}
         for e in exams:

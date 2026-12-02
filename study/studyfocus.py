@@ -9,6 +9,8 @@ PURE: `scope`, `chapter_items`, `homework_items`, `order`, `spread_items`, `sess
 import math
 import re
 
+from library import naming
+
 FAIL, STRONG = 60, 80
 MAX_BLOCK = 180
 REVIEW_BLOCK, WEAK_REVIEW_BLOCK, SHORT_BLOCK = 90, 75, 60
@@ -56,7 +58,9 @@ def scope(covers):
 
 
 def _lecture_numbers(lecture):
-    """{3} for "3", {4, 5} for "4-5"."""
+    """{3} for "3", {4, 5} for "4-5", {1} for "1.2" (part 2 of chapter 1: a dot is a part, not a range)."""
+    if re.fullmatch(r"\s*\d+\.\d+\s*", str(lecture or "")):
+        return {int(str(lecture).split(".")[0])}
     nums = [int(x) for x in re.findall(r"\d+", str(lecture or ""))]
     if not nums:
         return set()
@@ -78,7 +82,7 @@ def chapter_items(chapters, wanted=None):
         nums = _lecture_numbers(c.get("lecture"))
         if wanted is not None and not (nums & wanted):
             continue
-        label = f"Lec {c['lecture']}" if str(c.get("lecture") or "").strip() else (c.get("title") or "Notes")
+        label = f"{c.get('word') or 'Lec'} {c['lecture']}" if str(c.get("lecture") or "").strip() else (c.get("title") or "Notes")
         out.append((label, c.get("pct"), _weight(c.get("pct"))))
     return out
 
@@ -194,11 +198,11 @@ def course_material(course_id, part=None):
             continue
         s = stats.get(b["id"])
         pct = round(100 * (s["last_correct"] - s["last_assisted"]) / s["last_total"]) if s and s.get("last_total") else None
-        chapters.append({"lecture": b.get("lecture") or "", "title": crud.strip_part(b["title"]), "pct": pct})
+        chapters.append({"lecture": b.get("lecture") or "", "word": naming.note_word(b), "title": crud.strip_part(b["title"]), "pct": pct})
     chapters = [c for c in chapters if _lecture_numbers(c["lecture"]) != {0}]               # "Lec 0" is the course overview (the syllabus slides), nothing to review
     if any(_lecture_numbers(c["lecture"]) for c in chapters):
         chapters = [c for c in chapters if _lecture_numbers(c["lecture"])]                 # a notes file with no lecture number (the whole course in one file) is not a chapter
-    chapters.sort(key=lambda c: (min(_lecture_numbers(c["lecture"]) or {10 ** 6}), c["title"]))
+    chapters.sort(key=lambda c: (min(_lecture_numbers(c["lecture"]) or {10 ** 6}), [int(n) for n in re.findall(r"\d+", c["lecture"])], c["title"]))
     homework = [{"title": crud.strip_part(h["title"]), "score": h["score"], "points": h["points"]} for h in crud.list_homework(course_id) if crud.in_part(h["title"], part)]
     return chapters, homework
 

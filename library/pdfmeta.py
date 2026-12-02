@@ -103,7 +103,7 @@ def extract_html_info(data, filename=""):
     return info
 
 
-LECTURE_RE = re.compile(r"^\s*Lec(?:ture)?s?\.?\s*(\d+)(?:\s*[-\u2013\u2014]\s*(\d+))?\s*[:\-\u2013\u2014.]*\s*", re.I)
+LECTURE_RE = re.compile(r"^\s*Lec(?:ture)?s?\.?\s*(\d+(?:\.\d+)?)(?:\s*[-\u2013\u2014]\s*(\d+(?:\.\d+)?))?\s*[:\-\u2013\u2014.]*\s*", re.I)
 
 
 def split_lecture(title):
@@ -115,7 +115,7 @@ def split_lecture(title):
     return lecture, (title[m.end():].strip() or title.strip())
 
 
-CHAPTER_RE = re.compile(r"(?<![A-Za-z])(?:chapter|chap|ch)\.?[\s_\-]*(\d+)(?!\d)", re.I)
+CHAPTER_RE = re.compile(r"(?<![A-Za-z])(?:chapter|chap|ch)\.?[\s_\-]*(\d+(?:\.\d+)?)(?!\d)", re.I)       # "Ch 3", "CH 1.1"
 
 
 def guess_lecture(*texts):
