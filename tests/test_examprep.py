@@ -84,3 +84,9 @@ def test_home_shows_the_preparation_of_each_exam_of_the_countdown():
     assert hd.prep_line(None) == ("Scope not set", 0, "Not Started")
     assert hd.prep_line(E.status("HW 3", CHAPTERS))[0] == "No study guide in its scope"
     assert hd.prep_line(E.status("Ch 1.1, Ch 1.2, Ch 2.1", CHAPTERS)) == ("Needs Work · 2/3 quizzed · 47% ready", 47, "Needs Work")
+
+
+def test_the_progress_bars_of_home_are_colored_by_their_percent():
+    from library import homedata as hd
+    c = hd.progress_color
+    assert c(0) == c(24) == "#e5484d" and c(25) == c(49) == "#f08a24" and c(50) == c(74) == "#e9b824" and c(75) == c(99) == "#9bc53d" and c(100) == "#2e9e5b" and c(None) == c(0)

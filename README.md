@@ -13,8 +13,8 @@ side, and let the app keep track of deadlines, grades and outlines. It runs on y
 
 - **Course library.** Import PDFs and HTML pages (textbooks, lecture slides, notes, homework, exams, syllabi) and browse them by type or by course (tiles), by the day, month or year they were
   added (a timeline that folds), or by title, as cards, tiles or a details table. Add files one by one, from a zip (after a confirmation page), or by pressing Update to read the folder you keep them in. Imports are copies; your originals are never changed.
-- **Note Reader.** Interactive HTML notes with tabs for the notes, mind map, equation sheet, assumptions, quiz and errata, next to a PDF window. Click an equation
-  or a source line and the matching slide or textbook page opens.
+- **Note Reader.** Interactive HTML notes with tabs for the notes, mind map, equation sheet, assumptions, quiz and errata, next to a PDF window. **Shift + click** an equation
+  and its lecture slide or textbook page opens in a window at the right with a box around the equation; a click on a source line opens that source.
 - **PDF reader.** Single, double or continuous pages, zoom and drag to move, search, and pen or highlighter drawing that is saved with the file.
 - **Homework and exams.** Written helper and grade-explanation pages shown beside the problem or graded paper, with Gradescope grade reports and exam preparation pages.
   **Edit** a homework or an exam for its grade and your own notes, and an exam for **what it covers** (homework, study guides, lecture slides, written as ranges like `HW 3-4; Ch 1.1-4.3`);

@@ -127,7 +127,7 @@ _EQSRC = r"""<script>
   [].forEach.call(document.querySelectorAll('h2,h3,.src,.eqb'), function (el) {
     if (el.classList.contains('src')) { cur = el; el._head = head;
       [].forEach.call(el.querySelectorAll(':scope > span'), function (sp) { sp.title = sp.classList.contains('vk') ? 'open this in the textbook' : 'open this in the lecture slides or notes'; }); }
-    else if (el.classList.contains('eqb')) { el._src = cur; el._head = head; el.title = 'open its source (shift: textbook)'; }
+    else if (el.classList.contains('eqb')) { el._src = cur; el._head = head; el.title = 'shift + click: open this equation in its lecture slides or textbook, with a box around it'; }
     else head = el;
   });
   function text(el) { return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
@@ -147,12 +147,15 @@ _EQSRC = r"""<script>
   document.addEventListener('click', function (e) {
     var eq = e.target.closest && e.target.closest('.eqb'); if (!eq) return;
     if (e.target.closest('a,button,input,textarea,select')) return;
-    if (!e.shiftKey && window.getSelection && String(window.getSelection()).length > 2) return;          // a drag over text is a selection, not a click (a Shift-click always means the textbook)
-    if (e.shiftKey && window.getSelection) window.getSelection().removeAllRanges();
+    if (!e.shiftKey) return;                                                                            // only Shift + click opens the source (a plain click selects, highlights, follows a link)
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    var tex = '';                                                                                       // the equation itself, so the app can find it on the page and box it
+    try { var items = MathJax.startup.document.getMathItemsWithin(eq); if (items && items.length) tex = items.map(function (it) { return it.math; }).join(' '); } catch (err) {}
+    if (!tex) tex = text(eq.querySelector('.eqm'));
     var src = eq._src, spans = src ? src.querySelectorAll('span') : [], ctx = text(eq._head), p = eq.previousElementSibling, n = 0;
     while (p && n < 3) { if (p.tagName === 'P') { ctx += ' ' + text(p); break; } p = p.previousElementSibling; n++; }
     var payload = {note: BOOK, src: spans.length ? text(spans[0]) : '', vk: src && src.querySelector('.vk') ? text(src.querySelector('.vk')) : '',
-                   eq: text(eq.querySelector('.eqn')), ctx: ctx.slice(0, 700), head: text(eq._head), shift: !!e.shiftKey};
+                   eq: text(eq.querySelector('.eqn')), ctx: ctx.slice(0, 700), head: text(eq._head), shift: false, tex: tex.slice(0, 1500)};
     sendEq(payload);
   }, true);
 })();

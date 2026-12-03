@@ -680,3 +680,17 @@ def test_the_loading_screen_draws_and_runs_to_a_hundred_percent(qapp):
     s.finish()
     assert s.shown_value == 100 and not s.grab().isNull()
     s.close()
+
+
+def test_a_drop_down_box_with_a_fixed_width_is_widened_to_its_longest_item(qapp):
+    from PySide6.QtWidgets import QComboBox
+    from qtui import combomenu
+    box = QComboBox()
+    box.addItems(["AE 6451", "MA 161 / 162 / 261 Calculus"])
+    box.setFixedWidth(60)
+    combomenu.fit_text(box)
+    assert box.maximumWidth() > 60 and box.minimumWidth() == box.maximumWidth()
+    free = QComboBox()
+    free.addItem("a long title that may shrink with the window")
+    combomenu.fit_text(free)
+    assert free.maximumWidth() >= 16777215                          # a box of long titles with no maximum is left alone

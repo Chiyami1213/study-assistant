@@ -48,8 +48,26 @@ def show_menu(combo):
     return menu
 
 
+FREE = 16777215                                           # QWIDGETSIZE_MAX
+ARROW = 52                                                # the padding and the arrow of a box, beside its text
+
+
+def fit_text(combo):
+    """THE RULE FOR EVERY DROP-DOWN BOX (as for a button, `qtui/buttonicons.fit_text`): the chosen text is never cut. A box with a fixed or maximum width narrower than its longest item needs is widened to
+    it. A box meant to shrink (long titles: it has no maximum width) is left alone."""
+    if combo.isEditable() or combo.count() == 0 or combo.maximumWidth() >= FREE:
+        return
+    fm = combo.fontMetrics()
+    need = max(fm.horizontalAdvance(combo.itemText(i)) for i in range(combo.count())) + ARROW
+    if combo.maximumWidth() < need:
+        combo.setMinimumWidth(max(combo.minimumWidth(), need))
+        combo.setMaximumWidth(need)
+
+
 class ComboMenu(QObject):
     def eventFilter(self, obj, event):
+        if isinstance(obj, QComboBox) and event.type() in (QEvent.Show, QEvent.FontChange, QEvent.StyleChange):
+            fit_text(obj)
         if not isinstance(obj, QComboBox) or obj.isEditable() or not obj.isEnabled():
             return False
         kind = event.type()

@@ -6,7 +6,7 @@ import json
 import re
 import urllib.parse
 
-from PySide6.QtCore import QUrl, Qt, Signal
+from PySide6.QtCore import QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QCursor
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -43,7 +43,7 @@ class ReaderWindow(QFrame):
     """One window of the reader. `kind` is 'notes' or 'reference'; `changed` is emitted when it should be remembered."""
     changed = Signal()
     close_requested = Signal(str)
-    open_requested = Signal(int, int)             # a note asked for a page of a file of the Library: book id, page
+    open_requested = Signal(int, int, object)     # a note asked for a page of a file of the Library: book id, page, the box to draw on it (a mark of the PDF reader) or None
 
     def __init__(self, win, closable):
         super().__init__()
@@ -57,15 +57,13 @@ class ReaderWindow(QFrame):
         lay.setSpacing(6)
         bar = QHBoxLayout()
         self.course = QComboBox()
-        self.course.setMinimumWidth(70)
         self.kind = QComboBox()
         self.file = QComboBox()
         self.file.setMinimumWidth(90)
-        self.file.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.file.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)     # only the file box (long titles) shrinks with the window, so a window can be made narrow
         self.file.setMinimumContentsLength(6)
-        for box in (self.course, self.kind, self.file):       # the boxes shrink with the window (long names are cut), so a window can be made narrow
-            box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            box.setMinimumContentsLength(3)
+        for box in (self.course, self.kind):                  # the course (its code) and the kind hold short text: as wide as their longest item, never cut
+            box.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.kind.setVisible(win["type"] == "reference")
         for w in (self.course, self.kind):
             bar.addWidget(w)
@@ -188,13 +186,23 @@ class ReaderWindow(QFrame):
         """A slide number ("slide:<note>:<lecture>:<page>") or an equation ("eq:<json>") was clicked in the note: its source is shown."""
         from library import sourcelinks
         kind, _, rest = text.partition(":")
+        mark = None
         try:
             if kind == "slide":
                 found, miss = sourcelinks.slide_target(text), "these slides are not in the library."
             elif kind == "eq":
                 payload = json.loads(urllib.parse.unquote(rest))
-                found = sourcelinks.equation_target(payload)
                 miss = "this source is not in the library, or it names no page." if payload.get("chip") else "no source page is listed for this equation."
+                if payload.get("chip"):
+                    found = sourcelinks.equation_target(payload)
+                else:                                                            # Shift + click on an equation: its page, and where the equation is on it
+                    place = sourcelinks.equation_place(payload)
+                    found = (place["book"], place["page"]) if place else None
+                    if place and place["rect"]:
+                        mark = {"n": 1, "label": "Equation " + str(payload.get("eq") or "").strip(), "page": place["page"] - 1, "size": place["size"], "rect": place["rect"],
+                                "active": True, "chip": True, "color": "#e0a100"}
+                    elif place:
+                        QToolTip.showText(QCursor.pos(), "this is its page; the equation could not be found in the text of the page (a picture, handwriting or a scan).", self)
             else:
                 return
         except Exception:                                                        # a damaged pdf or an odd source line: nothing opens, the click is not an error
@@ -203,10 +211,10 @@ class ReaderWindow(QFrame):
         if not found:
             QToolTip.showText(QCursor.pos(), miss, self)
             return
-        self.open_requested.emit(found[0]["id"], found[1])
+        self.open_requested.emit(found[0]["id"], found[1], mark)
 
-    def show_reference(self, book, page):
-        """This window shows page `page` of the file `book` (a Library PDF)."""
+    def show_reference(self, book, page, mark=None):
+        """This window shows page `page` of the file `book` (a Library PDF), with `mark` (a box of the PDF reader: an equation found on the page) drawn on it."""
         if self.win["type"] != "reference":
             self.win["type"] = "reference"
             self.kind.setVisible(True)
@@ -215,12 +223,16 @@ class ReaderWindow(QFrame):
         LS._remember(pages={**pages, str(book["id"]): page})
         if self.book and self.book["id"] == book["id"] and self.stack.currentWidget() is self.pdf:
             self.pdf.go(page)
+            self.pdf.set_marks([mark] if mark else [], show=bool(mark))
             return
         self.win["book"] = book["id"]
         self._loading = True
         self._fill_courses()
         self._loading = False
         self._file_changed()
+        if mark and self.stack.currentWidget() is self.pdf:
+            self.pdf.set_marks([mark], show=False)
+            QTimer.singleShot(250, lambda: self.pdf.set_marks([mark]))          # once the pages are laid out: scroll to the box
         self.changed.emit()
 
     # ---------------------------------------------------------------- showing a file
@@ -369,21 +381,21 @@ class NoteReaderPage(QWidget):
         self._sizes()
         self.add.setEnabled(len(self.windows) < LS.MAX_WINDOWS)
 
-    def _open_pdf(self, book_id, page):
-        """Shows a page of a PDF: in the window that has the file open; else in a new Reference window; with three windows already, in the first Reference window."""
+    def _open_pdf(self, book_id, page, mark=None):
+        """Shows a page of a PDF: in the window that has the file open; else in a new Reference window at the right; with three windows already, in the first Reference window. `mark`: a box to draw on the page."""
         book = crud.get_book(book_id)
         if not book:
             return
         for w in self.windows:
             if w.win["type"] == "reference" and w.win.get("book") == book_id:
-                w.show_reference(book, page)
+                w.show_reference(book, page, mark)
                 return
         if len(self.windows) < LS.MAX_WINDOWS:
             self._add("reference")
             target = self.windows[-1]
         else:
             target = next((w for w in self.windows if w.win["type"] == "reference"), self.windows[-1])
-        target.show_reference(book, page)
+        target.show_reference(book, page, mark)
         self._save()
 
     def _close(self, wid):

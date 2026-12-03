@@ -139,6 +139,18 @@ def exam_countdowns(courses, today=None):
     return out
 
 
+PROGRESS_COLORS = (("#e5484d", 25), ("#f08a24", 50), ("#e9b824", 75), ("#9bc53d", 100))     # red, orange, yellow, yellow-green; 100 % is green
+DONE_COLOR = "#2e9e5b"
+
+
+def progress_color(pct):
+    """The color of a progress bar on Home, the same in every color theme: red under 25 %, orange under 50 %, yellow under 75 %, yellow-green up to 99 % and green at 100 %."""
+    pct = max(0, min(100, pct or 0))
+    if pct >= 100:
+        return DONE_COLOR
+    return next(color for color, below in PROGRESS_COLORS if pct < below)
+
+
 def prep_line(status):
     """(right-hand text, percent for the bar, level) of an exam's preparation on Home from `examprep.status` (None when its scope is not set)."""
     if status is None:

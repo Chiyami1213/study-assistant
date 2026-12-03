@@ -92,3 +92,60 @@ def test_the_pages_carry_the_webchannel_script_themselves(course):
     assert 'src="qrc:///qtwebchannel' not in notehtml.note_html(crud.get_book(course["note"]), NOTE)
     assert 'src="qrc:///qtwebchannel' not in panelhtml.wrap("x", colors)
     assert 'src="qrc:///qtwebchannel' not in quizhtml.page(colors, "")
+
+
+def test_a_source_line_is_read_in_its_many_forms():
+    from library import sourcelinks as S
+    assert S._page_list("2–9, 13") == [2, 3, 4, 5, 6, 7, 8, 9, 13] and S._page_list("pp. 2 to 4") == [2, 3, 4] and S._page_list("12–13 and 75") == [12, 13, 75]
+    assert S._title_and_pages("Vorticity slides 2–4") == ("vorticity", [2, 3, 4]) and S._title_and_pages("slides pp. 2–3") == ("", [2, 3])
+    assert S._title_and_pages("Perfect Gases 1-2") == ("perfect gases", [1, 2])
+
+
+def test_lecture_options_name_the_deck_and_its_pages(course):
+    from core import crud
+    from library import sourcelinks as S
+    note = crud.get_book(course["note"])
+    for line, pages in (("Lec 3, slides 2-3", [2, 3]), ("Handwritten notes p. 9 · Lec 3 Intro slides 2–4", [2, 3, 4]), ("Lec 3 slides pp. 1–2", [1, 2]), ("Lecture slides pp. 3 to 4", [3, 4])):
+        got = S.lecture_options(note, line)
+        assert got and got[0][0]["id"] == course["slides"] and got[0][1] == pages, line
+    assert S.lecture_options(note, "AAE 301 Lec 3, slides 1–2") == []                         # the lecture of another course
+    assert S.lecture_source(note, "Lec 3, slides 2-3", "slide three")[1] == 3
+
+
+def test_an_equation_is_found_on_the_page_and_boxed(course, tmp_path):
+    import pymupdf
+    from library import sourcelinks as S
+    bag = S.tex_symbols(r"\[\class{v-F}{F} = \vr{K}{K}\,\frac{\Delta l}{L}\]")
+    assert bag["F"] == 1 and bag["K"] == 1 and bag["Δ"] == 1 and bag["="] == 1 and "v" not in bag     # the names of \class and \vr are not part of the equation
+    path = tmp_path / "deck.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((72, 100), "Hooke's law states that stress is proportional to strain", fontsize=12)
+    page.insert_text((90, 300), "F = K d l / L", fontsize=14)
+    page.insert_text((72, 500), "where the spring constant depends on the material", fontsize=12)
+    doc.save(str(path))
+    rect, size, score = S.equation_rect(path, 1, r"F = K\,\frac{d\,l}{L}")
+    assert 270 < rect[1] < 300 < rect[3] < 320 and size == (612.0, 792.0) and score > 0.6       # the line of the equation, not the text around it
+    assert S.equation_rect(path, 1, r"\omega_z = \frac{\partial v}{\partial x}") is None          # an equation that is not on the page gets no box
+
+
+def test_shift_click_on_an_equation_opens_its_page_with_a_box(qapp, course):
+    import pymupdf
+    from core.database import DATA_DIR
+    from qtui.pages.notereader_page import NoteReaderPage
+    path = DATA_DIR / "pdfs" / "slides3.pdf"
+    doc = pymupdf.open(str(path))
+    doc[1].insert_text((90, 300), "F = K d l / L", fontsize=14)                                # the equation is on slide 2
+    doc.saveIncr()
+    doc.close()
+    page = NoteReaderPage()
+    page.resize(1300, 800)
+    page.show()
+    notes = next(w for w in page.windows if w.win["type"] == "notes")
+    payload = {"note": course["note"], "src": "Lec 3, slides 2-3", "vk": "", "ctx": "slide three", "head": "Intro", "eq": "(1)", "tex": r"F = K\,\frac{d\,l}{L}"}
+    notes._message("eq:" + urllib.parse.quote(json.dumps(payload)))
+    ref = next(w for w in page.windows if w.win["type"] == "reference" and w.win.get("book") == course["slides"])
+    marks = ref.pdf.canvas.marks
+    assert ref.pdf.canvas.current + 1 == 2 and list(marks) == [1] and marks[1][0]["label"] == "Equation (1)"     # the page the equation is on (not the one the words fit), boxed
+    notes._message("eq:" + urllib.parse.quote(json.dumps({**payload, "tex": r"\omega = 2\pi f"})))
+    assert ref.pdf.canvas.marks == {}                                                          # not found on its pages: the page opens without a box
