@@ -69,6 +69,16 @@ class HomePage(QWidget):
         settings.set_tutorial(mode="active", welcomed=True)
         self.refresh()
 
+    def _welcome_when_ready(self, tries=0):
+        """The welcome box waits until the window is on the screen and the loading screen (always on top) has gone: Home is drawn while the window is still being made, and a box opened then
+        would sit behind the loading screen, with nothing to click."""
+        from PySide6.QtWidgets import QApplication
+        splash = any(w.isVisible() and (w.windowFlags() & Qt.SplashScreen) == Qt.SplashScreen for w in QApplication.topLevelWidgets())
+        if self.window().isVisible() and not splash:
+            QTimer.singleShot(300, self._welcome)
+        elif tries < 600:                                                 # at most about two minutes
+            QTimer.singleShot(200, lambda: self._welcome_when_ready(tries + 1))
+
     def _welcome(self):
         box = QMessageBox(self.window())
         box.setWindowTitle("Welcome to Study Assistant")
@@ -91,7 +101,7 @@ class HomePage(QWidget):
             return
         if not state.get("welcomed"):
             settings.set_tutorial(welcomed=True)
-            QTimer.singleShot(0, self._welcome)
+            self._welcome_when_ready()
         flags = TD.done_flags(TD.facts())
         done = sum(flags.values())
         card = QFrame()

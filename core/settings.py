@@ -842,6 +842,23 @@ def set_collapsed(sections):
     _save(data)
 
 
+def get_homework_removed():
+    """{course id: [keys]} of the homework a student deleted from a course page (`crud.homework_key`): `coursedata.ensure_homework` does not bring them back."""
+    d = _load().get("homework_removed")
+    return d if isinstance(d, dict) else {}
+
+
+def add_homework_removed(course_id, key):
+    data = _load()
+    d = data.get("homework_removed") if isinstance(data.get("homework_removed"), dict) else {}
+    keys = list(d.get(str(course_id)) or [])
+    if key not in keys:
+        keys.append(key)
+    d[str(course_id)] = keys
+    data["homework_removed"] = d
+    _save(data)
+
+
 def get_lab():
     """Lab page state: window order, open reference file and page per file, open note."""
     return _load().get("lab", {})

@@ -344,8 +344,17 @@ def set_homework_grade(hw_id, score, points, note=None):
           (score, points if score is not None else None, (note or "").strip() or None, hw_id))
 
 
+def homework_key(title):
+    """What makes two titles the same homework: its number and part ("HW 3", "Homework 3" and "Problem Set 3" are one), else the title's letters and digits."""
+    num = re.search(r"\d+", strip_part(title))
+    return f"{int(num.group())}|{part_tag(title) or ''}" if num else re.sub(r"[^a-z0-9]+", "", (title or "").lower())
+
+
 def delete_homework(hw_id):
+    rows = _all("SELECT course_id, title FROM homework_pairs WHERE id=?", (hw_id,))
     _exec("DELETE FROM homework_pairs WHERE id=?", (hw_id,))
+    if rows:
+        settings.add_homework_removed(rows[0]["course_id"], homework_key(rows[0]["title"]))       # a Library file or a task of it must not bring the row back
 
 
 # ---------- Quizzes / flashcards ----------

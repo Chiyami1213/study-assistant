@@ -42,7 +42,7 @@ first, or to keep both.
 
 **Where are my files?** `%APPDATA%\Study Assistant` on Windows. Updating or reinstalling never touches them.
 
-**How do I back up, or move to another computer?** Settings > Backup keeps a copy of your Library; *Export My Files* makes one zip, and *Import* on the other computer brings it
+**How do I back up, or move to another computer?** Settings > Backup keeps a copy of your Library; *Export My Files* makes one zip, and *Import* on the other computer brings it You can choose which courses and which document types go into the zip (or come out of it); importing a part is merged into what you already have.
 back.
 
 **The window closes or stops responding.** Open Study Assistant again; your files are safe. The app keeps a log in the `logs` folder of the data folder (`crash.log` says where a hard crash happened): include its last lines when you report the problem.

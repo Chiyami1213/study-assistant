@@ -49,9 +49,24 @@ def data_files():
     return [(p, rel) for p, rel in _walk(DATA_DIR, SKIP_DATA_DIRS) if not (len(rel.parts) == 1 and rel.name.startswith("study.db"))]
 
 
-def estimate():
+def _part(selection):
+    """The selection when it is really a part (not every course and every type), else None: the usual full export."""
+    if selection is None:
+        return None
+    from datafiles import partial
+    db = DATA_DIR / "study.db"
+    return None if not db.exists() or partial.is_everything(selection, partial.catalog(db)) else selection
+
+
+def part_files(selection):
+    """[(file, path relative to the data folder)] of a chosen part (datafiles/partial.py)."""
+    from datafiles import partial
+    return [(p, Path(rel)) for rel, p in sorted(partial.files(DATA_DIR, DATA_DIR / "study.db", selection).items())]
+
+
+def estimate(selection=None):
     """{bytes, files} of what an export holds, for the page to show before it is made."""
-    data = data_files()
+    data = part_files(selection) if _part(selection) else data_files()
     return {"bytes": sum(p.stat().st_size for p, _ in data), "files": len(data)}
 
 
@@ -95,7 +110,7 @@ class Cancelled(RuntimeError):
     """The student pressed Cancel Export: the unfinished zip is removed and nothing else was changed."""
 
 
-def make_export(dest_dir, progress=None, name=None, cancelled=None):
+def make_export(dest_dir, progress=None, name=None, cancelled=None, selection=None):
     """Write the zip into dest_dir and return its path. progress(fraction, message) is called along the way; `cancelled()` is asked between the blocks of a file and stops the export (raises `Cancelled`,
     the half-written zip is deleted). Raises RuntimeError with a clear reason."""
     cancelled = cancelled or (lambda: False)
@@ -105,7 +120,8 @@ def make_export(dest_dir, progress=None, name=None, cancelled=None):
         raise RuntimeError("Choose a folder outside the program folder and outside the data folder (the Desktop, a USB drive, OneDrive ...).")
     dest_dir.mkdir(parents=True, exist_ok=True)
     progress(0.0, "Listing the files...")
-    data = data_files()
+    selection = _part(selection)
+    data = part_files(selection) if selection else data_files()
     total = sum(p.stat().st_size for p, _ in data) or 1
     space = check_space(dest_dir, {"bytes": total})
     if not space["ok"]:
@@ -140,12 +156,17 @@ def make_export(dest_dir, progress=None, name=None, cancelled=None):
             db = DATA_DIR / "study.db"
             if db.exists():                                          # a consistent copy even while the app is writing to it
                 copy = Path(tmpdir.name) / "study.db"
-                a, b = sqlite3.connect(db), sqlite3.connect(copy)
-                try:
-                    a.backup(b)
-                finally:
-                    b.close()
-                    a.close()
+                if selection:
+                    from datafiles import partial
+                    partial.filtered_database(db, copy, selection)           # only the chosen courses and types; payload/selection.json tells Import the zip is a part
+                    z.writestr(partial.SELECTION, partial.manifest(selection))
+                else:
+                    a, b = sqlite3.connect(db), sqlite3.connect(copy)
+                    try:
+                        a.backup(b)
+                    finally:
+                        b.close()
+                        a.close()
                 add(copy, "payload/data/study.db")
             for p, rel in data:
                 add(p, "payload/data/" + rel.as_posix())
@@ -183,7 +204,7 @@ def cancel():
     return JOB["running"]
 
 
-def start(dest_dir):
+def start(dest_dir, selection=None):
     with _lock:
         if JOB["running"]:
             return False
@@ -191,7 +212,7 @@ def start(dest_dir):
 
     def work():
         try:
-            JOB["result"] = str(make_export(dest_dir, lambda f, m: JOB.update(fraction=f, message=m), cancelled=lambda: JOB["cancel"]))
+            JOB["result"] = str(make_export(dest_dir, lambda f, m: JOB.update(fraction=f, message=m), cancelled=lambda: JOB["cancel"], **({"selection": selection} if selection else {})))
         except Cancelled:
             JOB["cancelled"] = True
         except Exception as e:

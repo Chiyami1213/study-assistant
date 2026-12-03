@@ -136,6 +136,38 @@ def parse_grade(score_text, points_text):
     return score, points
 
 
+def ensure_homework(course):
+    """The Homework tab lists the homework of the course page (`homework_pairs`). Homework that is only a Library file (a problem set imported with Add Files, on a new device for example) or only a
+    Homework task of the Calendar (Task List, calendar feeds, Import From Syllabus) has no row there, so it is added now: the title, the due date and time of the task (done when the task is done),
+    else the Library file's title. The same number and part is the same homework (`crud.homework_key`); a homework the student deleted is not brought back. Returns how many rows were added."""
+    from core import settings
+    cid = course["id"]
+    have = {crud.homework_key(h["title"]) for h in crud.list_homework(cid)} | set(settings.get_homework_removed().get(str(cid)) or [])
+    added = 0
+    try:
+        from planner import store as planner_store, task_store, timeutil
+        zone = planner_store.get_term().zone
+        for k in task_store.list_tasks(course_id=cid):
+            key = crud.homework_key(k.title)
+            if k.category != "Homework" or k.personal or key in have:
+                continue
+            local = timeutil.to_local(k.due, zone) if k.due else None
+            hid = crud.add_homework(cid, k.title, local.date().isoformat() if local else None, "", "", due_time=local.strftime("%H:%M") if local else None)
+            if k.is_done:
+                crud.set_homework_status(hid, "verified")
+            have.add(key)
+            added += 1
+    except Exception:
+        pass
+    for b in crud.list_books():
+        key = crud.homework_key(b["title"])
+        if b["kind"] == "Homework" and cid in b["course_ids"] and key not in have:
+            crud.add_homework(cid, b["title"], None, "", "", problem_file=b.get("pdf_path"))
+            have.add(key)
+            added += 1
+    return added
+
+
 def _homework_items(course):
     return sorted((h for h in crud.list_homework(course["id"]) if crud.in_part(h["title"], course.get("part"))),
                   key=lambda h: (h["due_date"] or "9999-12-31", crud._natural_key(h["title"])))

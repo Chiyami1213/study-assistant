@@ -270,7 +270,8 @@ class MoreSettings(QWidget):
         sub.setStyleSheet("font-size: 17px; font-weight: 700; padding-top: 10px;")
         from qtui.widgets import with_help
         self.lay.addLayout(with_help(sub, "export my files makes one zip with your database, settings and imported files (covers, photos, grades and drawings too), to keep as a backup or to take to "
-                                          "another device. on that device, install study assistant, then choose the zip under import. nothing is deleted: a file that is already there and differs is "
+                                          "another device. a window asks which courses and which document types to include, so you can also export or import only some of them (an import of a part is merged into what you have). "
+                                          "on the other device, install study assistant, then choose the zip under import. nothing is deleted: a file that is already there and differs is "
                                           f"copied to backups\\before import first. your files are kept in {exportfiles.DATA_DIR}.", self.colors))
         self.export_dest, b = self._folder_row("Save the Export In", "a folder outside the program folder, such as the desktop, onedrive or a usb drive", str(Path.home() / "Desktop"))
         b.clicked.connect(lambda: self._pick_folder(self.export_dest))
@@ -281,7 +282,7 @@ class MoreSettings(QWidget):
         self.export_bar.setRange(0, 100)
         self.export_bar.setTextVisible(False)                          # the bar is thin: its text is in the label above it
         self.export_bar.hide()
-        self.export_go = _button("Export My Files", self._start_export, "packs your files into one zip; nothing is changed or removed")
+        self.export_go = _button("Export My Files", self._start_export, "asks what to include (courses and document types), then packs those files into one zip; nothing is changed or removed")
         self.export_cancel = _button("Cancel Export", self._cancel_export, "stops packing now and deletes the unfinished zip; nothing else is changed")
         self.export_cancel.hide()
         buttons = QHBoxLayout()
@@ -301,7 +302,7 @@ class MoreSettings(QWidget):
         self.import_zip.textChanged.connect(self._import_info)
         self.import_info = _caption("")
         self.lay.addWidget(self.import_info)
-        self.import_go = _button("Import", self._start_import, "adds the files of the zip to this app; nothing is deleted")
+        self.import_go = _button("Import", self._start_import, "asks what to bring (courses and document types), then adds those files of the zip to this app; nothing is deleted")
         self.import_go.setEnabled(False)
         self.lay.addWidget(self.import_go, 0, Qt.AlignLeft)
         self.import_bar = QProgressBar()
@@ -335,9 +336,26 @@ class MoreSettings(QWidget):
             self.export_info.setStyleSheet("color: #e0a030;")
         self.export_go.setEnabled(self._export_ok and not self._exp.JOB["running"])
 
+    def _choose(self, title, intro, catalog, action):
+        """The window that asks which courses and which document types: (courses, kinds) or None when it was cancelled."""
+        from qtui.selection_dialog import SelectionDialog
+        d = SelectionDialog(self, title, intro, catalog, action)
+        return d.selection() if d.exec() else None
+
     def _start_export(self):
         self.export_msg.hide()
-        if self._exp.start(self.export_dest.text().strip()):
+        from datafiles import partial
+        try:
+            catalog = partial.catalog(self._exp.DATA_DIR / "study.db")
+        except Exception:
+            catalog = None
+        selection = None
+        if catalog and (catalog["courses"] or catalog["kinds"]):
+            selection = self._choose("Export My Files", "Choose what goes into the zip. Tick every course and every type for all of your files (with the settings and the other folders); "
+                                     "a part holds only the ticked files with a database cut down to them, and can be imported into another device without replacing what it has.", catalog, "Export")
+            if selection is None:
+                return
+        if self._exp.start(self.export_dest.text().strip(), selection):
             self.export_go.setEnabled(False)
             self._export_was_running = True
 
@@ -370,7 +388,19 @@ class MoreSettings(QWidget):
 
     def _start_import(self):
         self.import_msg.hide()
-        if self._imp.start(self.import_zip.text().strip()):
+        selection = None
+        try:
+            catalog, is_partial = self._imp.zip_catalog(self.import_zip.text().strip())
+        except RuntimeError as e:
+            self._say(self.import_msg, str(e), ok=False)
+            return
+        if catalog and (catalog["courses"] or catalog["kinds"]):
+            note = ("This zip holds a part of someone's files: what you tick is merged into what you have (nothing is replaced or removed)." if is_partial else
+                    "Tick every course and every type to bring everything, the usual import. A part is merged into what you have; nothing is removed.")
+            selection = self._choose("Import", note, catalog, "Import")
+            if selection is None:
+                return
+        if self._imp.start(self.import_zip.text().strip(), selection):
             self.import_go.setEnabled(False)
             self._import_was_running = True
 
@@ -401,8 +431,9 @@ class MoreSettings(QWidget):
                 elif job["result"]:
                     r = job["result"]
                     if isinstance(r, dict):
+                        merged = f" {r['courses']} new courses and {r['books']} new files were added to the library." if r.get("merged") else ""
                         self._say(msg, f"Imported: {r['added']} files added, {r['replaced']} existing files replaced, {r['same']} existing files written again with the same content. "
-                                       "Close and reopen the app to use them." + (f" The files that were replaced were first copied to {r['backup']}." if r["backup"] else ""))
+                                       "Close and reopen the app to use them." + merged + (f" The files that were replaced were first copied to {r['backup']}." if r["backup"] else ""))
                     else:
                         self._say(msg, f"Done: {r}")
                 self._export_info()

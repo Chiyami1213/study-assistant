@@ -74,13 +74,32 @@ def _same(target, info):
     return crc == info.CRC
 
 
-def import_zip(path, progress=None):
-    """Import the zip; returns {added, replaced, same, backup}. progress(fraction, message). Raises RuntimeError with a clear reason."""
+def zip_catalog(path):
+    """(what the database in the zip holds: {courses, kinds}, is the zip a partial export) for the window that chooses what to import; (None, False) when the zip has no database."""
+    from datafiles import partial
+    p = Path(str(path).strip().strip('"'))
+    try:
+        return partial.read_zip(p)
+    except zipfile.BadZipFile:
+        raise RuntimeError("That file is not a zip, or it is damaged.")
+
+
+def import_zip(path, progress=None, selection=None):
+    """Import the zip; returns {added, replaced, same, backup}. progress(fraction, message). Raises RuntimeError with a clear reason.
+    `selection` = (courses, kinds) (sets of the zip's course ids and kinds, None = all) imports only that part and MERGES it into the database (datafiles/partial.py); a selection that covers
+    everything in a full export is the usual import that replaces the database."""
+    from datafiles import partial
+    if selection is not None:
+        cat, is_partial = zip_catalog(path)
+        if cat is None or (not is_partial and partial.is_everything(selection, cat)):
+            selection = None
     progress = progress or (lambda f, m: None)
     p = Path(str(path).strip().strip('"'))
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     backup = database.backups_dir() / f"Before Import {stamp}"
     added = replaced = same = 0
+    if selection is not None:
+        return _import_part(p, selection, backup, progress)
     with zipfile.ZipFile(p) as z:
         members = _members(z)
         total = sum(i.file_size for i, _ in members) or 1
@@ -132,6 +151,53 @@ def import_zip(path, progress=None):
     return {"added": added, "replaced": replaced, "same": same, "backup": str(backup) if backup.exists() else ""}
 
 
+def _import_part(p, selection, backup, progress):
+    """A chosen part of the zip merged into the app (datafiles/partial.merge_import): files are written one by one like the full import."""
+    from datafiles import partial
+    counts = {"added": 0, "replaced": 0, "same": 0}
+    with zipfile.ZipFile(p) as z:
+        members = {rel: info for info, rel in _members(z) if rel != "study.db"}
+        need = sum(i.file_size for i in members.values()) + (200 << 20)
+        free = shutil.disk_usage(DATA_DIR if DATA_DIR.exists() else DATA_DIR.parent).free
+        if free < need:
+            raise RuntimeError(f"Not enough free space for the import: about {need / 2**30:.1f} GB are needed and {free / 2**30:.1f} GB are free.")
+        live = DATA_DIR / "study.db"
+        if live.exists():                                                   # the database is copied first: a merge adds rows to it
+            backup.mkdir(parents=True, exist_ok=True)
+            a, b = sqlite3.connect(live, timeout=30), sqlite3.connect(backup / "study.db")
+            try:
+                a.backup(b)
+            finally:
+                b.close()
+                a.close()
+
+        def put(info, rel):
+            target = DATA_DIR / rel
+            if target.exists():
+                if _same(target, info):
+                    counts["same"] += 1
+                    return
+                keep = backup / rel
+                keep.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, keep)
+                counts["replaced"] += 1
+            else:
+                counts["added"] += 1
+            target.parent.mkdir(parents=True, exist_ok=True)
+            part = target.with_name(target.name + ".part")
+            with z.open(info) as fi, open(part, "wb") as fo:
+                shutil.copyfileobj(fi, fo, 1 << 20)
+            if part.stat().st_size != info.file_size:
+                part.unlink()
+                raise RuntimeError(f"{rel} could not be copied completely (is the disk full?).")
+            os.replace(part, target)
+
+        members = {rel: info for rel, info in members.items()}
+        made = partial.merge_import(p, DATA_DIR, live, selection, members, put, progress)
+    progress(1.0, "Done")
+    return {**counts, "backup": str(backup) if backup.exists() else "", "merged": True, **made}
+
+
 def _replace_database(new_db, backup):
     """Put the contents of new_db into the live database with sqlite's backup, after copying the current one to the backup folder."""
     check = sqlite3.connect(f"file:{new_db}?mode=ro", uri=True)
@@ -164,7 +230,7 @@ JOB = {"running": False, "fraction": 0.0, "message": "", "result": None, "error"
 _lock = threading.Lock()
 
 
-def start(path):
+def start(path, selection=None):
     with _lock:
         if JOB["running"]:
             return False
@@ -172,7 +238,7 @@ def start(path):
 
     def work():
         try:
-            JOB["result"] = import_zip(path, lambda f, m: JOB.update(fraction=f, message=m))
+            JOB["result"] = import_zip(path, lambda f, m: JOB.update(fraction=f, message=m), selection)
         except Exception as e:
             JOB["error"] = str(e)
         finally:

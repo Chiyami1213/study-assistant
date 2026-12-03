@@ -743,6 +743,7 @@ class CoursesPage(QWidget):
         lay.addWidget(note)
 
     def _tab_overview(self, lay, course):
+        cd.ensure_homework(course)
         homework, exams = cd._homework_items(course), cd._exam_items(course)
         data = cd._syllabus_data(course)
         finished = crud.course_status(course) == "Completed"
@@ -948,6 +949,7 @@ class CoursesPage(QWidget):
     # ---- Homework and Exams
     def _tab_homework(self, lay, course):
         today = date.today().isoformat()
+        cd.ensure_homework(course)
         homework = cd._homework_items(course)
         if not homework:
             lay.addWidget(self._h("Homework"))
