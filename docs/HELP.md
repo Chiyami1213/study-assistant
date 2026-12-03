@@ -14,7 +14,7 @@ time, bedtime and holidays).
 Brightspace: Calendar > Subscribe; Google Calendar: Settings > the calendar > Integrate calendar > Secret address in iCal format; Shovel: Calendar tab > the share icon > copy the .ics link), paste it, read it, check the table and add. The link is kept on this
 computer and read again to keep your tasks and events up to date (**Sync Now**, or when the app opens). Without a link, import an `.ics` file (Google Calendar: Settings > Import & export > Export).
 
-**Can I change the colors?** Settings > Appearance: choose Light, Dark or your device's setting, and a color theme: Graphite, Ocean, Forest, Plum, Lemon, Berries, Coffee, Carrot, or one of seven high-contrast themes in two complementary colors (Blue and Orange, Purple and Yellow, Teal and Coral, Red and Cyan, Green and Magenta, Gold and Blue, Violet and Lime).
+**Can I change the colors?** Settings > Appearance: choose Light, Dark or your device's setting, and a color theme: Graphite, Ocean, Forest, Plum, Lemon, Berries, Coffee, Carrot, two high-contrast themes (Teal and Coral, Violet and Lime), or one of five themes for color blindness: Blue and Orange (Deuteranopia), Gold and Blue (Protanopia), Red and Cyan (Tritanopia), Purple and Yellow (Red-Green Weak) and Black and White (Achromatopsia). A color-blind theme also changes the colors that carry a meaning (the progress bars on Home, Strong / Passed / Failed, an exam's review, the cushion, right and wrong quiz answers) to colors that type of color blindness tells apart; the others keep red for bad and green for good.
 
 **How do I remove what Auto-Plan placed?** Calendar > **Clear Auto-Plan** removes the sessions it made that have not started (the ones you placed yourself stay), or use the bin on a single tile.
 

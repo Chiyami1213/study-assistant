@@ -10,7 +10,7 @@ from planner import linkdone, service, session_store, store as planner_store, ta
 from planner.models import PlannerError
 from planner import tasklist as TL
 from planner.tasks import CATEGORIES as TL_CATEGORIES
-from qtui import anim
+from qtui import anim, theme
 from qtui.widgets import MenuChoice
 from qtui.task_dialogs import TaskDialog
 from planner import plan_grid
@@ -474,7 +474,8 @@ class TaskListPage(QWidget):
             pill = QLabel(_cushion_text(c.cushion_minutes))
             pill.setAlignment(Qt.AlignCenter)
             pill.setFixedHeight(24)
-            pill.setStyleSheet(f"background: {plan_grid.LEVEL_COLORS[c.level]}; color: #ffffff; border-radius: 12px; padding: 0 12px; font-size: 13px; font-weight: 700;")
+            tone = theme.cushion(c.level)
+            pill.setStyleSheet(f"background: {tone}; color: {theme.text_on(tone)}; border-radius: 12px; padding: 0 12px; font-size: 13px; font-weight: 700;")
             pill.setToolTip("the free time left before the deadline, after the work that is due by then")
             cell = QWidget()
             cl = QHBoxLayout(cell)

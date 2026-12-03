@@ -14,7 +14,7 @@ from core import crud, settings
 from planner import actions as A
 from planner import commit_store, gridview, service, session_store, store as planner_store, task_store, timeutil, track_store
 from planner.models import PlannerError
-from qtui import icons, planner_dialogs as PD
+from qtui import icons, planner_dialogs as PD, theme
 from qtui.calendar_panel import MIME, BlocksPanel
 from qtui.pages.tasklist_page import TaskListPage
 from qtui.task_dialogs import TaskDialog
@@ -209,7 +209,7 @@ class PlannerGrid(QWidget):
                 used.setAlpha(120)
                 p.fillRect(QRectF(r.x() + 1, r.bottom() - 4, (r.width() - 2) * min(1.0, it.progress), 3), used)
             if it.level:
-                p.setBrush(QColor(plan_grid.LEVEL_COLORS.get(it.level, "#6b7280")))
+                p.setBrush(QColor(theme.cushion(it.level)))
                 p.setPen(Qt.NoPen)
                 p.drawEllipse(QPointF(r.right() - 9, r.top() + 9), 4, 4)
             p.setPen(QColor(self.palette_colors["text"]))

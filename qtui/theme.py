@@ -21,6 +21,58 @@ def colors(appearance=None, theme=None, system_dark=True):
     return c
 
 
+NEUTRAL = "#6b7280"
+
+
+def status(name, c=None):
+    """The color of a meaning in the chosen theme: good (done, strong, ready, plenty of cushion), mid (passed, passing, open), warn (a tight cushion), bad (failed, late, needs work), none (grey).
+    A color blind theme gives its own, so no two of them are colors that type of color blindness cannot tell apart."""
+    c = c or colors()
+    return NEUTRAL if name == "none" else c.get(name, NEUTRAL)
+
+
+def cushion(level, c=None):
+    """The color of a cushion level of the planner (green, yellow, red) in the chosen theme."""
+    from planner import freetime
+    return status({freetime.GREEN: "good", freetime.YELLOW: "warn", freetime.RED: "bad"}.get(level, "none"), c)
+
+
+def scale(c=None):
+    """The five colors of a progress bar, from under 25 % to 100 % (`homedata.progress_color`)."""
+    return (c or colors()).get("scale", "").split(",")
+
+
+def text_on(hex_color):
+    """Black or white: whichever reads better on a filled pill of `hex_color`."""
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    lum = lambda x: x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4
+    return "#000000" if 0.2126 * lum(r) + 0.7152 * lum(g) + 0.0722 * lum(b) > 0.4 else "#ffffff"
+
+
+def _rgb(h):
+    h = h.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def _light(h):
+    lin = lambda x: (x / 255) / 12.92 if x / 255 <= 0.04045 else ((x / 255 + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(x) for x in _rgb(h))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def track(c):
+    """The empty part of a progress bar: the theme's line color, faded toward the page when the line is bright (the high contrast and color blind themes), so an empty bar never looks full."""
+    border, bg = c.get("border", "#444444"), c.get("bg", "#000000")
+    if not (border.startswith("#") and bg.startswith("#") and len(border) == 7 and len(bg) == 7):
+        return border
+    dark_page = _light(bg) < 0.2
+    if (dark_page and _light(border) < 0.08) or (not dark_page and _light(border) > 0.35):      # the soft lines of the usual themes stay as they are
+        return border
+    mix = [round(0.3 * a + 0.7 * b) for a, b in zip(_rgb(border), _rgb(bg))]
+    return "#" + "".join(f"{x:02x}" for x in mix)
+
+
 def arrow_rules(c, arrows):
     """Flat arrows for spin boxes, date and time boxes and drop-downs (no raised buttons): `arrows` = {'up': path, 'down': path} of the arrow pictures (`qtui/arrows.py`)."""
     if not arrows:
@@ -93,7 +145,7 @@ QFrame#listrow {{ background: transparent; border: 1px solid {c['border']}; bord
 QFrame#box {{ background: transparent; border: 1px solid {c['border']}; border-radius: 10px; }}
 QFrame#statchip {{ background: transparent; border: 1px solid {c['border']}; border-radius: 10px; }}
 QFrame#rowline {{ background: {c['border']}; border: none; min-height: 1px; max-height: 1px; }}
-QProgressBar {{ background: {c['border']}; border: none; border-radius: 4px; max-height: 8px; min-height: 8px; }}
+QProgressBar {{ background: {track(c)}; border: none; border-radius: 4px; max-height: 8px; min-height: 8px; }}
 QProgressBar::chunk {{ background: {c['accent']}; border-radius: 4px; }}
 QPushButton#seg {{ background: transparent; border: 1px solid {c['border']}; border-radius: 0; padding: 7px 14px; font-weight: 600; }}
 QPushButton#seg[pos="first"] {{ border-top-left-radius: 8px; border-bottom-left-radius: 8px; }}

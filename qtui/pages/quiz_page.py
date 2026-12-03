@@ -16,7 +16,13 @@ from qtui.widgets import Segmented, TopButton, WebTopButton
 from study import htmlnotes, quizrun
 from study.quizrun import MODE_EACH, MODE_END, PART_LABEL, PASS
 
-LEVEL_COLORS = {"Strong": "#2e9e5b", "Passed": "#3b82f6", "Failed": "#d64545"}
+LEVEL_MEANING = {"Strong": "good", "Passed": "mid", "Failed": "bad"}       # in the colors of the theme (qtui/theme.status: a color blind theme gives its own)
+
+
+def _level_pill(level):
+    from qtui import theme
+    tone = theme.status(LEVEL_MEANING.get(level, "none"))
+    return f"background: {tone}; color: {theme.text_on(tone)}; border-radius: 10px; padding: 2px 12px; font-weight: 600;"
 
 
 def _clear(layout):
@@ -376,7 +382,7 @@ class QuizPage(QWidget):
             meta = QLabel(f"Total {quizrun._unaided(s)}/{s['last_total']} unaided ({pct}%)<br>Best {s['best']}% · {s['attempts']} attempts")
             head.addWidget(meta, 2)
             pill = QLabel(level)
-            pill.setStyleSheet(f"background: {LEVEL_COLORS[level]}; color: #ffffff; border-radius: 10px; padding: 2px 12px; font-weight: 600;")
+            pill.setStyleSheet(_level_pill(level))
             head.addWidget(pill)
         else:
             head.addWidget(QLabel("Not taken yet"), 2)
@@ -502,7 +508,7 @@ class QuizPage(QWidget):
             self.finish()
             return
         self.clock.setText(f"⏱ {left // 60}:{left % 60:02d}")
-        self.clock.setStyleSheet("font-size: 18px; font-weight: 700;" + (" color: #d64545;" if left < 15 else ""))
+        self.clock.setStyleSheet("font-size: 18px; font-weight: 700;" + (f" color: {self.colors.get('bad', '#d64545')};" if left < 15 else ""))
 
     def on_act(self, kind, qi, arg):
         """A press in the cards."""
@@ -575,7 +581,7 @@ class QuizPage(QWidget):
         big.setStyleSheet("font-size: 22px; font-weight: 700;")
         row.addWidget(big)
         pill = QLabel(level)
-        pill.setStyleSheet(f"background: {LEVEL_COLORS[level]}; color: #ffffff; border-radius: 10px; padding: 2px 12px; font-weight: 600;")
+        pill.setStyleSheet(_level_pill(level))
         row.addWidget(pill)
         row.addStretch(1)
         lay.addLayout(row)
@@ -584,7 +590,7 @@ class QuizPage(QWidget):
             lay.addWidget(QLabel(f"{correct} / {total} correct in all. {assisted} correct answer{'s' if assisted != 1 else ''} used the notes or a hint and {'are' if assisted != 1 else 'is'} recorded as assisted, so not counted."))
         if pct < PASS:
             fail = QLabel(f"Failed: {pct}% is below {PASS}%. Review the explanations below, then retake.")
-            fail.setStyleSheet("color: #d64545;")
+            fail.setStyleSheet(f"color: {self.colors.get('bad', '#d64545')};")
             lay.addWidget(fail)
         return box
 

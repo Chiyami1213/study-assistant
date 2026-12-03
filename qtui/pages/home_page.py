@@ -283,7 +283,8 @@ class HomePage(QWidget):
         bar.setValue(pct)
         bar.setTextVisible(False)
         bar.setFixedHeight(8)
-        bar.setStyleSheet(f"QProgressBar::chunk {{ background: {hd.progress_color(pct)}; border-radius: 4px; }}")
+        from qtui import theme
+        bar.setStyleSheet(f"QProgressBar::chunk {{ background: {hd.progress_color(pct, theme.scale())}; border-radius: 4px; }}")
         lay.addWidget(lab)
         lay.addWidget(bar)
         lay.addSpacing(16)

@@ -143,12 +143,14 @@ PROGRESS_COLORS = (("#e5484d", 25), ("#f08a24", 50), ("#e9b824", 75), ("#9bc53d"
 DONE_COLOR = "#2e9e5b"
 
 
-def progress_color(pct):
-    """The color of a progress bar on Home, the same in every color theme: red under 25 %, orange under 50 %, yellow under 75 %, yellow-green up to 99 % and green at 100 %."""
+def progress_color(pct, scale=None):
+    """The color of a progress bar on Home: red under 25 %, orange under 50 %, yellow under 75 %, yellow-green up to 99 % and green at 100 %; `scale` (five colors, from the color theme) replaces
+    them in a color blind theme."""
     pct = max(0, min(100, pct or 0))
+    colors = list(scale) if scale and len(scale) == 5 else [c for c, _b in PROGRESS_COLORS] + [DONE_COLOR]
     if pct >= 100:
-        return DONE_COLOR
-    return next(color for color, below in PROGRESS_COLORS if pct < below)
+        return colors[4]
+    return colors[next(i for i, (_c, below) in enumerate(PROGRESS_COLORS) if pct < below)]
 
 
 def prep_line(status):

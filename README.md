@@ -32,7 +32,7 @@ side, and let the app keep track of deadlines, grades and outlines. It runs on y
 - **Prompts for your own AI.** Library > Import > **Prompt for AI** writes a ready-to-paste prompt for **Claude, ChatGPT or Gemini** for a study guide, a homework
   helper, a grade explanation, an exam reflection or an exam preparation page, with the format this app reads built in; download the page the assistant makes and import it.
 - **Quizzes and eye rest.** Each chapter has up to four quizzes from your notes: conceptual questions, a timed 90-second speed round, guided numerical practice (step by step, with the reason for every option) and a closed-book round of equations to write from memory. They are taken separately and their scores count together in a total per chapter, kept even when a note is replaced; **View** opens the finished attempts of each quiz, and a chapter in parts (Ch 1.1, Ch 1.2 ...) is one box with a box for each part. Notes are called "Ch 1.1" or "Lec 21" as their file names say. A reminder to rest your eyes every 20 minutes, and a **Rest Now** button when you want a break sooner (the timer starts again).
-- **Looks.** Light, Dark or your device's setting, three fonts, and 15 color themes: Graphite, Ocean, Forest, Plum, Lemon, Berries, Coffee, Carrot, and seven high-contrast themes in complementary colors.
+- **Looks.** Light, Dark or your device's setting, three fonts, and 15 color themes: Graphite, Ocean, Forest, Plum, Lemon, Berries, Coffee, Carrot, two high-contrast themes (Teal and Coral, Violet and Lime), and five for color blindness, which also change the colors that mean done, passed and failed: Blue and Orange (Deuteranopia), Gold and Blue (Protanopia), Red and Cyan (Tritanopia), Purple and Yellow (Red-Green Weak) and Black and White (Achromatopsia).
 - **Backup and moving.** Automatic snapshots, a library backup in a folder you choose, and Export My Files / Import to keep a copy or take everything to another
   computer.
 
@@ -140,7 +140,7 @@ The full history is in [CHANGELOG.md](CHANGELOG.md).
   </tr>
   <tr>
     <td><img src="docs/gallery/prompt-for-ai.png" alt="Prompt for AI: a prompt that makes your own Claude, ChatGPT or Gemini write a page in the format the app reads"><br><sub><b>Prompt for AI</b>: a ready-to-paste prompt for a study guide, helper, grade explanation or exam page</sub></td>
-    <td><img src="docs/gallery/themes.png" alt="Settings: 15 color themes, light or dark, three fonts"><br><sub><b>Appearance</b>: 15 color themes (seven high-contrast), light or dark, three fonts</sub></td>
+    <td><img src="docs/gallery/themes.png" alt="Settings: 15 color themes, light or dark, three fonts"><br><sub><b>Appearance</b>: 15 color themes, five of them for color blindness, light or dark, three fonts</sub></td>
   </tr>
   <tr>
     <td><img src="docs/gallery/library.png" alt="Library: files by type"><br><sub><b>Library</b>: slides, notes and textbooks by type</sub></td>

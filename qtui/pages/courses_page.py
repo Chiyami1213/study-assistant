@@ -22,7 +22,7 @@ from qtui.widgets import MenuChoice, Segmented
 from study import quizrun
 from library import importer as LI
 
-STATUS_COLORS = {"done": "#2e9e5b", "late": "#d64545", "open": "#3b82f6", "none": "#6b7280"}
+STATUS_MEANING = {"done": "good", "late": "bad", "open": "mid", "none": "none"}        # a row's status pill, in the colors of the theme (qtui/theme.status)
 FILTERS = ["Recent", "All"] + list(crud.STATUSES)
 _PIX = {}
 
@@ -194,7 +194,8 @@ class Banner(PhotoCard):
 
 
 HOMEWORK_SLOTS = ["Problem", "Solution", "Graded", "Helper"]
-REVIEW_COLORS = {"Not Started": "#6b7280", "Needs Work": "#d64545", "Passing": "#3b82f6", "Ready": "#2e9e5b"}       # the review status of an exam (study/examprep.py LEVELS)
+REVIEW_MEANING = {"Not Started": "none", "Needs Work": "bad", "Passing": "mid", "Ready": "good"}       # the review status of an exam (study/examprep.py LEVELS), in the colors of the theme
+LEVEL_MEANING = {"Strong": "good", "Passed": "mid", "Failed": "bad"}                                    # the result of a chapter's quizzes
 EXAM_SLOTS = ["Exam", "Solution", "Graded", "Preparation", "Reflection", "Statistics"]
 
 
@@ -256,7 +257,9 @@ class Row(QFrame):
             pill = QLabel(status)
             pill.setAlignment(Qt.AlignCenter)
             self._pill = pill
-            pill.setStyleSheet(f"border: 1px solid {STATUS_COLORS.get(css, '#6b7280')}; color: {STATUS_COLORS.get(css, '#6b7280')}; border-radius: 10px; padding: 3px 12px;")
+            from qtui import theme
+            tone = theme.status(STATUS_MEANING.get(css, "none"))
+            pill.setStyleSheet(f"border: 1px solid {tone}; color: {tone}; border-radius: 10px; padding: 3px 12px;")
             lay.addWidget(pill, 0, Qt.AlignVCenter)
 
 
@@ -668,7 +671,8 @@ class CoursesPage(QWidget):
         lay = QVBoxLayout(box)
         lay.setContentsMargins(0, 6, 0, 0)
         lay.setSpacing(4)
-        color = REVIEW_COLORS[st["level"]]
+        from qtui import theme
+        color = theme.status(REVIEW_MEANING[st["level"]])
         if not st["total"]:
             text = "Review: no study guide in its scope yet"
         else:
@@ -935,7 +939,8 @@ class CoursesPage(QWidget):
         pill = QLabel(level)
         pill.setFixedWidth(104)
         pill.setAlignment(Qt.AlignCenter)
-        color = {"Strong": "#2e9e5b", "Passed": "#3b82f6", "Failed": "#d64545"}.get(level, "#6b7280")
+        from qtui import theme
+        color = theme.status(LEVEL_MEANING.get(level, "none"))
         bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")     # the bar in the color of its status (Strong green, Passed blue, Failed red)
         pill.setStyleSheet(f"border: 1px solid {color}; color: {color}; border-radius: 10px; padding: 1px 10px;")
         h.addWidget(pill)

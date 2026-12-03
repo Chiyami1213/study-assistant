@@ -46,23 +46,28 @@ COLOR_THEMES = {
     "carrot": ("Carrot", "--bg:#1f1005;--bg2:#331a08;--input:#42220a;--border:#6b3410;--text:#fff1e3;--hover:#3a1e09;--active:#8a4210;--active-text:#fff;--card:#2a1607;--accent:#ff9a3c;--qcard:#241306;--qline:#7a3d12;--on-primary:#1a0d00;",
                "--bg:#fff3e6;--bg2:#ffe4c7;--input:#ffdcb8;--border:#f5b27a;--hover:#ffd6ad;--card:#ffead2;--qcard:#ffe4c7;--qline:#f2a868;--accent:#c2570c;--active:#ffc48f;--primary:#d9640f;--on-primary:#ffffff;", "#ff7a00"),
     # High contrast: white text on near-black surfaces of one hue (black on white in Light), bright lines, and the buttons and accent in the complementary color
-    "hc_blue": ("Blue and Orange", "--bg:#000814;--bg2:#001233;--input:#001a4d;--border:#3a6ff0;--text:#ffffff;--hover:#00205c;--active:#003399;--active-text:#fff;--card:#000f2e;--accent:#ff9f1c;--qcard:#000a24;--qline:#2f5bd0;--on-primary:#000000;",
-                "--bg:#ffffff;--bg2:#eef3ff;--input:#e3ebff;--border:#1f4fd1;--text:#000000;--hover:#dbe5ff;--card:#f3f6ff;--qcard:#eef3ff;--qline:#1f4fd1;--accent:#b34f00;--active:#c9d8ff;--active-text:#000;--primary:#b34f00;--on-primary:#ffffff;", "#ff8c1a"),
-    "hc_purple": ("Purple and Yellow", "--bg:#0d0018;--bg2:#1a0033;--input:#24004a;--border:#8a3cff;--text:#ffffff;--hover:#2a0057;--active:#4b0099;--active-text:#fff;--card:#14002b;--accent:#ffd60a;--qcard:#12002a;--qline:#7a2ff0;--on-primary:#000000;",
-                  "--bg:#ffffff;--bg2:#f5eeff;--input:#ede0ff;--border:#6a1fd1;--text:#000000;--hover:#e8dbff;--card:#f8f3ff;--qcard:#f5eeff;--qline:#6a1fd1;--accent:#5b00c2;--active:#dcc7ff;--active-text:#000;--primary:#5b00c2;--on-primary:#ffd60a;", "#ffd60a"),
     "hc_teal": ("Teal and Coral", "--bg:#001414;--bg2:#002626;--input:#003333;--border:#14b8a6;--text:#ffffff;--hover:#003030;--active:#005c5c;--active-text:#fff;--card:#001f1f;--accent:#ff7f6b;--qcard:#001a1a;--qline:#0f9488;--on-primary:#000000;",
                 "--bg:#ffffff;--bg2:#e9fbf9;--input:#dbf6f2;--border:#0b7a70;--text:#000000;--hover:#d2f3ee;--card:#f0fcfa;--qcard:#e9fbf9;--qline:#0b7a70;--accent:#b3261e;--active:#bfeee7;--active-text:#000;--primary:#c2341f;--on-primary:#ffffff;", "#ff6b57"),
-    "hc_red": ("Red and Cyan", "--bg:#140000;--bg2:#2a0000;--input:#3a0505;--border:#ff3b3b;--text:#ffffff;--hover:#330808;--active:#800000;--active-text:#fff;--card:#1f0000;--accent:#00e5ff;--qcard:#1a0000;--qline:#d62828;--on-primary:#000000;",
-               "--bg:#ffffff;--bg2:#fff0f0;--input:#ffe3e3;--border:#c40000;--text:#000000;--hover:#ffdede;--card:#fff5f5;--qcard:#fff0f0;--qline:#c40000;--accent:#006b7a;--active:#ffc9c9;--active-text:#000;--primary:#00707f;--on-primary:#ffffff;", "#00d8f0"),
-    "hc_green": ("Green and Magenta", "--bg:#001405;--bg2:#002a0c;--input:#003812;--border:#2ee86b;--text:#ffffff;--hover:#003010;--active:#00661f;--active-text:#fff;--card:#001f08;--accent:#ff3df2;--qcard:#001a07;--qline:#1fbf55;--on-primary:#000000;",
-                 "--bg:#ffffff;--bg2:#ecfff1;--input:#dcfbe4;--border:#00802b;--text:#000000;--hover:#d4f7dd;--card:#f3fff6;--qcard:#ecfff1;--qline:#00802b;--accent:#a3009a;--active:#bff2cc;--active-text:#000;--primary:#a3009a;--on-primary:#ffffff;", "#ff2ee6"),
-    "hc_gold": ("Gold and Blue", "--bg:#141000;--bg2:#2a2200;--input:#3a2f00;--border:#ffd000;--text:#ffffff;--hover:#302700;--active:#6b5600;--active-text:#fff;--card:#1f1900;--accent:#4d9fff;--qcard:#1a1500;--qline:#d9b000;",
-                "--bg:#ffffff;--bg2:#fffbe6;--input:#fff4c2;--border:#8a6d00;--text:#000000;--hover:#fff0b3;--card:#fffdf0;--qcard:#fffbe6;--qline:#8a6d00;--accent:#0047b3;--active:#ffe680;--active-text:#000;--primary:#0047b3;--on-primary:#ffffff;", "#2f7bff"),
     "hc_violet": ("Violet and Lime", "--bg:#0d0517;--bg2:#1c0a33;--input:#26104a;--border:#9b5cff;--text:#ffffff;--hover:#200d3d;--active:#45188a;--active-text:#fff;--card:#150829;--accent:#b6ff3b;--qcard:#110622;--qline:#7c3aed;--on-primary:#000000;",
                   "--bg:#ffffff;--bg2:#f6f0ff;--input:#ece0ff;--border:#5b21b6;--text:#000000;--hover:#e9dcff;--card:#faf6ff;--qcard:#f6f0ff;--qline:#5b21b6;--accent:#3f6212;--active:#dccbff;--active-text:#000;--primary:#4d7c0f;--on-primary:#ffffff;", "#a8ff2e"),
+    # Color blind: one theme for each main type; besides the surfaces they change the colors that carry a meaning (--good, --mid, --warn, --bad, and --scale for the progress bars), so no two
+    # of them are ones that type cannot tell apart (red against green, for the red-green types)
+    "cvd_deutan": ("Blue and Orange (Deuteranopia)", "--bg:#000814;--bg2:#001233;--input:#001a4d;--border:#3a6ff0;--text:#ffffff;--hover:#00205c;--active:#003399;--active-text:#fff;--card:#000f2e;--accent:#ff9f1c;--qcard:#000a24;--qline:#2f5bd0;--on-primary:#000000;--scale:#b34700,#e08a00,#e8d44d,#a9cbe8,#3f8fe0;--good:#3f8fe0;--mid:#e8d44d;--warn:#e8d44d;--bad:#b34700;",
+                "--bg:#ffffff;--bg2:#eef3ff;--input:#e3ebff;--border:#1f4fd1;--text:#000000;--hover:#dbe5ff;--card:#f3f6ff;--qcard:#eef3ff;--qline:#1f4fd1;--accent:#b34f00;--active:#c9d8ff;--active-text:#000;--primary:#b34f00;--on-primary:#ffffff;--scale:#b34700,#e08a00,#e8d44d,#a9cbe8,#3f8fe0;--good:#3f8fe0;--mid:#e8d44d;--warn:#e8d44d;--bad:#b34700;", "#ff8c1a"),
+    "cvd_protan": ("Gold and Blue (Protanopia)", "--bg:#141000;--bg2:#2a2200;--input:#3a2f00;--border:#ffd000;--text:#ffffff;--hover:#302700;--active:#6b5600;--active-text:#fff;--card:#1f1900;--accent:#4d9fff;--qcard:#1a1500;--qline:#d9b000;--scale:#9a5200,#d49400,#e8d44d,#a9cbe8,#4ea1ff;--good:#4ea1ff;--mid:#e8d44d;--warn:#e8d44d;--bad:#9a5200;",
+                "--bg:#ffffff;--bg2:#fffbe6;--input:#fff4c2;--border:#8a6d00;--text:#000000;--hover:#fff0b3;--card:#fffdf0;--qcard:#fffbe6;--qline:#8a6d00;--accent:#0047b3;--active:#ffe680;--active-text:#000;--primary:#0047b3;--on-primary:#ffffff;--scale:#9a5200,#d49400,#e8d44d,#a9cbe8,#4ea1ff;--good:#4ea1ff;--mid:#e8d44d;--warn:#e8d44d;--bad:#9a5200;", "#2f7bff"),
+    "cvd_tritan": ("Red and Cyan (Tritanopia)", "--bg:#140000;--bg2:#2a0000;--input:#3a0505;--border:#ff3b3b;--text:#ffffff;--hover:#330808;--active:#800000;--active-text:#fff;--card:#1f0000;--accent:#00e5ff;--qcard:#1a0000;--qline:#d62828;--on-primary:#000000;--scale:#d62f22,#ec6b63,#f5a9bf,#9adde5,#008f9c;--good:#00a9b8;--mid:#f29bb7;--warn:#f29bb7;--bad:#d62f22;",
+               "--bg:#ffffff;--bg2:#fff0f0;--input:#ffe3e3;--border:#c40000;--text:#000000;--hover:#ffdede;--card:#fff5f5;--qcard:#fff0f0;--qline:#c40000;--accent:#006b7a;--active:#ffc9c9;--active-text:#000;--primary:#00707f;--on-primary:#ffffff;--scale:#d62f22,#ec6b63,#f5a9bf,#9adde5,#008f9c;--good:#00a9b8;--mid:#f29bb7;--warn:#f29bb7;--bad:#d62f22;", "#00d8f0"),
+    "cvd_weak": ("Purple and Yellow (Red-Green Weak)", "--bg:#0d0018;--bg2:#1a0033;--input:#24004a;--border:#8a3cff;--text:#ffffff;--hover:#2a0057;--active:#4b0099;--active-text:#fff;--card:#14002b;--accent:#ffd60a;--qcard:#12002a;--qline:#7a2ff0;--on-primary:#000000;--scale:#c0640a,#e39a3a,#e8d44d,#9cc8f0,#2a8ff0;--good:#2a8ff0;--mid:#e8d44d;--warn:#e8d44d;--bad:#c0640a;",
+                  "--bg:#ffffff;--bg2:#f5eeff;--input:#ede0ff;--border:#6a1fd1;--text:#000000;--hover:#e8dbff;--card:#f8f3ff;--qcard:#f5eeff;--qline:#6a1fd1;--accent:#5b00c2;--active:#dcc7ff;--active-text:#000;--primary:#5b00c2;--on-primary:#ffd60a;--scale:#c0640a,#e39a3a,#e8d44d,#9cc8f0,#2a8ff0;--good:#2a8ff0;--mid:#e8d44d;--warn:#e8d44d;--bad:#c0640a;", "#ffd60a"),
+    "cvd_mono": ("Black and White (Achromatopsia)", "--bg:#0a0a0a;--bg2:#161616;--input:#1f1f1f;--border:#6a6a6a;--text:#ffffff;--hover:#222222;--active:#3a3a3a;--active-text:#fff;--card:#141414;--accent:#ffffff;--qcard:#101010;--qline:#555555;--on-primary:#000000;--scale:#3a3a3a,#646464,#909090,#bebebe,#f0f0f0;--good:#f0f0f0;--mid:#9a9a9a;--warn:#9a9a9a;--bad:#4f4f4f;",
+                 "--bg:#ffffff;--bg2:#f2f2f2;--input:#ebebeb;--border:#222222;--text:#000000;--hover:#e5e5e5;--card:#fafafa;--qcard:#f2f2f2;--qline:#444444;--accent:#000000;--active:#d9d9d9;--active-text:#000;--primary:#111111;--on-primary:#ffffff;--scale:#d0d0d0,#a4a4a4,#787878,#4a4a4a,#111111;--good:#111111;--mid:#6a6a6a;--warn:#6a6a6a;--bad:#b8b8b8;", "#f2f2f2"),
 }
 
 COLOR_THEMES = {k: (n, (d + _S) if d else None, light, primary) for k, (n, d, light, primary) in COLOR_THEMES.items()}          # every theme has the chart colors too
+
+STATUS_DEFAULTS = {"good": "#2e9e5b", "mid": "#3b82f6", "warn": "#d9a400", "bad": "#d64545", "scale": "#e5484d,#f08a24,#e9b824,#9bc53d,#2e9e5b"}
+
 
 def theme_colors(key, mode="dark"):
     """The variables of a theme in Light or Dark as a dict (without the leading --): the base palette with the theme's own values over it."""
@@ -72,6 +77,8 @@ def theme_colors(key, mode="dark"):
     colors = {k: v.strip() for k, v in re.findall(r"--([a-z0-9-]+):([^;]+);", text)}
     colors.setdefault("primary", primary)                               # a theme may give Light a primary of its own (Lemon)
     colors.setdefault("on-primary", "#ffffff")                          # the text on a primary button
+    for k, v in STATUS_DEFAULTS.items():                                 # the colors that carry a meaning (done, passed, due soon, failed, the progress scale); the color blind themes give their own
+        colors.setdefault(k, v)
     return colors
 
 

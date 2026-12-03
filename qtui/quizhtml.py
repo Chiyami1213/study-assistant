@@ -40,12 +40,12 @@ button { font: inherit; color: var(--text); background: var(--bg); border: 1px s
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { cursor: default; opacity: .8; }
 .opt.chosen { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 22%%, var(--bg)); }
-.opt.right { border: 2px solid #2e9e5b; background: rgba(46,158,91,.26); opacity: 1; }
-.opt.wrong { border: 2px solid #d64545; background: rgba(214,69,69,.26); opacity: 1; }
+.opt.right { border: 2px solid %(good)s; background: %(good)s42; opacity: 1; }
+.opt.wrong { border: 2px solid %(bad)s; background: %(bad)s42; opacity: 1; }
 .opt.gone { opacity: .4; text-decoration: line-through; }
 .help { margin-top: 8px; display: flex; gap: 10px; }
 .help button { border: none; background: transparent; opacity: .8; padding: 4px 8px; }
-.ok { color: #2e9e5b; font-weight: 700; } .bad { color: #d64545; font-weight: 700; } .warn { color: #e0a030; }
+.ok { color: %(good)s; font-weight: 700; } .bad { color: %(bad)s; font-weight: 700; } .warn { color: %(warn)s; }
 .box { border-radius: 8px; padding: 8px 12px; margin: 8px 0; background: color-mix(in srgb, var(--accent) 14%%, var(--bg)); }
 .box.w { background: rgba(224,160,48,.16); }
 details { margin: 6px 0; } summary { cursor: pointer; opacity: .85; }
@@ -66,7 +66,8 @@ function setCard(i, h) { var e = document.getElementById('q' + i); if (!e) retur
 
 
 def page(colors, body):
-    css = CSS % {**{k: colors[k] for k in ("bg", "bg2", "text", "border", "card", "accent", "primary", "input")}, "font": colors.get("font", "Quicksand"), "onp": colors.get("on-primary", "#ffffff")}
+    css = CSS % {**{k: colors[k] for k in ("bg", "bg2", "text", "border", "card", "accent", "primary", "input")}, "font": colors.get("font", "Quicksand"), "onp": colors.get("on-primary", "#ffffff"),
+                 "good": colors.get("good", "#2e9e5b"), "bad": colors.get("bad", "#d64545"), "warn": colors.get("warn", "#e0a030")}
     return (f'<!doctype html><html><head><meta charset="utf-8"><style>{webfont.css()}{css}</style>'
             + webchannel.script_tag() +
             f'<script>window.MathJax = {{tex: {{inlineMath: [["$","$"]], displayMath: [["$$","$$"]]}}, svg: {{fontCache: "global"}}}};</script>'
