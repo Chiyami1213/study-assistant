@@ -995,6 +995,7 @@ class CoursesPage(QWidget):
 
         widest = [e["title"] for e in exams]
         widest_when = [cd._when(e["date"], e.get("time")) for e in exams]
+        any_edit, any_review = [], []
 
         def row(e, done):
             links = []
@@ -1011,8 +1012,14 @@ class CoursesPage(QWidget):
                     _grade_text(e), (e.get("notes") or "").strip())
             opts = dict(slots=EXAM_SLOTS, widest_title=widest, widest_when=widest_when)
             r = self._info_row("exam", e, *args, **opts)
+            if not any_edit:                                                   # the tour points at the first exam's Edit and review
+                r._grade_btn.setProperty("tour", "exam_edit")
+                any_edit.append(r)
             review = None if done else self._review(e)
             if review is not None:
+                if not any_review:
+                    review.setProperty("tour", "exam_review")
+                    any_review.append(review)
                 r.add_below(review)
             return r
 

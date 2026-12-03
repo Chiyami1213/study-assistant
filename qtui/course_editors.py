@@ -492,6 +492,8 @@ class EquationSheets(QWidget):
         pick = QPushButton("Choose Notes")
         pick.setToolTip("opens the list of notes with an equation sheet: tick the ones this exam covers, then build its sheet")
         pick.clicked.connect(lambda _=False, ev=e: self._choose(ev))
+        if not self.columns[0]:
+            pick.setProperty("tour", "eq_choose")                         # the tour points at the first exam's Choose Notes
         head.addWidget(pick)
         built = crud.get_book(state.get("book") or 0)
         go = QPushButton("Update Sheet" if built else "Build Sheet")

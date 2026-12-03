@@ -4,14 +4,15 @@ classic tour opened for the student are described in the step before them (a win
 Two tours: the getting-started one (Home checklist, or Settings > Help) and the one that sets up a single course (Courses, Set Up Tour)."""
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from core import settings
 from study import tutorialdata as TD
 
 # the tour entries that have a widget to point at: the title of the classic entry -> the name of the widget (the `tour` property the pages set)
 TARGETS = {"Add a Course": "add_course", "Your Terms": "term_box", "Edit Schedule": "edit_schedule", "The Import Menu": "import_menu", "Import From Syllabus": "tk_import",
-           "Import From Calendar": "tk_import", "Auto-Plan": "autoplan", "Add the Syllabus": "syl_add", "Check What Was Read": "syl_edit", "Bring In the Course Files": "update_files"}
+           "Import From Calendar": "tk_import", "Auto-Plan": "autoplan", "Add the Syllabus": "syl_add", "Check What Was Read": "syl_edit", "Bring In the Course Files": "update_files",
+           "Set What Each Exam Covers": "exam_edit", "Review Progress": "exam_review", "Equation Sheets": "eq_choose"}
 TEXTS = {"Add a Course": "Courses hold your files, homework, exams and notes. Click Add Course here and fill in its name (for example Linear Algebra) and its number (for example MATH 101; a self-study course "
                          "does not need one). The tour goes on by itself when the course is saved, or press Next to skip this.",
          "Your Terms": "This list switches the term the Calendar shows; Add a Term or Manage Terms is its last entry. Enter the first day of classes, the last day of classes, the end of the exam period, "
@@ -197,10 +198,14 @@ class TourController(QWidget):
         if page == "Courses":
             if s["name"] == "course":
                 w.choose_course(s["course"])
-                w.courses.tabs.setCurrentIndex(0)
+                tabs = w.courses.tabs                                      # the tab the step is about (Overview, Exams ...)
+                names = [tabs.tabText(n) for n in range(tabs.count())]
+                tabs.setCurrentIndex(names.index(step["tab"]) if step.get("tab") in names else 0)
             else:
                 w.show_page("Courses")
                 w.courses.show_grid()
+        elif page == "Quiz" and s["name"] == "course":
+            w.open_quiz(s["course"])
         elif page == "Calendar":
             w.show_page("Calendar")
             w.calendar.show_calendar_page(step.get("cal_page") or "Calendar")
@@ -247,6 +252,13 @@ class TourController(QWidget):
         self.spot.setGeometry(central.rect())
         self.spot.raise_()
         target = self._target()
+        if target is not None and self.state.get("scrolled") != self.state["i"]:       # once a step: scroll its page so the thing it points at is in view
+            self.state["scrolled"] = self.state["i"]
+            parent = target.parentWidget()
+            while parent is not None and not isinstance(parent, QScrollArea):
+                parent = parent.parentWidget()
+            if parent is not None:
+                parent.ensureWidgetVisible(target, 40, 120)
         if target is not None:
             tl = target.mapTo(central, target.rect().topLeft())
             self.spot.aim(QRectF(tl.x(), tl.y(), target.width(), target.height()))

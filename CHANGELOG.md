@@ -6,6 +6,7 @@
 
 ## 1.2.0 (2026-11-28)
 
+- **Tutorial.** The course tour has two more steps: Set Up the Exams (Edit and What It Covers, Fill From Preparation, review progress, equation sheets; it opens the Exams tab and scrolls to what it points at) and Quiz Yourself (the Quiz page, View for each quiz); the getting-started tour ends with the Quiz page and exam scopes.
 - **Exam scope and review.** Every homework and exam has an **Edit** button (a pen): the grade, notes of your own (shown under the row) and, for an exam, what it covers (homework, study guides such as Ch 3.1, lecture slides, a line of your own, or everything so far), in scrolling lists side by side; **Fill From Preparation** ticks what the exam's preparation page lists in its coverage map (rows marked Low or Skip are left out). An upcoming exam with its scope set shows its review status: the study guide quizzes taken, a bar of how ready you are (Not Started, Needs Work, Passing, Ready) and what to review first. Auto-Plan plans an exam's study time from the quizzes of what it covers, and its sessions follow the same scope.
 - **Equation sheets.** Each exam has **Choose Notes**, a window with a scrolling list of the notes to tick (the exam's scope is ticked to start with); the sheet keeps the boxes of the new study guides (red key definition, yellow key result, green definition, black other) with a legend.
 - **Chapters in parts.** In Understanding and on the Quiz page a chapter in parts (Ch 1.1, Ch 1.2 ...) is one box with a box inside for each part.
