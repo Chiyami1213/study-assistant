@@ -115,7 +115,7 @@ The full history is in [CHANGELOG.md](CHANGELOG.md).
 
 <table>
   <tr>
-    <td><img src="docs/gallery/home.png" alt="Home: what is due next and the week of the term"><br><sub><b>Home</b>: what is due next and the week of the term</sub></td>
+    <td><img src="docs/gallery/home.png" alt="Home: exam countdown, exam preparation and homework progress, and what is due"><br><sub><b>Home</b>: the exam countdown, how ready you are for each exam, homework progress and what is due</sub></td>
     <td><img src="docs/gallery/calendar.png" alt="Calendar: classes, deadlines and the study sessions placed around them"><br><sub><b>Calendar</b>: classes, deadlines and study sessions, with your courses on the left</sub></td>
   </tr>
   <tr>
@@ -123,16 +123,24 @@ The full history is in [CHANGELOG.md](CHANGELOG.md).
     <td><img src="docs/gallery/courses.png" alt="Courses: one card for each course"><br><sub><b>Courses</b>: one card for each course, by status</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/gallery/course-tree.png" alt="All Disciplines: the courses as a tree that grows from one root"><br><sub><b>All Disciplines</b>: your courses as a tree, similar fields on the same branch; drag the bubbles, they never overlap</sub></td>
     <td><img src="docs/gallery/course-page.png" alt="A course page with what is coming up, grades and tabs"><br><sub><b>Course page</b>: what is coming up, grades, syllabus and understanding</sub></td>
+    <td><img src="docs/gallery/course-exams.png" alt="A course's exams with their review progress and equation sheets"><br><sub><b>Exams</b>: what each exam covers, how far your review has come, and its equation sheet</sub></td>
   </tr>
   <tr>
+    <td><img src="docs/gallery/edit-exam.png" alt="Edit Exam: the grade, notes and what the exam covers"><br><sub><b>Edit Exam</b>: the grade, your notes and what it covers, or Fill From Preparation</sub></td>
+    <td><img src="docs/gallery/quiz.png" alt="Quiz: the quizzes of each chapter, parts in nested boxes"><br><sub><b>Quiz</b>: up to four quizzes a chapter, chapter parts in one box, View for each quiz</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/gallery/note-reader-equation.png" alt="Note Reader: Shift + click an equation and its slide opens beside the note with the equation boxed"><br><sub><b>Note Reader</b>: Shift + click an equation and its slide opens beside the note, the equation boxed</sub></td>
     <td><img src="docs/gallery/course-homework.png" alt="A course page: homework with its helper and solution"><br><sub><b>Homework</b>: each problem set with its solution, graded paper and helper</sub></td>
-    <td><img src="docs/gallery/course-outline.png" alt="A course outline built from the lecture titles"><br><sub><b>Course outline</b>: built from the syllabus or the lecture titles, and editable</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/gallery/note-reader.png" alt="Note Reader: an interactive note beside the slide its equation comes from"><br><sub><b>Note Reader</b>: click an equation and its source slide opens beside the note</sub></td>
+    <td><img src="docs/gallery/course-tree.png" alt="All Disciplines: the courses as a tree that grows from one root"><br><sub><b>All Disciplines</b>: your courses as a tree, similar fields on the same branch; drag the bubbles, they never overlap</sub></td>
+    <td><img src="docs/gallery/course-outline.png" alt="A course outline built from the lecture titles"><br><sub><b>Course outline</b>: built from the syllabus, the lecture titles or the study guides, and editable</sub></td>
+  </tr>
+  <tr>
     <td><img src="docs/gallery/prompt-for-ai.png" alt="Prompt for AI: a prompt that makes your own Claude, ChatGPT or Gemini write a page in the format the app reads"><br><sub><b>Prompt for AI</b>: a ready-to-paste prompt for a study guide, helper, grade explanation or exam page</sub></td>
+    <td><img src="docs/gallery/themes.png" alt="Settings: 15 color themes, light or dark, three fonts"><br><sub><b>Appearance</b>: 15 color themes (seven high-contrast), light or dark, three fonts</sub></td>
   </tr>
   <tr>
     <td><img src="docs/gallery/library.png" alt="Library: files by type"><br><sub><b>Library</b>: slides, notes and textbooks by type</sub></td>

@@ -57,7 +57,7 @@ def test_the_format_the_app_reads_is_in_the_prompt_of_each_page():
         assert 'class="gc"' in grades and 'class="badge"' in grades and 'href="#p1"' in grades and "Midterm 2 Preparation" in grades
     assert "Exam Reflection" in P.build_prompt("Exam Reflection", COURSE, "Final Exam") and "Final Exam Reflection" in P.build_prompt("Exam Reflection", COURSE, "Final Exam")
     prep = P.build_prompt("Exam Preparation", COURSE, "Midterm 2")
-    assert "Mock Exam" in prep and "Predicted Problems" in prep and "Score After the Exam" in prep
+    assert "Mock Exam" in prep and "Predicted Problems" in prep and "Past Work Analysis" in prep
 
 
 def test_the_page_specification_is_the_one_of_the_page_and_exams_have_no_helper():
@@ -127,3 +127,10 @@ def test_chatgpt_and_gemini_hand_over_a_file_or_one_code_block_and_name_notes_pa
 def test_the_notes_link_reader_accepts_an_artifact_address_on_any_host():
     from study import htmlnotes
     assert "/\/artifact\/([^#?\/]+)/" in htmlnotes._LINKS and "claude\.ai" not in htmlnotes._LINKS.split("function art")[1].split("function lecOf")[0]
+
+
+def test_practice_exam_pages_are_not_taken_for_the_real_exam():
+    from library import browse
+    for name in ("AE6765 Midterm 2 Practice Helper.html", "AE6765 Final Exam Practice Solutions.html"):
+        assert browse.detect_kind(name) == "Practice Exam", name
+    assert browse.detect_kind("AE6765 Midterm 2 Grades.html") == "Exam Grade Explanation" and browse.detect_kind("AE6765 Homework 3 Helper.html") == "Homework Helper"

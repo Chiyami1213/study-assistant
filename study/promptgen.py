@@ -54,8 +54,9 @@ KINDS = {
 }
 EXAMS = ["Midterm 1", "Midterm 2", "Midterm 3", "Final Exam"]
 NUMBER_LABEL = {"chapter": "Chapter or Lecture Number", "homework": "Homework Number", "exam": "Exam"}
-STYLE_RULES = ("How to Use These Rules: Base Plus Course-Type Profile", "Format and Navigation", "Math", "Units and Dimensions", "Text Style", "Interactive Tools", "Language Courses: Native Script",
-               "Content Beyond the Slides and Errors in Sources", "Layout Checks (Every Guide, Before Delivery)")      # the rules of the study guides that pages of the other kinds follow too
+STYLE_RULES = ("How to Use These Rules: Base Plus Course-Type Profile", "Format and Navigation", "Math", "Units and Dimensions", "Text Style", "Interactive Tools (Labs, Example Diagrams, Plots)",
+               "Language Courses: Native Script", "Content Beyond the Slides and Errors in Sources", "Layout Checks (Every Guide, Before Delivery)")      # the rules of the study guides that pages of the other kinds follow too
+COURSE_ONLY = ("Workflow: Sources In, One Zip Out", "Homework and Exam Pages")         # rules for building every page of a course at once: a prompt here is for one page, and homework / exam pages have their own prompt
 
 ATTACH = {
     "Study Guide": ["the lecture slides (or chapter text) this guide is about, as PDFs", "my own lecture notes for it, if I have any (photos or a scan are fine)", "the other guides of this course I already have, so the style and the links match"],
@@ -153,7 +154,7 @@ def build_prompt(kind, course, number=None, *, notes=(), textbooks=(), include_r
     parts.append("## Your Job\n\n" + _job(kind, tag, fname, n, assistant))
     inputs = "## Inputs I Will Give You\n\nAttached to this message:\n" + "\n".join(f"- {x}" for x in ATTACH[kind]) + "\n\n"
     if kind != "Study Guide":
-        inputs += "In general:\n\n" + dict(pages)["Inputs I Will Give You"]
+        inputs += "In general:\n\n" + dict(pages)["Inputs: Ask for the Sources First"]
     else:
         inputs += "If a needed input is missing, say what is missing and continue with what you have. Never invent content that is not in the slides; mark anything you add yourself."
     parts.append(inputs)
@@ -164,13 +165,13 @@ def build_prompt(kind, course, number=None, *, notes=(), textbooks=(), include_r
     if kind == "Study Guide":
         parts.append(_sources_block(textbooks))
         if include_rules:
-            parts.append("## Study Guide Rules\n\n" + "\n\n".join(f"### {h}\n\n{b}" for h, b in rules))
+            parts.append("## Study Guide Rules\n\n" + "\n\n".join(f"### {h}\n\n{b}" for h, b in rules if h not in COURSE_ONLY))
     else:
         if notes:
             parts.append(_notes_block(notes))
         spec_body = next((b for h, b in sections(dict(pages)["Page Specifications"], "### ") if h.startswith(f"{spec}.")), "")
         spec_title = next((h for h, b in sections(dict(pages)["Page Specifications"], "### ") if h.startswith(f"{spec}.")), label)
-        for h, b in _pick(pages, ("Reference Pages (Match These)", "Visual System (Use for Every Page)")):
+        for h, b in _pick(pages, ("Course Type", "File Naming (Every Course, Every Page)", "Earlier Pages", "Visual System (Use for Every Page)")):
             parts.append(f"## {h}\n\n{b}")
         parts.append(f"## Page Specification: {spec_title.split('. ', 1)[-1]}\n\n{spec_body}")
         for h, b in _pick(pages, ("Method", "Honesty Rules")):

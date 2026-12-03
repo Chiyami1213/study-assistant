@@ -80,6 +80,8 @@ def detect_kind(filename, title=""):
             return "Equation Sheet"
         if SYLLABUS_WORDS.search(text):
             return "Syllabus"
+        if filename.lower().endswith((".html", ".htm")) and EXAM_WORDS.search(text) and PRACTICE_WORDS.search(text) and (HELPER_WORDS.search(text) or SOLUTION_WORDS.search(text)):
+            return "Practice Exam"                                    # "Midterm 2 Practice Helper / Practice Solutions": pages of the practice exam, never paired with the real exam
         if filename.lower().endswith((".html", ".htm")) and (HELPER_WORDS.search(text) or GRADE_WORDS.search(text)):
             exam = bool(EXAM_WORDS.search(text)) and not HOMEWORK_WORDS.search(text)           # written outside the app, imported as a page
             if HELPER_WORDS.search(text):

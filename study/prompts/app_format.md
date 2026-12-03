@@ -26,7 +26,7 @@ The page is a list of `<section id="...">` blocks, each starting with an `<h2>`.
 Rules:
 
 1. Use these ids exactly, in this order: `mindmap` first, then `s1`, `s2`, ..., then `eqsheet`, `assumptions` (if any), `errata`, `quiz`. A part the guide does not have gets no section and no tab.
-   The Quiz part has three parts, all under the Quiz tab: (1) the conceptual questions (`<div id="qBox">`, from the array `Q` below; the app scores only these), (2) a timed speed round (`<div id="speed">` in the `quiz` section, with its own questions, none repeated from part 1), and (3) guided numerical practice, written as its own `<section id="gpractice">` right after `quiz` (a heading "Guided Numerical Practice", worked problems in `<details class="example" id="ex-P1">`, ...). The reader treats `gpractice` as part of the Quiz tab. A closed-book round may follow in the `quiz` section (`<div id="cbr">` with `<details class="cb">` cards: the prompt "Write: ..." in `<span class="cbq">`, the equation and a note in `<div class="cba">`, then a tick box); the app offers it as a fourth quiz that the student scores with "I Had It" / "Not Yet".
+   The Quiz part has three parts, all under the Quiz tab: (1) the conceptual questions (`<div id="qBox">`, from the array `Q` below; the app scores only these), (2) a timed speed round (`<div id="speed">` in the `quiz` section, with its own questions, none repeated from part 1), and (3) guided numerical practice, written as its own `<section id="gpractice">` right after `quiz` (a heading "Guided Numerical Practice", worked problems in `<details class="example" id="ex-P1">`, ...). The reader treats `gpractice` as part of the Quiz tab. The speed round's questions are one JavaScript array named `BANK` in the page's script, `var BANK=[[question, [option 1, option 2, option 3], index of the correct option, explanation], ...]`, with `var N=8, LIMIT=90;` (the questions of one round and its seconds); plain strings only. A closed-book round may follow in the `quiz` section (`<div id="cbr">` with `<details class="cb">` cards: the prompt "Write: ..." in `<span class="cbq">`, the equation and a note in `<div class="cba">`, then a tick box); the app offers it as a fourth quiz that the student scores with "I Had It" / "Not Yet".
 2. Give every subsection heading an id built from its section: `s2-1`, `s2-2`, ... (the heading `<h3 id="s2-2">`). Give every worked example an id `ex-1`, `ex-2`, ... in page order. My other pages link to these ids.
 3. Equations carry their number in the box as in the style rules, and the equation sheet links back to them.
 4. **The quiz data** follows the Quiz rules and is written as one JavaScript array in the page's script, named `Q`, one entry for each question in this exact shape (the app reads it for the Quiz tab of the course page, and the page can run its own quiz from the same array):
@@ -70,6 +70,10 @@ The same format as the Homework Grade Explanation. The exam name in the title (M
 2. **The scoreboard tiles and the table-of-contents links** point to the cards: `href="#p1"`, `href="#p2"`, ...
 3. **Each grader comment** is one element with class `gc` that contains a numbered badge: `<div class="gc"><span class="badge">3</span> ...</div>`, where the number is the number of that comment in the grade report, in the report's own order. Do not renumber.
 4. Links to my notes and sibling pages (see **Links**).
+
+## Practice Exam Pages
+
+**File names:** `<COURSE> Midterm N Practice Helper.html` and `<COURSE> Midterm N Practice Solutions.html` (or `Final Exam Practice Helper` / `Final Exam Practice Solutions`). My app files them as Practice Exam pages of that exam, apart from the graded exam, and opens them on their own; their links (see **Links**) must work from the page. Use the same card and part format as the Homework Helper.
 
 ## Exam Reflection
 
