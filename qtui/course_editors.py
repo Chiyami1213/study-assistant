@@ -464,8 +464,13 @@ class EquationSheets(QWidget):
         self.labels = {b["id"]: naming.note_name(b) for b, _ in cands}
         lay.addWidget(_caption("Each exam's sheet puts together the equation sheets of the notes it covers, every equation in its box (key definition, key result, definition). "
                                "Choose Notes opens the list; the exam's scope (Edit Exam) is ticked to start with."))
+        self.columns = [[], [], []]                                        # the buttons of the cards: Choose Notes, Build / Update Sheet, Open ... (one width each, so they line up)
         for e in exams:
             lay.addWidget(self._card(e))
+        for col in self.columns:
+            width = max((b.sizeHint().width() for b in col if isinstance(b, QPushButton)), default=0)
+            for b in col:
+                b.setFixedWidth(width + 28 if width else 0)                # room for the icon the app gives a button (qtui/buttonicons.py)
 
     def chosen(self, e):
         """The notes of an exam's sheet: the ones chosen before, else the ones in the exam's scope (Edit Exam), else all."""
@@ -496,7 +501,11 @@ class EquationSheets(QWidget):
             opn = QPushButton(f"Open {built['title']}")
             opn.setToolTip("open the equation sheet")
             opn.clicked.connect(lambda _=False, b=built["id"]: self.open_book(b))
-            head.addWidget(opn)
+        else:
+            opn = QWidget()                                                # no sheet yet: an empty place, so the other buttons stay in their columns
+        head.addWidget(opn)
+        for col, b in zip(self.columns, (pick, go, opn)):
+            col.append(b)
         cl.addLayout(head)
         names = [naming.note_label(self.books[i]) for i in chosen]
         cap = _caption(f"{len(chosen)} of {len(self.labels)} notes: " + ", ".join(names) if chosen else "No notes chosen.")
