@@ -698,3 +698,31 @@ class CheckList(QListWidget):
     def set_checked(self, want):
         for it in self.items():
             it.setCheckState(Qt.Checked if want(it.data(Qt.UserRole)) else Qt.Unchecked)
+
+
+class HelpDot(QToolButton):
+    """A small circled ? at the right of a heading: the explanation of that part of a page, shown when the mouse is on it or when it is clicked (all lower case, like every tooltip)."""
+
+    def __init__(self, tip, colors=None):
+        super().__init__()
+        from PySide6.QtGui import QCursor
+        from PySide6.QtWidgets import QToolTip
+        colors = colors or {}
+        self.setText("?")
+        self.setToolTip(tip.lower())
+        self.setCursor(Qt.WhatsThisCursor)
+        self.setFixedSize(26, 26)
+        color = colors.get("text", "#e8e9ec")
+        self.setStyleSheet(f"QToolButton {{ border: 1.5px solid {color}; border-radius: 13px; background: transparent; color: {color}; font-weight: 700; font-size: 13px; padding: 0; }}"
+                           f"QToolButton:hover {{ background: {colors.get('hover', '#2a2c33')}; }}")
+        self.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), self.toolTip(), self))
+
+
+def with_help(widget, tip, colors=None):
+    """`widget` (a heading) in a row with a HelpDot at the right end."""
+    row = QHBoxLayout()
+    row.setContentsMargins(0, 0, 0, 0)
+    row.addWidget(widget, 1)
+    row.addWidget(HelpDot(tip, colors), 0, Qt.AlignVCenter)
+    return row
+

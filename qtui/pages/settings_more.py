@@ -98,10 +98,15 @@ class MoreSettings(QWidget):
     def set_colors(self, colors):
         self.colors = colors
 
-    def _heading(self, name):
+    def _heading(self, name, tip=None):
+        """A section heading; `tip` (its explanation) goes in a ? at the right of it."""
         lab = QLabel(name)
         lab.setObjectName("h2")
-        self.lay.addWidget(lab)
+        if tip:
+            from qtui.widgets import with_help
+            self.lay.addLayout(with_help(lab, tip, self.colors))
+        else:
+            self.lay.addWidget(lab)
         self.headings[name] = lab
 
     def _run(self, fn, done):
@@ -146,15 +151,14 @@ class MoreSettings(QWidget):
     def _backup(self):
         from datafiles import libbackup
         self._libbackup = libbackup
-        self._heading("Backup")
-        self.lay.addWidget(_caption("Keeps a copy of every Library file, what each one is, the database and the settings in a folder you choose, so the Library can be brought back quickly if it is ever lost. "
-                                    "The folders where you keep the original files are remembered too: files that are missing can be found again there by their size and content. "
-                                    "Nothing in your own folders is ever changed or deleted."))
+        self._heading("Backup", "keeps a copy of every library file, what each one is, the database and the settings in a folder you choose, so the library can be brought back quickly if it is ever lost. "
+                                "the folders where you keep the original files are remembered too: files that are missing can be found again there by their size and content. "
+                                "nothing in your own folders is ever changed or deleted. when you change the safety copies folder, copies that were made before stay where they were; "
+                                "move that folder yourself if you want them in the new place.")
         self.safety, b = self._folder_row("Safety Copies Folder", "where the app keeps the copies it makes by itself: a snapshot each time it starts, and the copies made before a restore, an import, a merge or a delete. "
                                           "a folder in onedrive keeps them safe if this computer is lost", str(database.backups_dir()))
         b.clicked.connect(lambda: self._pick_folder(self.safety))
         self.safety.editingFinished.connect(self._save_safety)
-        self.lay.addWidget(_caption("Copies that were made before stay where they were; move that folder yourself if you want them in the new place."))
         cfg = settings.get_backup()
         self.backup_dir, b = self._folder_row("Backup Folder", "a folder outside the project, such as one on another drive or in onedrive", cfg.get("dir") or str(libbackup.default_dir()))
         b.clicked.connect(lambda: self._pick_folder(self.backup_dir))
@@ -264,10 +268,10 @@ class MoreSettings(QWidget):
         sub = QLabel("Export and Import")
         sub.setObjectName("h3")
         sub.setStyleSheet("font-size: 17px; font-weight: 700; padding-top: 10px;")
-        self.lay.addWidget(sub)
-        self.lay.addWidget(_caption("Export My Files makes one zip with your database, settings and imported files (covers, photos, grades and drawings too), to keep as a backup or to take to another device. "
-                                    "On that device, install Study Assistant, then choose the zip under Import. Nothing is deleted: a file that is already there and differs is copied to "
-                                    f"Backups\\Before Import first. Your files are kept in {exportfiles.DATA_DIR}."))
+        from qtui.widgets import with_help
+        self.lay.addLayout(with_help(sub, "export my files makes one zip with your database, settings and imported files (covers, photos, grades and drawings too), to keep as a backup or to take to "
+                                          "another device. on that device, install study assistant, then choose the zip under import. nothing is deleted: a file that is already there and differs is "
+                                          f"copied to backups\\before import first. your files are kept in {exportfiles.DATA_DIR}.", self.colors))
         self.export_dest, b = self._folder_row("Save the Export In", "a folder outside the program folder, such as the desktop, onedrive or a usb drive", str(Path.home() / "Desktop"))
         b.clicked.connect(lambda: self._pick_folder(self.export_dest))
         self.export_dest.textChanged.connect(self._export_info)
@@ -406,9 +410,8 @@ class MoreSettings(QWidget):
 
     # ------------------------------------------------------------------ Keyboard Shortcuts
     def _shortcuts(self):
-        self._heading("Keyboard Shortcuts")
-        self.lay.addWidget(_caption("Type a key, such as d, or a combination, such as ctrl+z. Esc is the Escape key. A shortcut works when the pointer is in the file and you are not typing in a box. "
-                                    "These keys are fixed: F2 saves a screenshot of the app window, F11 turns full screen on and off, and Esc leaves full screen."))
+        self._heading("Keyboard Shortcuts", "type a key, such as d, or a combination, such as ctrl+z. esc is the escape key. a shortcut works when the pointer is in the file and you are not typing in a box. "
+                                            "these keys are fixed: f2 saves a screenshot of the app window, f11 turns full screen on and off, and esc leaves full screen.")
         self._reader_keys()
         grid = QGridLayout()
         grid.setHorizontalSpacing(24)
@@ -504,9 +507,9 @@ class MoreSettings(QWidget):
     def _report(self):
         from desktop import helpinfo
         self._helpinfo = helpinfo
-        self._heading("Report an Issue")
-        self.lay.addWidget(_caption("Found a problem, or have an idea? This opens a ready-made report on GitHub in your browser. You read it and press Submit there; the app sends nothing by itself. "
-                                    "A free GitHub account is needed, and reports are public, so leave out anything personal."))
+        self._heading("Report an Issue", "found a problem, or have an idea? this opens a ready-made report on github in your browser. you read it and press submit there; the app sends nothing by itself. "
+                                         "a free github account is needed.")
+        self.lay.addWidget(_caption("Reports are public, so leave out anything personal."))                 # a warning stays on the page
         self.kind = QComboBox()
         self.kind.addItems(list(helpinfo.KINDS))
         self.kind.setFixedWidth(320)

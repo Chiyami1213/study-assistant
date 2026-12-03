@@ -99,7 +99,10 @@ class SettingsPage(QScrollArea):
         root.addWidget(self._tabs())
 
         # Appearance
-        root.addWidget(self._heading("Appearance"))
+        root.addLayout(self._help_row(self._heading("Appearance"), "graphite is the original look. teal and coral and violet and lime are high contrast, in two complementary colors. the last row is for color blindness, "
+                                      "one theme for each type in brackets: besides the surfaces it changes the colors that mean done, passed and failed (the progress bars, the quiz results, the "
+                                      "cushion) to ones that type tells apart. the theme changes the colors of the surfaces and of the buttons you press; light, dark or the device's setting stay "
+                                      "as chosen."))
         seg = OptionCards(APPEARANCE, settings.get_appearance(), self.colors.get("text", "#fafafa"))
         seg.changed.connect(self._set_appearance)
         root.addWidget(seg)
@@ -119,10 +122,8 @@ class SettingsPage(QScrollArea):
         for col in range(5):
             cards.setColumnStretch(col, 1)
         root.addLayout(cards)
-        root.addWidget(self._label("Graphite is the original look. Teal and Coral and Violet and Lime are high contrast, in two complementary colors. The last row is for color blindness, one theme for each type in brackets: "
-                                       "besides the surfaces it changes the colors that mean done, passed and failed (the progress bars, the quiz results, the cushion) to ones that type tells apart. The theme changes the colors of the surfaces and of the buttons you press; Light, Dark or the device's setting stay as chosen above."))
 
-        root.addWidget(QLabel("<b>Font Style</b>"))
+        root.addLayout(self._help_row(QLabel("<b>Font Style</b>"), "the text of every page. quicksand is the default. pages that are already open (a guide, a helper, a quiz) change the next time they are opened."))
         fonts = QHBoxLayout()
         fonts.setSpacing(12)
         chosen = settings.get_font()
@@ -131,20 +132,17 @@ class SettingsPage(QScrollArea):
             card.clicked.connect(self._set_font)
             fonts.addWidget(card, 1)
         root.addLayout(fonts)
-        root.addWidget(self._label("The text of every page. Quicksand is the default. Pages that are already open (a guide, a helper, a quiz) change the next time they are opened."))
 
-        root.addWidget(QLabel("<b>Time Format</b>"))
+        root.addLayout(self._help_row(QLabel("<b>Time Format</b>"), "how times are written: 24 hour is 14:30, 12 hour is 2:30 pm. the calendar, the task list, home and the time boxes follow it."))
         clock = Segmented([(k, v) for k, v in settings.TIME_FORMATS.items()], settings.get_time_format())
         clock.changed.connect(self._set_time_format)
         row = QHBoxLayout()
         row.addWidget(clock)
         row.addStretch(1)
         root.addLayout(row)
-        root.addWidget(self._label("How times are written: 24 Hour is 14:30, 12 Hour is 2:30 PM. The Calendar, the Task List, Home and the time boxes follow it."))
 
         # Eye Rest
-        root.addWidget(self._heading("Eye Rest"))
-        root.addWidget(self._label("A reminder to look away from the screen after every 20 minutes of studying."))
+        root.addLayout(self._help_row(self._heading("Eye Rest"), "a reminder to look away from the screen after every 20 minutes of studying."))
         eye = settings.get_eye_rest()
         row = QHBoxLayout()
         row.addWidget(self._field("Rest Length (Seconds)", self._spin(5, 300, eye["rest_seconds"], lambda v: settings.set_eye_rest(rest_seconds=v)), "how long each eye rest lasts"))
@@ -160,8 +158,7 @@ class SettingsPage(QScrollArea):
         root.addLayout(row)
 
         # Quizzes
-        root.addWidget(self._heading("Quizzes"))
-        root.addWidget(self._label("A speed round gives you a number of seconds for each question, so a round of 8 questions at 5 seconds has 40 seconds. This replaces the time limit written in the study guide."))
+        root.addLayout(self._help_row(self._heading("Quizzes"), "a speed round gives you a number of seconds for each question, so a round of 8 questions at 5 seconds has 40 seconds. this replaces the time limit written in the study guide."))
         quiz = settings.get_quiz()
         row = QHBoxLayout()
         spin = self._spin(1, 120, quiz["speed_seconds"], lambda v: settings.set_quiz(speed_seconds=v), enabled=not quiz["use_guide_time"])
@@ -174,8 +171,7 @@ class SettingsPage(QScrollArea):
         root.addLayout(row)
 
         # Home
-        root.addWidget(self._heading("Home"))
-        root.addWidget(self._label("Home shows a countdown tile, in the course's color, for each exam. A midterm shows this many days before its own day; the finals all show this many days before the first final. 0 hides them."))
+        root.addLayout(self._help_row(self._heading("Home"), "home shows a countdown tile, in the course's color, for each exam. a midterm shows this many days before its own day; the finals all show this many days before the first final. 0 hides them."))
         home = settings.get_home()
         row = QHBoxLayout()
         row.addWidget(self._field("Midterm Countdown Starts (Days Before)", self._spin(0, 120, home["midterm_days"], lambda v: settings.set_home(midterm_days=v)),
@@ -188,6 +184,11 @@ class SettingsPage(QScrollArea):
         root.addWidget(self.more)
         self.more.show()
         root.addStretch(1)
+
+    def _help_row(self, heading, tip):
+        """A heading with its explanation in a ? at the right (qtui/widgets.HelpDot)."""
+        from qtui.widgets import with_help
+        return with_help(heading, tip, self.colors)
 
     def _heading(self, name):
         lab = self._label(name, "h2")
