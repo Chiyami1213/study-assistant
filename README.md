@@ -16,20 +16,23 @@ side, and let the app keep track of deadlines, grades and outlines. It runs on y
 - **Note Reader.** Interactive HTML notes with tabs for the notes, mind map, equation sheet, assumptions, quiz and errata, next to a PDF window. Click an equation
   or a source line and the matching slide or textbook page opens.
 - **PDF reader.** Single, double or continuous pages, zoom and drag to move, search, and pen or highlighter drawing that is saved with the file.
-- **Homework and exams.** Written helper and grade-explanation pages shown beside the problem or graded paper, with Gradescope grade reports, exam preparation
-  pages and a place for what is due.
-- **Courses and outlines.** Each course has what is coming up, homework, exams, resources and a quiz; the All tab can also show the courses as a tree of knowledge, with similar fields on the same branch. The outline builds itself from the syllabus or the lecture titles and
+- **Homework and exams.** Written helper and grade-explanation pages shown beside the problem or graded paper, with Gradescope grade reports and exam preparation pages.
+  **Edit** a homework or an exam for its grade and your own notes, and an exam for **what it covers** (homework, study guides, lecture slides, written as ranges like `HW 3-4; Ch 1.1-4.3`);
+  **Fill From Preparation** reads it from the exam's preparation page. An upcoming exam then shows its **review progress** (the study guide quizzes taken, a bar from Not Started to Ready,
+  what to review first), and its **equation sheet** gathers the equations of the notes it covers, each in the box its guide gives it (key definition, key result, definition).
+- **Courses and outlines.** Each course has what is coming up, its grades (what you need on the rest to finish with an A, B or C, a chart of what each part is worth), homework, exams, resources and a quiz; the All tab can also show the courses as a tree of knowledge, with similar fields on the same branch. The outline builds itself from the syllabus or the lecture titles and
   can be edited as plain text.
 - **Calendar and Task List.** A weekly (or day, or month) schedule with your classes, activities, events, deadlines and study sessions; blocks of courses, tasks and activities on the left
   to drag into the schedule, with a menu to rename, color, hide or delete each one. The Task List page shows every task by course, grouped and sorted by any column, and **Import From
   Syllabus** reads the homework, quizzes and exams of each course of the term (from its course page and its syllabus) into the list, to check and change. Terms (semesters) are
   chosen and managed from the list above the calendar, and Home shows what is due next.
-- **Study planner.** Tasks have a due date and a time estimate, and the Calendar shows how much free time is left before each deadline (a green, yellow or red cushion) and warns when work does not fit. **Auto-Plan suggests** study sessions around classes, activities, events, travel, meals and showers: spread evenly over the days, in blocks that fit the work (homework in long blocks, exam review in shorter ones), with more time for a course whose quizzes went badly, and, for an exam, a note of what to review (the chapters and homework it covers, weakest first). You tick the box of each session you want on your calendar; the rest disappear by themselves. Drag sessions and events to change them. Personal tasks can be planned in a break too.
+- **Study planner.** Tasks have a due date and a time estimate, and the Calendar shows how much free time is left before each deadline (a green, yellow or red cushion) and warns when work does not fit. **Auto-Plan suggests** study sessions around classes, activities, events, travel, meals and showers: spread evenly over the days, in blocks that fit the work (homework in long blocks, exam review in shorter ones), with more time for a course whose quizzes went badly (for an exam, the quizzes of exactly what it covers), and, for an exam, a note of what to review (the chapters and homework it covers, weakest first). You tick the box of each session you want on your calendar; the rest disappear by themselves. Drag sessions and events to change them. Personal tasks can be planned in a break too.
 - **Getting started and calendars.** New students get a short checklist on Home (it can be skipped). **Import From Calendar** brings in the assignments and events of Canvas, Brightspace,
   Google Calendar and Shovel from a calendar link (kept up to date) or an `.ics` file.
 - **Prompts for your own AI.** Library > Import > **Prompt for AI** writes a ready-to-paste prompt for **Claude, ChatGPT or Gemini** for a study guide, a homework
   helper, a grade explanation, an exam reflection or an exam preparation page, with the format this app reads built in; download the page the assistant makes and import it.
-- **Quizzes and eye rest.** Each chapter has up to four quizzes from your notes: conceptual questions, a timed 90-second speed round, guided numerical practice (step by step, with the reason for every option) and a closed-book round of equations to write from memory. They are taken separately and their scores count together in a total per chapter, kept even when a note is replaced. A reminder to rest your eyes every 20 minutes, and a **Rest Now** button when you want a break sooner (the timer starts again).
+- **Quizzes and eye rest.** Each chapter has up to four quizzes from your notes: conceptual questions, a timed 90-second speed round, guided numerical practice (step by step, with the reason for every option) and a closed-book round of equations to write from memory. They are taken separately and their scores count together in a total per chapter, kept even when a note is replaced; **View** opens the finished attempts of each quiz, and a chapter in parts (Ch 1.1, Ch 1.2 ...) is one box with a box for each part. Notes are called "Ch 1.1" or "Lec 21" as their file names say. A reminder to rest your eyes every 20 minutes, and a **Rest Now** button when you want a break sooner (the timer starts again).
+- **Looks.** Light, Dark or your device's setting, three fonts, and 15 color themes: Graphite, Ocean, Forest, Plum, Lemon, Berries, Coffee, Carrot, and seven high-contrast themes in complementary colors.
 - **Backup and moving.** Automatic snapshots, a library backup in a folder you choose, and Export My Files / Import to keep a copy or take everything to another
   computer.
 
@@ -40,7 +43,7 @@ side, and let the app keep track of deadlines, grades and outlines. It runs on y
   (its scheduling logic is pure Python with no database or UI, so it is easy to test); `qtui/` every page, window and dialog; `datafiles/` backup, export and import; `desktop/` help and report; `tools/` the build scripts and the installer; `tests/`.
 - **Your data is kept apart from the program:** the database and your files live in a data folder in your user profile, so updating or reinstalling never touches them.
 - **Packaging:** PyInstaller builds the Windows app, and `tools/installer.py` is a tkinter setup wizard (update, uninstall or keep both versions, shortcuts, an uninstaller). There is no Mac build yet.
-- **Tests:** about 700 tests in 40 files (`python -m pytest`), run against a temporary data folder, never the real one.
+- **Tests:** about 825 tests in 60 files (`python -m pytest`), run against a temporary data folder, never the real one.
 
 ## How it was built
 
@@ -66,6 +69,8 @@ Questions about installing, antivirus warnings, your files, backups and shortcut
 ## What's new
 
 **1.2.0**
+- **Exam scope and review progress:** Edit on every homework and exam (grade, notes, what an exam covers, Fill From Preparation), the review bar of each upcoming exam, Auto-Plan that follows the quizzes of what an exam covers, equation sheets with the guides' importance boxes, and a course tour that walks through it all.
+- **Quizzes:** View for each quiz, chapters in parts shown as nested boxes, Ch / Lec numbering from the file name; **15 color themes**; tables in one rounded box, columns that line up, and button text that is never cut.
 - **A native program.** Study Assistant is now a native desktop program (Qt) instead of a web page in a window: it opens and moves faster, works the same on every device, and uses the same data folder as before. Every page is native, including the Calendar with dragging, resizing and dropping, the PDF reader with drawing, helpers and grade pages beside the paper, the tree of knowledge, merging courses, the syllabus and outline editors, the tour and all of Settings.
 - **Exam countdown on Home** in the course's color (midterms from 2 weeks, finals from 3 weeks before the first final, set in Settings > Home) and the days to the last lecture; a **Not Graded** list in the Homework tab; a **quiz check** whenever a study guide is replaced.
 - **Auto-Plan suggests, you accept**, with what to review for each exam session and block lengths chosen by the kind of work; **Study Guides** as a category of their own in the Library and Resources; the planner's **Daily Times on a slider**; the loading screen with its progress bar is back; every Library card and tile is the same size. See the [changelog](CHANGELOG.md).
