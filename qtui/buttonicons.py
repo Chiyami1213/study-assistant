@@ -45,7 +45,23 @@ class ButtonIcons(QObject):
                 obj.setProperty("ico", True)
                 obj.setIcon(icons.icon(name, "#ffffff" if obj.objectName() == "primary" else icons.text_color(), 18))
                 obj.setIconSize(QSize(18, 18))
+        if event.type() in (QEvent.Show, QEvent.FontChange, QEvent.StyleChange) and isinstance(obj, QPushButton):
+            fit_text(obj)
         return False
+
+
+FREE = 16777215                                          # QWIDGETSIZE_MAX
+
+
+def fit_text(button):
+    """THE RULE FOR EVERY BUTTON: its text is never cut. A button with text whose fixed or maximum width is narrower than its text, icon and padding need (a width measured before the
+    app's style or icon was on it, a larger font) is widened to what it needs. Only the items of the menu rail are cut on purpose (objectName "nav")."""
+    if not button.text().strip() or button.objectName() == "nav" or button.maximumWidth() >= FREE:
+        return
+    need = button.sizeHint().width()
+    if button.maximumWidth() < need:
+        button.setMinimumWidth(max(button.minimumWidth(), need))
+        button.setMaximumWidth(need)
 
 
 def install(app):

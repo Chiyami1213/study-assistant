@@ -301,6 +301,7 @@ class InfoDialog(GradeDialog):
             from study import examprep
             part = crud.part_tag(item["title"]) or (course or {}).get("part")
             chapters, homework, slides = examprep.material(item["course_id"] or (course or {}).get("id"), part)
+            self._homework, self._chapters = homework, chapters                  # the course's order, to write neighbours as a range
             hw_on, ch_on, sl_on, everything, extra = examprep.picked(item.get("covers"), homework, chapters, slides)
             lay.insertWidget(at + 2, QLabel("<b>What It Covers</b>"))
             at += 1
@@ -373,7 +374,7 @@ class InfoDialog(GradeDialog):
         pick = {g: lst.checked_data() for g, lst in self.checks.items()}
         slides = [int(t.split()[-1]) for t in pick.get("Lecture Slides", [])]
         every = self.everything.isChecked()                                 # cumulative: the guides need not be listed
-        return examprep.scope_text(pick.get("Homework", []), [] if every else pick.get("Study Guides", []), slides, self.extra.text(), every)
+        return examprep.scope_text(pick.get("Homework", []), [] if every else pick.get("Study Guides", []), slides, self.extra.text(), every, self._homework, self._chapters)
 
     def _write(self, score, points, note):
         super()._write(score, points, note)

@@ -59,25 +59,39 @@ def scope(covers):
     return chapters, homework
 
 
+def _part(text):
+    m = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", text or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
 def scope_parts(covers):
-    """The chapter parts an exam names one by one ("Ch 1.1, 1.3" -> {"1.1", "1.3"}): of such a chapter only these parts are covered, not all of it."""
+    """The chapter parts an exam names, one by one or as a range: {((chapter, part), (chapter, part))} ("Ch 1.1, 1.3" -> {((1, 1), (1, 1)), ((1, 3), (1, 3))}, "Ch 1.2-2.2" ->
+    {((1, 2), (2, 2))}). Of a chapter named this way only the parts inside a range are covered, not all of it."""
     text = (covers or "").strip()
     if not text or _CUMULATIVE.search(text):
         return set()
-    return {f"{int(a)}.{int(b)}" for m in _CHAPTERS.finditer(text) for a, b in re.findall(r"(\d+)\.(\d+)", m.group(1))}
+    out = set()
+    for m in _CHAPTERS.finditer(text):
+        for piece in re.split(r"\s*(?:,|and|&)\s*", m.group(1)):
+            ends = [_part(x) for x in re.split(r"\s*(?:-|–|—|to|through)\s*", piece) if x.strip()]
+            if ends and all(ends):
+                out.add((min(ends), max(ends)))
+    return out
 
 
 def in_scope(lecture, wanted, parts=()):
-    """Whether a note (its lecture value) is covered: one of its numbers is wanted (None = everything), and a chapter named part by part only by its own part."""
+    """Whether a note (its lecture value) is covered: one of its numbers is wanted (None = everything), and of a chapter named part by part (`scope_parts`) only the parts inside a range."""
     if wanted is None:
         return True
     nums = _lecture_numbers(lecture)
     if not nums & wanted:
         return False
-    m = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", str(lecture or ""))
-    if m and any(p.split(".")[0] == m.group(1) for p in parts):
-        return f"{int(m.group(1))}.{int(m.group(2))}" in parts
-    return True
+    me = _part(str(lecture or ""))
+    if me is None:
+        return True
+    if any(lo <= me <= hi for lo, hi in parts):
+        return True
+    return not any(lo[0] <= me[0] <= hi[0] for lo, hi in parts)           # its chapter is named part by part, and not this part
 
 
 def _lecture_numbers(lecture):

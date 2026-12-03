@@ -20,18 +20,73 @@ def _join(labels):
     return ", ".join(labels)
 
 
-def scope_text(homework=(), guides=(), slides=(), extra="", everything=False):
+def _runs(picked, ordered):
+    """The picked items in the order of `ordered`, cut into runs of neighbours (items next to each other in `ordered`)."""
+    where = {x: i for i, x in enumerate(ordered)}
+    runs = []
+    for x in sorted((x for x in picked if x in where), key=where.get):
+        if runs and where[x] == where[runs[-1][-1]] + 1:
+            runs[-1].append(x)
+        else:
+            runs.append([x])
+    return runs + [[x] for x in picked if x not in where]
+
+
+def _numbers_text(nums):
+    """"1-4, 6, 8-9" of a set of numbers."""
+    runs = _runs(sorted(nums), list(range(min(nums), max(nums) + 1))) if nums else []
+    return ", ".join(f"{r[0]}-{r[-1]}" if len(r) > 1 else f"{r[0]}" for r in runs)
+
+
+def _hw_text(homework, ordered):
+    """"HW 3-4, HW 6" of homework titles: neighbours with numbers in a row become a range."""
+    out = []
+    for run in _runs(list(homework), list(ordered) or list(homework)):
+        parts = [re.fullmatch(r"(.*?)(\d+)", t) for t in run]
+        if len(run) > 1 and all(parts) and len({p.group(1) for p in parts}) == 1 and [int(p.group(2)) for p in parts] == list(range(int(parts[0].group(2)), int(parts[0].group(2)) + len(run))):
+            out.append(f"{parts[0].group(1)}{parts[0].group(2)}-{parts[-1].group(2)}")
+        else:
+            out.extend(run)
+    return ", ".join(out)
+
+
+def _guide_text(guides, chapters):
+    """"Ch 1.1-4.3, Ch 6.1" of study guide labels: the guides next to each other in the course's order become a range from the first to the last."""
+    lec = {}
+    for c in chapters:
+        lec.setdefault(label(c), str(c.get("lecture") or ""))
+    out = []
+    dotted = lambda l: bool(re.fullmatch(r"\s*\d+\.\d+\s*", lec.get(l, "")))
+    runs = []
+    for run in _runs(list(guides), list(lec)):                       # a range joins only parts with parts or whole chapters with whole chapters ("Ch 3-4.1" would read as all of Ch 4)
+        for l in run:
+            if runs and runs[-1] and runs[-1][-1] in run and dotted(runs[-1][-1]) == dotted(l):
+                runs[-1].append(l)
+            else:
+                runs.append([l])
+    for run in runs:
+        first, last = lec.get(run[0], ""), lec.get(run[-1], "")
+        a, b = re.findall(r"\d+(?:\.\d+)?", first), re.findall(r"\d+(?:\.\d+)?", last)
+        word = run[0].split(" ")[0]
+        if len(run) > 1 and a and b and all(r.split(" ")[0] == word for r in run):
+            out.append(f"{word} {a[0]}-{b[-1]}")
+        else:
+            out.extend(run)
+    return ", ".join(out)
+
+
+def scope_text(homework=(), guides=(), slides=(), extra="", everything=False, all_homework=(), chapters=()):
     """The Covers text of what was ticked: homework titles, study guide labels ("Ch 1.1", "Lec 5"), lecture slide numbers and a line of the student's own. `everything`: the exam covers the
-    whole course so far (cumulative)."""
+    whole course so far (cumulative). Neighbours are written as a range ("HW 3-4", "Ch 1.1-4.3, Ch 6.1"): `all_homework` and `chapters` give the course's order."""
     pieces = []
     if everything:
         pieces.append("Everything so far")
     if homework:
-        pieces.append(_join(homework))
+        pieces.append(_hw_text(homework, all_homework))
     if guides:
-        pieces.append(_join(guides))
+        pieces.append(_guide_text(guides, chapters) if chapters else _join(guides))
     if slides:
-        pieces.append("Lecture Slides " + _join(str(n) for n in sorted(slides)))
+        pieces.append("Lecture Slides " + _numbers_text(set(slides)))
     if (extra or "").strip():
         pieces.append(extra.strip())
     return "; ".join(pieces)
@@ -214,7 +269,7 @@ def from_preparation(page, homework, chapters, extra=""):
     hw, ch, every = from_rows(rows, homework, chapters)
     if not hw and not ch:
         return None
-    return scope_text(hw, [] if every else ch, (), extra, everything=every)
+    return scope_text(hw, [] if every else ch, (), extra, everything=every, all_homework=homework, chapters=chapters)
 
 
 def preparation_page(event):

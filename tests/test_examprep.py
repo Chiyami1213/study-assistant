@@ -9,7 +9,7 @@ CHAPTERS = [{"lecture": "1.1", "word": "Ch", "title": "A", "pct": 90}, {"lecture
 
 def test_the_scope_text_is_written_from_what_was_ticked_and_read_back():
     text = E.scope_text(["HW 3", "HW 4"], ["Ch 1.1", "Ch 2.1"], [5, 6], "the material after Quiz I")
-    assert text == "HW 3, HW 4; Ch 1.1, Ch 2.1; Lecture Slides 5, 6; the material after Quiz I"
+    assert text == "HW 3-4; Ch 1.1, Ch 2.1; Lecture Slides 5-6; the material after Quiz I"
     hw, ch, slides, everything, extra = E.picked(text, ["HW 2", "HW 3", "HW 4"], CHAPTERS, [4, 5, 6])
     assert hw == ["HW 3", "HW 4"] and ch == ["Ch 1.1", "Ch 2.1"] and slides == [5, 6] and not everything and extra == "the material after Quiz I"
     assert E.picked("HW 3, HW 4 and the material after Quiz I (see the Midterm 2 Preparation)", ["HW 3", "HW 4"], CHAPTERS)[4] == "the material after Quiz I (see the Midterm 2 Preparation)"
@@ -17,7 +17,7 @@ def test_the_scope_text_is_written_from_what_was_ticked_and_read_back():
 
 
 def test_a_chapter_named_part_by_part_covers_only_those_parts():
-    assert F.scope_parts("Ch 1.1, Ch 2.1") == {"1.1", "2.1"}
+    assert F.scope_parts("Ch 1.1, Ch 2.1") == {((1, 1), (1, 1)), ((2, 1), (2, 1))}
     wanted, _hw = F.scope("Ch 1.1, Ch 3")
     assert [c[0] for c in F.chapter_items(CHAPTERS, wanted, F.scope_parts("Ch 1.1, Ch 3"))] == ["Ch 1.1", "Ch 3"]
     assert [c[0] for c in F.chapter_items(CHAPTERS, F.scope("Ch 1")[0])] == ["Ch 1.1", "Ch 1.2"]          # the whole chapter: every part
@@ -60,8 +60,20 @@ def test_the_scope_is_filled_from_the_coverage_map_of_a_preparation_page():
     rows = E.coverage_rows(PREP)
     assert len(rows) == 5 and E.from_rows(rows, homework, CHAPTERS) == (["HW 3"], ["Ch 3"], False)     # Low and Skip rows are left out
     chapters = CHAPTERS + [{"lecture": "4.1", "word": "Ch", "title": "E", "pct": None}]
-    assert E.from_preparation(PREP, homework, chapters, "the material after Quiz I") == "HW 3; Ch 3, Ch 4.1; the material after Quiz I"
+    assert E.from_preparation(PREP, homework, chapters, "the material after Quiz I") == "HW 3; Ch 3, Ch 4.1; the material after Quiz I"          # a whole chapter and a part are not one range
     every = PREP.replace("Low", "High").replace("Skip", "High").replace("Not on exam", "")
     assert E.from_preparation(every, homework, chapters).startswith("Everything so far")          # every guide named: the exam is cumulative
     assert E.from_preparation("<section id='x'><h2>Mock Exam</h2></section>", homework, chapters) is None
     assert E._left_over("HW 6 (problems 1 and 2, not 3); the notes through this week") == "the notes through this week"
+
+
+def test_neighbours_are_written_as_a_range_and_read_back():
+    chapters = [{"lecture": l, "word": "Ch", "title": "t", "pct": None} for l in ["1.1", "1.2", "1.3", "2.1", "2.2", "3.1", "3.2", "4.1"]]
+    homework = ["HW 1", "HW 2", "HW 3", "HW 4", "HW 5", "HW 6"]
+    text = E.scope_text(["HW 3", "HW 4", "HW 6"], ["Ch 1.2", "Ch 1.3", "Ch 2.1", "Ch 2.2", "Ch 3.2", "Ch 4.1"], [1, 2, 3, 5], all_homework=homework, chapters=chapters)
+    assert text == "HW 3-4, HW 6; Ch 1.2-2.2, Ch 3.2-4.1; Lecture Slides 1-3, 5"
+    hw, ch, slides, _every, _extra = E.picked(text, homework, chapters, [1, 2, 3, 4, 5])
+    assert hw == ["HW 3", "HW 4", "HW 6"] and ch == ["Ch 1.2", "Ch 1.3", "Ch 2.1", "Ch 2.2", "Ch 3.2", "Ch 4.1"] and slides == [1, 2, 3, 5]
+    assert not E.in_exam(text, "1.1") and not E.in_exam(text, "3.1") and E.in_exam(text, "2.1")
+    lec = [{"lecture": l, "word": "Lec", "title": "t"} for l in ["1-2", "3", "4-5", "6", "8-10"]]
+    assert E.scope_text([], ["Lec 1-2", "Lec 3", "Lec 4-5", "Lec 8-10"], chapters=lec) == "Lec 1-5, Lec 8-10"

@@ -470,7 +470,10 @@ class EquationSheets(QWidget):
         for col in self.columns:
             width = max((b.sizeHint().width() for b in col if isinstance(b, QPushButton)), default=0)
             for b in col:
-                b.setFixedWidth(width + 28 if width else 0)                # room for the icon the app gives a button (qtui/buttonicons.py)
+                if isinstance(b, QPushButton):
+                    b.setMinimumWidth(width + 28)                          # one width for the column, room for the icon the app gives a button; never a maximum (the text must never be cut)
+                elif width:
+                    b.setFixedWidth(width + 28)                            # the empty place of a missing Open button
 
     def chosen(self, e):
         """The notes of an exam's sheet: the ones chosen before, else the ones in the exam's scope (Edit Exam), else all."""

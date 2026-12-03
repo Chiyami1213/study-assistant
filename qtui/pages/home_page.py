@@ -50,6 +50,7 @@ class HomePage(QWidget):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)        # the page fits its width: a long line wraps or is cut, the page never scrolls sideways
         self.body = QWidget()
         self.body.setObjectName("page")
         self.lay = QVBoxLayout(self.body)
@@ -297,10 +298,8 @@ class HomePage(QWidget):
         meta.addWidget(when)
         meta.addStretch(1)
         col.addLayout(meta)
-        if covers:
-            c = QLabel(f"Covers {covers}")
-            c.setObjectName("muted")
-            col.addWidget(c)
+        if covers:                                                         # what an exam covers is on its course page; here only when the mouse is on its name (a long scope made the page scroll)
+            name.setToolTip(f"covers {covers}".lower())
         h.addLayout(col, 1)
         pill = QLabel(label)
         pill.setStyleSheet(f"border: 1px solid {PILL[css]}; color: {PILL[css]}; border-radius: 10px; padding: 0 9px; font-size: 12px; font-weight: 600;")

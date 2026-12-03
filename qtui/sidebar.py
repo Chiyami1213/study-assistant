@@ -211,7 +211,7 @@ class Sidebar(QFrame):
         if bool(self.property("rail")) == rail:
             return
         self.setProperty("rail", rail)
-        self.courses.setVisible(self._courses_wanted() and not rail)               # the list of courses is only in the open menu
+        anim.slide(self.courses, self._courses_wanted() and not rail, animate=False)   # the list of courses is only in the open menu; a slide still running is stopped (it would show the list in the closed rail when it ends)
         for name, b in self.buttons.items():                     # the closed rail: a button is just as wide as its icon box, so the outline of the current page closes around it
             b.setMaximumWidth(RAIL_W - 20 if rail else 16777215)
         for w in [self] + self.findChildren(QWidget):
@@ -294,6 +294,6 @@ class Sidebar(QFrame):
         for name, b in self.buttons.items():
             b.setProperty("current", name == page)
             _repolish(b)
-        self.courses.setVisible(self._courses_wanted() and not self.property("rail"))
+        anim.slide(self.courses, self._courses_wanted() and not self.property("rail"), animate=False)
         if page == "Courses" or not self.courses.isHidden():
             self.courses.fill(course_id, page)
