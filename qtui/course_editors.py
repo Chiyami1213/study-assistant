@@ -407,7 +407,6 @@ class SheetNotesDialog(QDialog):
 
     def __init__(self, event, labels, books, chosen, parent=None):
         super().__init__(parent)
-        from qtui.flow import FlowLayout
         from study import examprep
         self.setWindowTitle(f"{event['title']} Equation Sheet")
         self.setMinimumWidth(560)
@@ -416,28 +415,18 @@ class SheetNotesDialog(QDialog):
         cap = _caption("Tick the notes whose equations go on the sheet." + (f" Its scope: {event['covers']}." if event.get("covers") else ""))
         cap.setWordWrap(True)
         lay.addWidget(cap)
-        holder = QWidget()
-        flow = FlowLayout(holder)
-        self.boxes = {}
+        from qtui.widgets import CheckList
+        self.list = CheckList(260)                                         # one line per note with its full name, scrolling
         for bid, name in labels.items():
-            cb = QCheckBox(naming.note_label(books[bid]))
-            cb.setToolTip(name.lower())
-            cb.setChecked(bid in chosen)
-            flow.addWidget(cb)
-            self.boxes[bid] = cb
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setWidget(holder)
-        scroll.setMinimumHeight(180)
-        lay.addWidget(scroll, 1)
+            self.list.add(name, bid, bid in chosen, name.lower())
+        lay.addWidget(self.list, 1)
         row = QHBoxLayout()
         scoped = {bid for bid, b in books.items() if examprep.in_exam(event.get("covers"), b.get("lecture"))}
         for text, tip, want in (("All", "ticks every note", lambda bid: True), ("None", "ticks no note", lambda bid: False),
                                 ("Exam Scope", "ticks the notes the exam covers (set in edit exam)", lambda bid: bid in scoped)):
             b = QPushButton(text)
             b.setToolTip(tip)
-            b.clicked.connect(lambda _=False, w=want: [cb.setChecked(w(bid)) for bid, cb in self.boxes.items()])
+            b.clicked.connect(lambda _=False, w=want: self.list.set_checked(w))
             if text == "Exam Scope" and not scoped:
                 b.setEnabled(False)
             row.addWidget(b)
@@ -452,7 +441,7 @@ class SheetNotesDialog(QDialog):
         self.resize(620, 440)
 
     def picked(self):
-        return [bid for bid, cb in self.boxes.items() if cb.isChecked()]
+        return self.list.checked_data()
 
 
 class EquationSheets(QWidget):

@@ -21,8 +21,8 @@ def names(palette):
     return set(re.findall(r"--([a-z0-9-]+):", palette))
 
 
-def test_ten_themes_graphite_first_and_a_bad_choice_is_graphite():
-    assert list(settings.COLOR_THEMES) == ["graphite", "ocean", "forest", "plum", "lemon", "berries", "coffee", "hc_blue", "hc_purple", "hc_teal"] and settings.get_color_theme() == "graphite"
+def test_fifteen_themes_graphite_first_and_a_bad_choice_is_graphite():
+    assert list(settings.COLOR_THEMES) == ["graphite", "ocean", "forest", "plum", "lemon", "berries", "coffee", "carrot", "hc_blue", "hc_purple", "hc_teal", "hc_red", "hc_green", "hc_gold", "hc_violet"] and settings.get_color_theme() == "graphite"
     settings.set_color_theme("ocean")
     assert settings.get_color_theme() == "ocean"
     settings.set_color_theme("not a theme")

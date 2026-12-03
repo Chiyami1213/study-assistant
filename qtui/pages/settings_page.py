@@ -119,7 +119,7 @@ class SettingsPage(QScrollArea):
         for col in range(5):
             cards.setColumnStretch(col, 1)
         root.addLayout(cards)
-        root.addWidget(self._label("Graphite is the original look. The last three are high contrast, each in two complementary colors. The theme changes the colors of the surfaces and of the buttons you press; Light, Dark or the device's setting stay as chosen above."))
+        root.addWidget(self._label("Graphite is the original look. The last seven are high contrast, each in two complementary colors. The theme changes the colors of the surfaces and of the buttons you press; Light, Dark or the device's setting stay as chosen above."))
 
         root.addWidget(QLabel("<b>Font Style</b>"))
         fonts = QHBoxLayout()

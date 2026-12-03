@@ -1,6 +1,7 @@
 """The windows of the Courses page: add a course, edit it (and delete it), add a web link."""
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QScrollArea, QWidget, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout)
 
@@ -296,7 +297,7 @@ class InfoDialog(GradeDialog):
         lay.insertWidget(at + 1, self.notes)
         self.scope = None
         if kind == "exam":
-            from qtui.flow import FlowLayout
+            from qtui.widgets import CheckList
             from study import examprep
             part = crud.part_tag(item["title"]) or (course or {}).get("part")
             chapters, homework, slides = examprep.material(item["course_id"] or (course or {}).get("id"), part)
@@ -305,53 +306,74 @@ class InfoDialog(GradeDialog):
             at += 1
             box = QWidget()
             bl = QVBoxLayout(box)
-            bl.setContentsMargins(0, 0, 8, 0)
+            bl.setContentsMargins(0, 0, 0, 0)
             self.everything = QCheckBox("Everything So Far (Cumulative)")
             self.everything.setChecked(everything)
             self.everything.setToolTip("the exam covers the whole course up to now: every study guide counts in its review")
             bl.addWidget(self.everything)
             self.checks = {}
-            for group, labels, on in (("Homework", homework, hw_on), ("Study Guides", [examprep.label(c) for c in chapters], ch_on),
-                                      ("Lecture Slides", [f"Lec {n}" for n in slides], [f"Lec {n}" for n in sl_on])):
-                if not labels:
+            guides, seen = [], set()
+            for c in chapters:                                             # one line per study guide label (two files of one lecture are one line)
+                if examprep.label(c) not in seen:
+                    seen.add(examprep.label(c))
+                    guides.append((examprep.label(c), f"{examprep.label(c)} · {c.get('title') or ''}".rstrip(" ·")))
+            lists = QHBoxLayout()                                          # the lists side by side, each scrolls on its own
+            lists.setSpacing(12)
+            for group, entries, on, stretch in (("Homework", [(t, t) for t in homework], hw_on, 2), ("Study Guides", guides, ch_on, 5),
+                                                ("Lecture Slides", [(f"Lec {n}", f"Lec {n}") for n in slides], [f"Lec {n}" for n in sl_on], 2)):
+                if not entries:
                     continue
-                bl.addWidget(QLabel(f"<b>{group}</b>"))
-                flow = QWidget()
-                fl = FlowLayout(flow)
-                boxes = []
-                for text in labels:
-                    cb = QCheckBox(text)
-                    cb.setChecked(text in on)
-                    fl.addWidget(cb)
-                    boxes.append(cb)
-                self.checks[group] = boxes
+                col = QVBoxLayout()
+                col.addWidget(QLabel(f"<b>{group}</b>"))
+                lst = CheckList(240)
+                for data, text in entries:
+                    lst.add(text, data, data in on, text.lower())
+                self.checks[group] = lst
+                col.addWidget(lst, 1)
                 row = QHBoxLayout()
                 for name, state in (("All", True), ("None", False)):
                     b = QPushButton(name)
                     b.setToolTip(f"ticks {'every' if state else 'no'} {group.lower()} item")
-                    b.clicked.connect(lambda _=False, bs=boxes, st=state: [x.setChecked(st) for x in bs])
+                    b.clicked.connect(lambda _=False, l=lst, st=state: l.set_all(st))
                     row.addWidget(b)
                 row.addStretch(1)
-                bl.addWidget(flow)
-                bl.addLayout(row)
+                col.addLayout(row)
+                lists.addLayout(col, stretch)
+            bl.addLayout(lists, 1)
+            self.prep = examprep.preparation_page(item) if item.get("course_id") else None
+            fill = QPushButton("Fill From Preparation")
+            fill.setToolTip("ticks what the exam's preparation page lists in its coverage map (rows marked low or skip are left out); nothing is saved until you press save"
+                            if self.prep else "this exam has no preparation page in the library")
+            fill.setEnabled(bool(self.prep))
+            fill.clicked.connect(lambda: self._fill_from_prep(homework, chapters, slides))
+            bl.insertWidget(0, fill, 0, Qt.AlignLeft)
             self.extra = QLineEdit(extra)
             self.extra.setPlaceholderText("Anything else it covers, in your own words")
             bl.addWidget(QLabel("<b>Other</b>"))
             bl.addWidget(self.extra)
-            scroll = QScrollArea()
-            scroll.setWidgetResizable(True)
-            scroll.setFrameShape(QScrollArea.NoFrame)
-            scroll.setWidget(box)
-            scroll.setMinimumHeight(260)
-            lay.insertWidget(at + 2, scroll, 1)
+            lay.insertWidget(at + 2, box, 1)
             self.scope = True
-        self.resize(self.sizeHint().width(), min(820, self.sizeHint().height() + 120))
+            self.setMinimumWidth(760)
+        self.resize(self.sizeHint().width(), min(860, self.sizeHint().height() + 40))
+
+    def _fill_from_prep(self, homework, chapters, slides):
+        from study import examprep
+        text = examprep.from_preparation(self.prep, homework, chapters, self.extra.text())
+        if not text:
+            QMessageBox.information(self, "Fill From Preparation", "The preparation page has no coverage map the app can read.")
+            return
+        hw_on, ch_on, _sl, everything, _extra = examprep.picked(text, homework, chapters, slides)
+        self.everything.setChecked(everything)
+        for group, on in (("Homework", hw_on), ("Study Guides", ch_on)):
+            if group in self.checks:
+                self.checks[group].set_checked(lambda d, on=on: everything and group == "Study Guides" or d in on)
 
     def covers_text(self):
         from study import examprep
-        pick = {g: [cb.text() for cb in boxes if cb.isChecked()] for g, boxes in self.checks.items()}
+        pick = {g: lst.checked_data() for g, lst in self.checks.items()}
         slides = [int(t.split()[-1]) for t in pick.get("Lecture Slides", [])]
-        return examprep.scope_text(pick.get("Homework", []), pick.get("Study Guides", []), slides, self.extra.text(), self.everything.isChecked())
+        every = self.everything.isChecked()                                 # cumulative: the guides need not be listed
+        return examprep.scope_text(pick.get("Homework", []), [] if every else pick.get("Study Guides", []), slides, self.extra.text(), every)
 
     def _write(self, score, points, note):
         super()._write(score, points, note)

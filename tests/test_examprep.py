@@ -45,3 +45,23 @@ def test_auto_plan_follows_the_quizzes_of_what_the_exam_covers():
     day = lambda t: datetime.date(2026, 12, 8)
     assert Q.task_factors([T()], events, {1: (0.9, 85)}, day) == {7: 0.45}                      # the course's factor x a part of the course
     assert Q.task_factors([T()], events, {1: (0.9, 85)}, day, lambda ev: E.plan_factor(E.status(ev["covers"], CHAPTERS))) == {7: 0.625}
+
+
+PREP = """<html><body><section id="coverage"><h2>Coverage Map</h2><table>
+<tr><th>Chapter</th><th>HW</th><th>Priority</th></tr>
+<tr><td>CH 4.1 Boundary layers</td><td>HW 3</td><td>High</td></tr>
+<tr><td>CH 2.1 Parallel flows</td><td>HW 5</td><td>Low</td></tr>
+<tr><td>Ch 3 Couette flow</td><td>-</td><td>Medium</td></tr>
+<tr><td>Ch 1 3D oscillator</td><td>Not on exam</td><td>Skip</td></tr></table></section></body></html>"""
+
+
+def test_the_scope_is_filled_from_the_coverage_map_of_a_preparation_page():
+    homework = ["HW 1", "HW 3", "HW 5"]
+    rows = E.coverage_rows(PREP)
+    assert len(rows) == 5 and E.from_rows(rows, homework, CHAPTERS) == (["HW 3"], ["Ch 3"], False)     # Low and Skip rows are left out
+    chapters = CHAPTERS + [{"lecture": "4.1", "word": "Ch", "title": "E", "pct": None}]
+    assert E.from_preparation(PREP, homework, chapters, "the material after Quiz I") == "HW 3; Ch 3, Ch 4.1; the material after Quiz I"
+    every = PREP.replace("Low", "High").replace("Skip", "High").replace("Not on exam", "")
+    assert E.from_preparation(every, homework, chapters).startswith("Everything so far")          # every guide named: the exam is cumulative
+    assert E.from_preparation("<section id='x'><h2>Mock Exam</h2></section>", homework, chapters) is None
+    assert E._left_over("HW 6 (problems 1 and 2, not 3); the notes through this week") == "the notes through this week"

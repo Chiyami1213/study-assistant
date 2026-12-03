@@ -3,7 +3,7 @@ from PySide6.QtCore import QDate, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF, QTextCharFormat
 from PySide6.QtCore import QEvent
 from PySide6.QtGui import QActionGroup
-from PySide6.QtWidgets import QButtonGroup, QCalendarWidget, QCheckBox, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QCalendarWidget, QCheckBox, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
 
 class Switch(QCheckBox):
@@ -652,3 +652,49 @@ class DayTimeSlider(QWidget):
             self.update()
             return True
         return super().focusNextPrevChild(nxt)
+
+
+class CheckList(QListWidget):
+    """A scrolling list of tick boxes, one item per line: `add(text, data, checked, tip)`, `checked_data()`, `set_all(on)`, `set_checked(want)` (want(data) -> bool)."""
+
+    def __init__(self, height=220):
+        super().__init__()
+        self.setObjectName("checklist")                                    # a box of its own with small rows and square ticks (theme.py)
+        self.setMinimumHeight(height)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)            # a long name is cut with "..." (its tooltip has all of it)
+        self.setTextElideMode(Qt.ElideRight)
+        self.itemClicked.connect(self._toggle)
+
+    def add(self, text, data, checked=False, tip=""):
+        item = QListWidgetItem(text)
+        item.setData(Qt.UserRole, data)
+        item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+        item.setCheckState(Qt.Checked if checked else Qt.Unchecked)
+        if tip:
+            item.setToolTip(tip)
+        self.addItem(item)
+
+    def _toggle(self, item):                                               # a click anywhere on the line ticks it, not only on the box
+        if self._last_state == item.checkState():
+            item.setCheckState(Qt.Unchecked if item.checkState() == Qt.Checked else Qt.Checked)
+
+    _last_state = None
+
+    def mousePressEvent(self, e):
+        item = self.itemAt(e.position().toPoint())
+        self._last_state = item.checkState() if item is not None else None
+        super().mousePressEvent(e)
+
+    def items(self):
+        return [self.item(i) for i in range(self.count())]
+
+    def checked_data(self):
+        return [it.data(Qt.UserRole) for it in self.items() if it.checkState() == Qt.Checked]
+
+    def set_all(self, on):
+        for it in self.items():
+            it.setCheckState(Qt.Checked if on else Qt.Unchecked)
+
+    def set_checked(self, want):
+        for it in self.items():
+            it.setCheckState(Qt.Checked if want(it.data(Qt.UserRole)) else Qt.Unchecked)

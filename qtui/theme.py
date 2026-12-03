@@ -83,6 +83,11 @@ QListWidget {{ background: transparent; border: none; outline: none; }}
 QListWidget::item {{ padding: 10px 12px; border-radius: 8px; margin: 2px 0; border: 1px solid transparent; }}
 QListWidget::item:hover {{ background: {c['hover']}; }}
 QListWidget::item:selected {{ background: {c['active']}; border: 1px solid {c['accent']}; color: {c['text']}; }}
+QListWidget#checklist {{ background: {c['input']}; border: 1px solid {c['border']}; border-radius: 8px; padding: 4px; }}
+QListWidget#checklist::item {{ padding: 4px 6px; margin: 0; border: none; border-radius: 6px; }}
+QListWidget#checklist::item:selected {{ background: {c['hover']}; border: none; }}
+QListWidget#checklist::indicator {{ width: 15px; height: 15px; border: 1.5px solid {c['text']}; border-radius: 4px; background: transparent; }}
+QListWidget#checklist::indicator:checked {{ background: {c['accent']}; border-color: {c['accent']}; }}
 QFrame#plain {{ background: transparent; border: none; }}
 QFrame#listrow {{ background: transparent; border: 1px solid {c['border']}; border-radius: 10px; }}
 QFrame#box {{ background: transparent; border: 1px solid {c['border']}; border-radius: 10px; }}

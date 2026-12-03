@@ -74,7 +74,7 @@ def test_the_window_saves_an_exam_grade():
 
 def _buttons(widget):
     from PySide6.QtWidgets import QPushButton
-    return [b.text() for b in widget.findChildren(QPushButton) if b.text() in ("Edit Homework", "Edit Exam")]
+    return [b.text() for b in widget.findChildren(QPushButton) if b.text() == "Edit"]
 
 
 def test_every_homework_and_exam_has_its_edit_button_and_the_window_saves_notes_and_scope():
@@ -85,14 +85,14 @@ def test_every_homework_and_exam_has_its_edit_button_and_the_window_saves_notes_
     course, hw, ev = _course()
     page = CoursesPage()
     page.course = course
-    for tab, label in ((page._tab_homework, "Edit Homework"), (page._tab_exams, "Edit Exam")):
+    for tab, label in ((page._tab_homework, "Edit"), (page._tab_exams, "Edit")):
         host = QWidget()
         tab(QVBoxLayout(host), course)
         assert _buttons(host) == [label]
     upcoming = crud.add_homework(course["id"], "HW 2", (TODAY + timedelta(days=5)).isoformat(), "", "")
     host = QWidget()
     page._tab_homework(QVBoxLayout(host), course)
-    assert _buttons(host) == ["Edit Homework", "Edit Homework"]                 # a homework not due yet can be edited too (its notes)
+    assert _buttons(host) == ["Edit", "Edit"]                 # a homework not due yet can be edited too (its notes)
     h = next(x for x in crud.list_homework(course["id"]) if x["id"] == upcoming)
     dlg = InfoDialog("homework", h, course)
     dlg.notes.setPlaceholderText("")
@@ -103,8 +103,7 @@ def test_every_homework_and_exam_has_its_edit_button_and_the_window_saves_notes_
     dlg = InfoDialog("exam", event, course)
     dlg.notes.setPlainText("One page of notes allowed")
     dlg.extra.setText("the material after Quiz I")
-    for cb in dlg.checks.get("Homework", []):
-        cb.setChecked(True)
+    dlg.checks["Homework"].set_all(True)
     dlg.score.setText("")
     dlg._save()
     got = next(e for e in cd._exam_items(course))
@@ -118,13 +117,13 @@ def test_the_buttons_of_the_rows_line_up_whatever_the_dates():
     host = QWidget()
     lay = QVBoxLayout(host)
     for when, status in (("Thu, Nov 12 · 11:00", "Done"), ("Thu, Oct 1 · 11:00", "Open"), ("Wed, Sep 30 · 11:59 PM", "Upcoming")):
-        lay.addWidget(Row("HW", when, status, "done", "", (), "Grade 9/10 (90%)", can_grade=True, edit_text="Edit Homework"))
+        lay.addWidget(Row("HW", when, status, "done", "", (), "Grade 9/10 (90%)", can_grade=True, edit_text="Edit"))
     host.resize(900, 300)
     host.show()
     from PySide6.QtWidgets import QApplication
     QApplication.processEvents()
-    lefts = {b.mapTo(host, b.rect().topLeft()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Homework"}
-    rights = {b.mapTo(host, b.rect().topRight()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Homework"}
+    lefts = {b.mapTo(host, b.rect().topLeft()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit"}
+    rights = {b.mapTo(host, b.rect().topRight()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit"}
     assert len(lefts) == 1 and len(rights) == 1
 
 

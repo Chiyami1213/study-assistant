@@ -39,6 +39,7 @@ def scope_text(homework=(), guides=(), slides=(), extra="", everything=False):
 
 def _left_over(text):
     """The words of a Covers text that are not homework, chapters or slides (what the student wrote of their own)."""
+    text = re.sub(F._HOMEWORK.pattern + r"\s*\([^)]*\)", " ", text, flags=re.I)        # "HW 6 (problems 1 and 2)": the bracket belongs to the homework
     for rx in (_SLIDES, F._CHAPTERS, F._HOMEWORK, F._CUMULATIVE):
         text = rx.sub(" ", text)
     pieces = []
@@ -137,6 +138,98 @@ def plan_factor(st):
     return round(sum(quizeffort.factor(p) if p is not None else 1.0 for _l, p in st["items"]) / st["total"], 3)
 
 
+# ---------------------------------------------------------------- filled from an Exam Preparation page
+_COVER_HEAD = re.compile(r"cover|scope|chapter map|topic map|\bmap\b", re.I)
+_SKIP_ROW = re.compile(r"(?:\b(?:low|skip|skipped)\s*$)|not on (?:the )?exam|not examined\s*$|not tested\s*$", re.I)
+_REF_CH = re.compile(r"\b(?:ch(?:apter)?s?)\.?\s*(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?", re.I)
+_REF_LEC = re.compile(r"\blec(?:ture)?s?\.?\s*(\d+)(?:\s*[-–]\s*(\d+))?", re.I)
+_REF_HW = re.compile(r"\b(?:hw|homework)\s*#?\s*(\d+)", re.I)
+
+
+def _plain(fragment):
+    import html as H
+    text = re.sub(r"<script.*?</script>|<style.*?</style>", " ", fragment, flags=re.S | re.I)
+    return re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+def coverage_rows(page):
+    """The rows of the coverage table of an Exam Preparation page (the <section> whose id or heading says Coverage, Coverage Map, Chapter Map ...): [row text]. [] when the page has none."""
+    for m in re.finditer(r"<section\b([^>]*)>(.*?)</section>", page, re.S | re.I):
+        attrs, body = m.group(1), m.group(2)
+        sid = re.search(r'id="([^"]*)"', attrs)
+        head = re.search(r"<h2[^>]*>(.*?)</h2>", body, re.S | re.I)
+        if not _COVER_HEAD.search((sid.group(1) if sid else "") + " " + (_plain(head.group(1)) if head else "")):
+            continue
+        rows = re.findall(r"<tr\b.*?</tr>", body, re.S | re.I) or re.findall(r"<li\b.*?</li>", body, re.S | re.I)
+        out = [_plain(r) for r in rows]
+        if out:
+            return out
+    return []
+
+
+def from_rows(rows, homework, chapters):
+    """(homework titles, chapter labels, everything) the coverage rows name: every row that is not marked Low, Skip or "not on the exam" counts with the chapters ("Ch 4", "CH 4.1",
+    "Chapters 7-8"), lectures ("Lec 4-5") and homework ("HW4 P1") it names. `homework`: titles; `chapters`: [{"lecture", "word"}]."""
+    nums, parts, hws = set(), set(), set()
+    for row in rows:
+        if _SKIP_ROW.search(row):
+            continue
+        for rx in (_REF_CH, _REF_LEC):
+            for a, b in rx.findall(row):
+                if "." in a and not b:
+                    parts.add(f"{int(a.split('.')[0])}.{int(a.split('.')[1])}")
+                    nums.add(int(a.split(".")[0]))
+                    continue
+                lo, hi = int(float(a)), int(float(b)) if b else int(float(a))
+                if 0 <= hi - lo <= 60:
+                    nums.update(range(lo, hi + 1))
+        hws.update(int(n) for n in _REF_HW.findall(row))
+    whole = {p.split(".")[0] for p in parts}
+    named = {str(n) for n in nums} - whole                      # a chapter named whole ("Ch 4") covers all its parts; one named part by part only those
+    covered = []
+    for c in chapters:
+        lec = str(c.get("lecture") or "")
+        m = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", lec)
+        if m:
+            ok = f"{int(m.group(1))}.{int(m.group(2))}" in parts or m.group(1) in named
+        else:
+            ok = bool(F._lecture_numbers(lec) & nums)
+        if ok and label(c) not in covered:
+            covered.append(label(c))
+    hw_titles = []
+    for t in homework:
+        m = re.search(r"\d+", t or "")
+        if m and int(m.group(0)) in hws:
+            hw_titles.append(t)
+    every = bool(chapters) and len(covered) == len({label(c) for c in chapters})
+    return hw_titles, covered, every
+
+
+def from_preparation(page, homework, chapters, extra=""):
+    """The Covers text of an exam read from its Exam Preparation page (`coverage_rows` + `from_rows`), keeping `extra` (the words of the old text that name no chapter or homework);
+    None when the page has no coverage table the app can read."""
+    rows = coverage_rows(page)
+    if not rows:
+        return None
+    hw, ch, every = from_rows(rows, homework, chapters)
+    if not hw and not ch:
+        return None
+    return scope_text(hw, [] if every else ch, (), extra, everything=every)
+
+
+def preparation_page(event):
+    """The html of the Exam Preparation page of an exam event (same course, the exam's name), or None."""
+    from core.database import data_path
+    from library import coursedata
+    book = coursedata._exam_book(event["course_id"], event["title"], "Exam Preparation", None)
+    if not book or not str(book["pdf_path"]).lower().endswith((".html", ".htm")):
+        return None
+    try:
+        return data_path(book["pdf_path"]).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
 # ---------------------------------------------------------------- the records
 def material(course_id, part=None):
     """(chapters, homework titles, lecture slide numbers) of a course for the Edit Exam window."""
@@ -148,6 +241,7 @@ def material(course_id, part=None):
         for b in crud.list_books():
             if b["kind"] in ("Lecture", "Lecture Notes", "Lecture Slides") and course_id in b["course_ids"] and crud.in_part(b["title"], part) and naming.note_word(b) != "Ch":
                 slides |= F._lecture_numbers(b.get("lecture"))
+    slides.discard(0)                                               # "Lec 0" is the course overview
     return chapters, [h["title"] for h in homework], sorted(slides)
 
 

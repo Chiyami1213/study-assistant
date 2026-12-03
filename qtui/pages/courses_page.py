@@ -205,11 +205,11 @@ class Row(QFrame):
 
     grade_requested = Signal()                                         # the Add Grade / Edit Grade button
 
-    def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub="", can_grade=False, slots=None, widest_title=None, widest_when=None, edit_text=None):
+    def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub="", can_grade=False, slots=None, widest_title=None, widest_when=None, edit_text=None, widest_status=None):
         """`slots`: the names of the links a list has in their order (Problem, Solution, Graded, Helper ...): a row shows the links it has in that order, packed to the left (a missing one leaves
         no gap, a new one joins at the right). `widest_title`: the longest title of the list (the titles take the same width)."""
         super().__init__()
-        self._widest, self._widest_when, self._edit_text = widest_title, widest_when, edit_text
+        self._widest, self._widest_when, self._edit_text, self._widest_status = widest_title, widest_when, edit_text, widest_status
         self.setObjectName("listrow")                                  # rows of one list join into one bordered box (see CoursesPage._group_rows)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(16, 10, 16, 10)
@@ -242,8 +242,7 @@ class Row(QFrame):
         if can_grade:
             graded = bool(grade) and grade != "Not graded"
             btn = QPushButton(edit_text or ("Edit Grade" if graded else "Add Grade"))
-            btn.setToolTip(("the grade, the notes" + (" and what it covers" if "Exam" in edit_text else "") + " of this one") if edit_text else
-                           "change the score of this one" if graded else "type the score you got for this one")
+            btn.setToolTip("change the score of this one" if graded else "type the score you got for this one")
             btn.setCursor(Qt.PointingHandCursor)
             btn.clicked.connect(self.grade_requested.emit)
             self._grade_btn = btn
@@ -286,7 +285,7 @@ class Row(QFrame):
                 width = max(width, b.sizeHint().width())
             b.setText(text)
             b.setFixedWidth(width + 4)
-        for lab, wide in ((self._date, self._widest_when or ["Wed, Sep 30 · 11:59 PM"]), (self._pill, ["Upcoming"])):
+        for lab, wide in ((self._date, self._widest_when or ["Wed, Sep 30 · 11:59 PM"]), (self._pill, self._widest_status or ["Upcoming"])):
             if lab is not None:
                 text, width = lab.text(), 0
                 lab.ensurePolished()
@@ -646,8 +645,11 @@ class CoursesPage(QWidget):
         return r
 
     def _info_row(self, kind, item, *args, **kw):
-        """A homework or exam row with its Edit Homework / Edit Exam button (the grade, the notes and, of an exam, what it covers)."""
-        r = self._row(*args, can_grade=True, edit_text="Edit Exam" if kind == "exam" else "Edit Homework", **kw)
+        """A homework or exam row with its Edit button (Edit Homework / Edit Exam window) (the grade, the notes and, of an exam, what it covers)."""
+        r = self._row(*args, can_grade=True, edit_text="Edit", **kw)
+        r._grade_btn.setToolTip("the grade, your notes and what the exam covers" if kind == "exam" else "the grade and your notes")
+        from qtui import icons
+        r._grade_btn.setIcon(icons.icon("edit", icons.text_color(), 16))           # a pen
         r.grade_requested.connect(lambda: self._edit_info(kind, item))
         return r
 
@@ -768,8 +770,9 @@ class CoursesPage(QWidget):
         if not finished:
             lay.addWidget(self._h("Coming Up"))
             if rows:
+                whens, kinds = [cd._when(d, t) for d, t, _x, _k in rows], [k for *_r, k in rows]       # the dates in one column, the kinds one width
                 for day, time, title, kind in rows:
-                    lay.addWidget(self._row(title, cd._when(day, time), kind, "none"))
+                    lay.addWidget(self._row(title, cd._when(day, time), kind, "none", widest_when=whens, widest_status=kinds))
             else:
                 lay.addWidget(QLabel("Nothing is due soon."))
         lay.addWidget(self._h("Grades"))
@@ -877,24 +880,30 @@ class CoursesPage(QWidget):
             if key is None:                                                    # a chapter (or lecture) of its own
                 frame = QFrame()
                 frame.setObjectName("card")
-                self._understanding_line(QHBoxLayout(frame), group[0], stats.get(group[0]["book"]["id"]))
+                line = QHBoxLayout(frame)
+                line.setContentsMargins(25, 10, 25, 10)                          # the same edges as a part inside a chapter's box, so every bar and status lines up
+                self._understanding_line(line, group[0], stats.get(group[0]["book"]["id"]))
                 lay.addWidget(frame)
                 continue
             outer = QFrame()                                                   # a chapter in parts: one box for the chapter, a box inside it for each part (Ch 1.1, Ch 1.2 ...)
             outer.setObjectName("card")
             ol = QVBoxLayout(outer)
+            ol.setContentsMargins(12, 10, 12, 12)
             ol.setSpacing(8)
             done = [stats[ch["book"]["id"]] for ch in group if ch["book"]["id"] in stats]
             pct = round(sum(quizrun._pct(quizrun._unaided(s), s["last_total"]) for s in done) / len(done)) if done else 0
             word = naming.note_word(group[0]["book"])
             head = QHBoxLayout()
+            head.setContentsMargins(13, 0, 13, 0)                              # the chapter's line has the edges of its parts' lines (box margin and border)
             self._understanding_bar(head, f"<b>{'Chapter' if word == 'Ch' else 'Lecture'} {key}</b><br><span style='opacity:0.7'>{len(done)} of {len(group)} part{'s' if len(group) != 1 else ''} quizzed"
                                     + (" · average of the parts quizzed" if done else "") + "</span>", pct, quizrun._level(pct)[0] if done else "Not Taken")
             ol.addLayout(head)
             for ch in group:
                 sub = QFrame()
                 sub.setObjectName("subcard")
-                self._understanding_line(QHBoxLayout(sub), ch, stats.get(ch["book"]["id"]))
+                line = QHBoxLayout(sub)
+                line.setContentsMargins(12, 10, 12, 10)
+                self._understanding_line(line, ch, stats.get(ch["book"]["id"]))
                 ol.addWidget(sub)
             lay.addWidget(outer)
 
@@ -917,9 +926,15 @@ class CoursesPage(QWidget):
         bar.setValue(pct)
         bar.setTextVisible(False)
         bar.setFixedHeight(8)
-        h.addWidget(bar, 2)
-        h.addWidget(QLabel(f"{pct}%"))
+        bar.setFixedWidth(360)                                             # one width on every line: the bars, the percents and the statuses start in the same columns
+        h.addWidget(bar)
+        num = QLabel(f"{pct}%")
+        num.setFixedWidth(52)
+        num.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        h.addWidget(num)
         pill = QLabel(level)
+        pill.setFixedWidth(104)
+        pill.setAlignment(Qt.AlignCenter)
         color = {"Strong": "#2e9e5b", "Passed": "#3b82f6", "Failed": "#d64545"}.get(level, "#6b7280")
         bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")     # the bar in the color of its status (Strong green, Passed blue, Failed red)
         pill.setStyleSheet(f"border: 1px solid {color}; color: {color}; border-radius: 10px; padding: 1px 10px;")
