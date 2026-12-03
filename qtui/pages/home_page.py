@@ -222,26 +222,17 @@ class HomePage(QWidget):
         cols.setSpacing(30)
         left, right = QVBoxLayout(), QVBoxLayout()
         left.setSpacing(2)
+        if exams:                                                              # the review of each exam of the countdown, above the homework (study/examprep.py)
+            from qtui.pages.courses_page import REVIEW_COLORS
+            left.addWidget(self._h("Exam Preparation"))
+            for f, status in hd.exam_preparation(exams):
+                text, pct, level = hd.prep_line(status)
+                self._progress_row(left, f"{f['course']['code']} · {f['title']}", text, pct, f["course"]["id"], REVIEW_COLORS.get(level),
+                                   "how many study guide quizzes of the exam's scope you took and how ready you are; set the scope with edit on the course's exams tab")
+            left.addSpacing(8)
         left.addWidget(self._h("Homework Progress"))
         for c, done, total in hd.progress(courses, homework):
-            lab = QWidget()                                                    # the course at the left, its homework count at the right
-            lab.setCursor(Qt.PointingHandCursor)
-            lab.mousePressEvent = lambda e, cid=c["id"]: self.course_requested.emit(cid)
-            line = QHBoxLayout(lab)
-            line.setContentsMargins(0, 0, 0, 0)
-            for text, align in ((f"{c['code']}: {c['name']}", Qt.AlignLeft), (f"{done}/{total} homework" if total else "no homework yet", Qt.AlignRight)):
-                part = QLabel(text)
-                part.setStyleSheet("font-size: 14px; font-weight: 600;")
-                part.setAlignment(align | Qt.AlignVCenter)
-                line.addWidget(part, 1 if align == Qt.AlignLeft else 0)
-            bar = QProgressBar()
-            bar.setRange(0, 100)
-            bar.setValue(round(100 * done / total) if total else 0)
-            bar.setTextVisible(False)
-            bar.setFixedHeight(8)
-            left.addWidget(lab)
-            left.addWidget(bar)
-            left.addSpacing(16)
+            self._progress_row(left, f"{c['code']}: {c['name']}", f"{done}/{total} homework" if total else "no homework yet", round(100 * done / total) if total else 0, c["id"])
         left.addStretch(1)
         right.addWidget(self._h("Upcoming Work"))
         items = hd.upcoming_items(courses, homework, today)
@@ -273,6 +264,31 @@ class HomePage(QWidget):
         cols.addLayout(right, 5)
         self.lay.addLayout(cols)
         self.lay.addStretch(1)
+
+    def _progress_row(self, lay, left_text, right_text, pct, cid, color=None, tip=""):
+        """A line of Exam Preparation or Homework Progress: the name at the left, the count at the right, a bar under them (in `color` when given). A click opens the course."""
+        lab = QWidget()
+        lab.setCursor(Qt.PointingHandCursor)
+        lab.mousePressEvent = lambda e, c=cid: self.course_requested.emit(c)
+        if tip:
+            lab.setToolTip(tip)
+        line = QHBoxLayout(lab)
+        line.setContentsMargins(0, 0, 0, 0)
+        for text, align in ((left_text, Qt.AlignLeft), (right_text, Qt.AlignRight)):
+            part = QLabel(text)
+            part.setStyleSheet("font-size: 14px; font-weight: 600;")
+            part.setAlignment(align | Qt.AlignVCenter)
+            line.addWidget(part, 1 if align == Qt.AlignLeft else 0)
+        bar = QProgressBar()
+        bar.setRange(0, 100)
+        bar.setValue(pct)
+        bar.setTextVisible(False)
+        bar.setFixedHeight(8)
+        if color:
+            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")
+        lay.addWidget(lab)
+        lay.addWidget(bar)
+        lay.addSpacing(16)
 
     def _item(self, day, time, title, kind, course, covers, item_id, today):
         label, css = hd._countdown(day, today)

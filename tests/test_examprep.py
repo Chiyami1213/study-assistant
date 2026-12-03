@@ -77,3 +77,10 @@ def test_neighbours_are_written_as_a_range_and_read_back():
     assert not E.in_exam(text, "1.1") and not E.in_exam(text, "3.1") and E.in_exam(text, "2.1")
     lec = [{"lecture": l, "word": "Lec", "title": "t"} for l in ["1-2", "3", "4-5", "6", "8-10"]]
     assert E.scope_text([], ["Lec 1-2", "Lec 3", "Lec 4-5", "Lec 8-10"], chapters=lec) == "Lec 1-5, Lec 8-10"
+
+
+def test_home_shows_the_preparation_of_each_exam_of_the_countdown():
+    from library import homedata as hd
+    assert hd.prep_line(None) == ("Scope not set", 0, "Not Started")
+    assert hd.prep_line(E.status("HW 3", CHAPTERS))[0] == "No study guide in its scope"
+    assert hd.prep_line(E.status("Ch 1.1, Ch 1.2, Ch 2.1", CHAPTERS)) == ("Needs Work · 2/3 quizzed · 47% ready", 47, "Needs Work")

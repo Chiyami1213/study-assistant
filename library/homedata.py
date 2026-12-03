@@ -139,6 +139,26 @@ def exam_countdowns(courses, today=None):
     return out
 
 
+def prep_line(status):
+    """(right-hand text, percent for the bar, level) of an exam's preparation on Home from `examprep.status` (None when its scope is not set)."""
+    if status is None:
+        return "Scope not set", 0, "Not Started"
+    if not status["total"]:
+        return "No study guide in its scope", 0, "Not Started"
+    ready = status["ready"] or 0
+    return f"{status['level']} · {status['taken']}/{status['total']} quizzed · {ready}% ready", ready, status["level"]
+
+
+def exam_preparation(exams):
+    """[(countdown item, review status or None)] of the exams of the Exam Countdown (`exam_countdowns`): how far the review of each has come (`study/examprep.py`)."""
+    from study import examprep
+    out = []
+    for f in exams:
+        event = next((e for e in crud.list_events(f["day"], f["day"]) if e["id"] == f["id"]), None)
+        out.append((f, examprep.exam_status(event) if event else None))
+    return out
+
+
 def completed_items(courses, homework, today=None):
     """[(day, title, kind, course, id)] recently completed (due in the last week or still to come), the earliest first."""
     today = today or date.today()
