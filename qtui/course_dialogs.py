@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QScrollArea, QWidget, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout)
 
 from core import crud
 from library import coursedata, photos
@@ -272,3 +272,94 @@ class GradeDialog(QDialog):
     def _clear(self):
         self._write(None, None, None)
         self.accept()
+
+
+class InfoDialog(GradeDialog):
+    """Edit Homework / Edit Exam: the grade (as GradeDialog), the notes shown under the row (a homework's instructions, anything of the student's own) and, for an exam, what it covers
+    (homework, study guides, lecture slides and a line of their own; `study/examprep.py`), from which its review status and Auto-Plan's study time follow. `course` is the course dict
+    (its `part` chooses the part of a merged course)."""
+
+    def __init__(self, kind, item, course, parent=None):
+        super().__init__(kind, item, parent)
+        self.setWindowTitle("Edit Exam" if kind == "exam" else "Edit Homework")
+        self.setMinimumWidth(560)
+        lay = self.layout()
+        for form in self.findChildren(QFormLayout):                     # the grade's own notes are the grader's comments: Notes below are the student's
+            label = form.labelForField(self.note)
+            if label is not None:
+                label.setText("Grader Comments")
+        at = lay.indexOf(self.hint) + 1
+        self.notes = QPlainTextEdit((item.get("notes") if kind == "exam" else item.get("problem_md")) or "")
+        self.notes.setPlaceholderText("What to hand in, what the instructor said, what is allowed in the exam ..." if kind == "exam" else "What to hand in, hints from the instructor ...")
+        self.notes.setFixedHeight(110)
+        lay.insertWidget(at, QLabel("<b>Notes</b>"))
+        lay.insertWidget(at + 1, self.notes)
+        self.scope = None
+        if kind == "exam":
+            from qtui.flow import FlowLayout
+            from study import examprep
+            part = crud.part_tag(item["title"]) or (course or {}).get("part")
+            chapters, homework, slides = examprep.material(item["course_id"] or (course or {}).get("id"), part)
+            hw_on, ch_on, sl_on, everything, extra = examprep.picked(item.get("covers"), homework, chapters, slides)
+            lay.insertWidget(at + 2, QLabel("<b>What It Covers</b>"))
+            at += 1
+            box = QWidget()
+            bl = QVBoxLayout(box)
+            bl.setContentsMargins(0, 0, 8, 0)
+            self.everything = QCheckBox("Everything So Far (Cumulative)")
+            self.everything.setChecked(everything)
+            self.everything.setToolTip("the exam covers the whole course up to now: every study guide counts in its review")
+            bl.addWidget(self.everything)
+            self.checks = {}
+            for group, labels, on in (("Homework", homework, hw_on), ("Study Guides", [examprep.label(c) for c in chapters], ch_on),
+                                      ("Lecture Slides", [f"Lec {n}" for n in slides], [f"Lec {n}" for n in sl_on])):
+                if not labels:
+                    continue
+                bl.addWidget(QLabel(f"<b>{group}</b>"))
+                flow = QWidget()
+                fl = FlowLayout(flow)
+                boxes = []
+                for text in labels:
+                    cb = QCheckBox(text)
+                    cb.setChecked(text in on)
+                    fl.addWidget(cb)
+                    boxes.append(cb)
+                self.checks[group] = boxes
+                row = QHBoxLayout()
+                for name, state in (("All", True), ("None", False)):
+                    b = QPushButton(name)
+                    b.setToolTip(f"ticks {'every' if state else 'no'} {group.lower()} item")
+                    b.clicked.connect(lambda _=False, bs=boxes, st=state: [x.setChecked(st) for x in bs])
+                    row.addWidget(b)
+                row.addStretch(1)
+                bl.addWidget(flow)
+                bl.addLayout(row)
+            self.extra = QLineEdit(extra)
+            self.extra.setPlaceholderText("Anything else it covers, in your own words")
+            bl.addWidget(QLabel("<b>Other</b>"))
+            bl.addWidget(self.extra)
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QScrollArea.NoFrame)
+            scroll.setWidget(box)
+            scroll.setMinimumHeight(260)
+            lay.insertWidget(at + 2, scroll, 1)
+            self.scope = True
+        self.resize(self.sizeHint().width(), min(820, self.sizeHint().height() + 120))
+
+    def covers_text(self):
+        from study import examprep
+        pick = {g: [cb.text() for cb in boxes if cb.isChecked()] for g, boxes in self.checks.items()}
+        slides = [int(t.split()[-1]) for t in pick.get("Lecture Slides", [])]
+        return examprep.scope_text(pick.get("Homework", []), pick.get("Study Guides", []), slides, self.extra.text(), self.everything.isChecked())
+
+    def _write(self, score, points, note):
+        super()._write(score, points, note)
+        self._write_rest()
+
+    def _write_rest(self):
+        if self.kind == "exam":
+            crud.set_event_notes(self.item["id"], self.notes.toPlainText())
+            crud.set_event_covers(self.item["id"], self.covers_text())
+        else:
+            crud.set_homework_notes(self.item["id"], self.notes.toPlainText())

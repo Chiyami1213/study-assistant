@@ -494,6 +494,11 @@ def set_event_covers(event_id, text):
     _exec("UPDATE events SET covers=? WHERE id=?", ((text or "").strip() or None, event_id))
 
 
+def set_event_notes(event_id, text):
+    """Notes of the student's own about an exam (what is allowed in the room, where it is ...): shown under its row on the course page."""
+    _exec("UPDATE events SET notes=? WHERE id=?", ((text or "").strip() or None, event_id))
+
+
 def delete_event(event_id):
     _exec("DELETE FROM events WHERE id=?", (event_id,))
 

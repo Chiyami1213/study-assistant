@@ -61,14 +61,16 @@ QLabel#muted {{ color: {c['text']}; font-size: 13px; }}
 QPushButton {{ background: {c['input']}; border: 1px solid {c['input']}; border-radius: 8px; padding: 7px 16px; font-weight: 600; }}
 QPushButton:hover {{ border-color: {c['accent']}; color: {c['accent']}; }}
 QPushButton:checked {{ border: 1px solid {c['primary']}; color: {c['primary']}; }}
-QPushButton#primary {{ background: {c['primary']}; border-color: {c['primary']}; color: #ffffff; }}
-QPushButton#primary:hover {{ color: #ffffff; border-color: #ffffff; }}
+QPushButton#primary {{ background: {c['primary']}; border-color: {c['primary']}; color: {c.get('on-primary', '#ffffff')}; }}
+QPushButton#primary:hover {{ color: {c.get('on-primary', '#ffffff')}; border-color: #ffffff; }}
 QPushButton:disabled {{ color: rgba(128,128,128,0.7); }}
 QPushButton#primary:disabled {{ background: {c['border']}; border-color: {c['border']}; }}
 QSpinBox, QDoubleSpinBox, QLineEdit, QComboBox {{ background: {c['input']}; border: 1px solid {c['border']}; border-radius: 8px; padding: 7px 10px; min-height: 22px; }}
 QSpinBox:disabled {{ color: {c['border']}; }}
 QFrame#card {{ background: {c['card']}; border: 1px solid {c['border']}; border-radius: 10px; }}
-QTableWidget {{ background: {c['card']}; alternate-background-color: {c['card']}; border: 1px solid {c['border']}; border-radius: 10px; gridline-color: {c['border']}; }}
+QFrame#subcard {{ background: {c['bg2']}; border: 1px solid {c['border']}; border-radius: 8px; }}
+QTableWidget {{ background: {c['card']}; alternate-background-color: {c['card']}; border: 1px solid {c['border']}; border-radius: 10px; padding: 4px; gridline-color: {c['border']}; }}
+QTableWidget QHeaderView::section:last, QTableWidget QHeaderView::section:only-one {{ border-right: none; }}
 QTableWidget QHeaderView::section, QTableWidget QTableCornerButton::section {{ background: {c['card']}; border: none; border-bottom: 1px solid {c['border']}; border-right: 1px solid {c['border']}; padding: 4px 8px; font-weight: 600; }}
 QTableWidget QHeaderView {{ background: {c['card']}; border: none; }}
 QTableWidget::item {{ padding: 2px 8px; }}

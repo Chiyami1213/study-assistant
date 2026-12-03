@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
-                               QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QDialogButtonBox, QFrame, QPlainTextEdit, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import crud, settings
 from library import naming, syllabus
@@ -402,6 +402,59 @@ class MergeDialog(QDialog):
 
 
 # ------------------------------------------------------------------------------------------------------ equation sheets
+class SheetNotesDialog(QDialog):
+    """The notes of one exam's equation sheet: a tick box for each note with an equation sheet (All, None, Exam Scope), then Build Sheet."""
+
+    def __init__(self, event, labels, books, chosen, parent=None):
+        super().__init__(parent)
+        from qtui.flow import FlowLayout
+        from study import examprep
+        self.setWindowTitle(f"{event['title']} Equation Sheet")
+        self.setMinimumWidth(560)
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel(f"<b>Notes {event['title']} Covers</b>"))
+        cap = _caption("Tick the notes whose equations go on the sheet." + (f" Its scope: {event['covers']}." if event.get("covers") else ""))
+        cap.setWordWrap(True)
+        lay.addWidget(cap)
+        holder = QWidget()
+        flow = FlowLayout(holder)
+        self.boxes = {}
+        for bid, name in labels.items():
+            cb = QCheckBox(naming.note_label(books[bid]))
+            cb.setToolTip(name.lower())
+            cb.setChecked(bid in chosen)
+            flow.addWidget(cb)
+            self.boxes[bid] = cb
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidget(holder)
+        scroll.setMinimumHeight(180)
+        lay.addWidget(scroll, 1)
+        row = QHBoxLayout()
+        scoped = {bid for bid, b in books.items() if examprep.in_exam(event.get("covers"), b.get("lecture"))}
+        for text, tip, want in (("All", "ticks every note", lambda bid: True), ("None", "ticks no note", lambda bid: False),
+                                ("Exam Scope", "ticks the notes the exam covers (set in edit exam)", lambda bid: bid in scoped)):
+            b = QPushButton(text)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _=False, w=want: [cb.setChecked(w(bid)) for bid, cb in self.boxes.items()])
+            if text == "Exam Scope" and not scoped:
+                b.setEnabled(False)
+            row.addWidget(b)
+        row.addStretch(1)
+        lay.addLayout(row)
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        build = buttons.addButton("Build Sheet", QDialogButtonBox.AcceptRole)
+        build.setObjectName("primary")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+        self.resize(620, 440)
+
+    def picked(self):
+        return [bid for bid, cb in self.boxes.items() if cb.isChecked()]
+
+
 class EquationSheets(QWidget):
     """One equation sheet per exam: pick the notes the exam covers; their formula sheets are put together on one printable page (Exams tab)."""
 
@@ -418,24 +471,37 @@ class EquationSheets(QWidget):
         if not cands:
             lay.addWidget(_caption("No notes with a formula sheet yet. A sheet is built from the Formula Sheet section of the course notes."))
             return
+        self.books = {b["id"]: b for b, _ in cands}
         self.labels = {b["id"]: naming.note_name(b) for b, _ in cands}
-        lay.addWidget(_caption("Choose the notes each exam covers, then build the sheet. It uses the formula sheet of each chosen note."))
-        self.lists = {}
+        lay.addWidget(_caption("Each exam's sheet puts together the equation sheets of the notes it covers, every equation in its box (key definition, key result, definition). "
+                               "Choose Notes opens the list; the exam's scope (Edit Exam) is ticked to start with."))
         for e in exams:
             lay.addWidget(self._card(e))
 
-    def _card(self, e):
-        from qtui.flow import FlowLayout
+    def chosen(self, e):
+        """The notes of an exam's sheet: the ones chosen before, else the ones in the exam's scope (Edit Exam), else all."""
+        from study import examprep
         state = self.eq.load(e["id"])
-        chosen = [i for i in (state.get("notes") or list(self.labels)) if i in self.labels]
-        card = QWidget()
+        if state.get("notes"):
+            return [i for i in state["notes"] if i in self.labels]
+        scoped = [i for i, b in self.books.items() if examprep.in_exam(e.get("covers"), b.get("lecture"))]
+        return scoped or list(self.labels)
+
+    def _card(self, e):
+        state = self.eq.load(e["id"])
+        chosen = self.chosen(e)
+        card = QFrame()
         card.setObjectName("card")
         cl = QVBoxLayout(card)
         head = QHBoxLayout()
         head.addWidget(QLabel(f"<b>{e['title']}</b>"), 1)
+        pick = QPushButton("Choose Notes")
+        pick.setToolTip("opens the list of notes with an equation sheet: tick the ones this exam covers, then build its sheet")
+        pick.clicked.connect(lambda _=False, ev=e: self._choose(ev))
+        head.addWidget(pick)
         built = crud.get_book(state.get("book") or 0)
         go = QPushButton("Update Sheet" if built else "Build Sheet")
-        go.clicked.connect(lambda _=False, ev=e: self._build(ev))
+        go.clicked.connect(lambda _=False, ev=e: self._build(ev, self.chosen(ev)))
         head.addWidget(go)
         if built:
             opn = QPushButton(f"Open {built['title']}")
@@ -443,21 +509,18 @@ class EquationSheets(QWidget):
             opn.clicked.connect(lambda _=False, b=built["id"]: self.open_book(b))
             head.addWidget(opn)
         cl.addLayout(head)
-        lst = QListWidget()
-        lst.setMaximumHeight(130)
-        for bid, label in self.labels.items():
-            item = QListWidgetItem(label)
-            item.setData(Qt.UserRole, bid)
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if bid in chosen else Qt.Unchecked)
-            lst.addItem(item)
-        cl.addWidget(lst)
-        self.lists[e["id"]] = lst
+        names = [naming.note_label(self.books[i]) for i in chosen]
+        cap = _caption(f"{len(chosen)} of {len(self.labels)} notes: " + ", ".join(names) if chosen else "No notes chosen.")
+        cap.setWordWrap(True)
+        cl.addWidget(cap)
         return card
 
-    def _build(self, e):
-        lst = self.lists[e["id"]]
-        ids = [lst.item(i).data(Qt.UserRole) for i in range(lst.count()) if lst.item(i).checkState() == Qt.Checked]
+    def _choose(self, e):
+        dlg = SheetNotesDialog(e, self.labels, self.books, self.chosen(e), self.window())
+        if dlg.exec():
+            self._build(e, dlg.picked())
+
+    def _build(self, e, ids):
         self.eq.make(self.course, e, ids)
         parent = self.parent()
         while parent is not None and not hasattr(parent, "refresh_current_tab"):

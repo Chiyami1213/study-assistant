@@ -36,6 +36,20 @@ COLOR_THEMES = {
                "--bg:#f2f9f5;--bg2:#e3f1e9;--input:#ddeee4;--border:#bfdcca;--hover:#d8eadf;--card:#e6f3ec;--qcard:#e5f2eb;--qline:#b9d9c7;--accent:#1f9d6b;--active:#cdebdb;", "#2fae78"),
     "plum": ("Plum", "--bg:#130f1c;--bg2:#1e1730;--input:#271e3d;--border:#35294f;--text:#efe9f8;--hover:#231a38;--active:#3a2a63;--active-text:#fff;--card:#1d1530;--accent:#b07cff;--qcard:#181226;--qline:#3b2d5c;",
              "--bg:#f8f4fd;--bg2:#eee7f9;--input:#e9e0f7;--border:#d5c8ec;--hover:#e5daf5;--card:#efe8fa;--qcard:#eee7f9;--qline:#cfc0ea;--accent:#7d4fd6;--active:#e0d3f7;", "#9b5de5"),
+    # Lemon: yellow buttons carry dark text (--on-primary), and in Light the yellow is a deeper gold (--primary) so that tabs and ticks written in it stay readable on the pale page
+    "lemon": ("Lemon", "--bg:#16140a;--bg2:#221f10;--input:#2c2814;--border:#3d371b;--text:#f6f1dc;--hover:#29250f;--active:#4a4116;--active-text:#fff;--card:#201d0e;--accent:#f2c94c;--qcard:#1b1909;--qline:#4a4220;--on-primary:#1a1600;",
+              "--bg:#fffdf2;--bg2:#fbf6dc;--input:#f8f1d0;--border:#eadfa8;--hover:#f5edc6;--card:#fcf7e1;--qcard:#fbf5dc;--qline:#e6d99c;--accent:#a07c00;--active:#f6e9a8;--primary:#c99a00;--on-primary:#1a1600;", "#f5c518"),
+    "berries": ("Berries", "--bg:#1a0b10;--bg2:#281219;--input:#331822;--border:#4a2230;--text:#f9e8ee;--hover:#2f1520;--active:#5a1f35;--active-text:#fff;--card:#24101a;--accent:#ff5c8a;--qcard:#1f0d15;--qline:#552640;",
+                "--bg:#fff5f7;--bg2:#fde7ec;--input:#fbe0e7;--border:#f1c3cf;--hover:#f9dbe3;--card:#fdebf0;--qcard:#fde9ee;--qline:#efbccb;--accent:#c2185b;--active:#f9d0dc;", "#e0245e"),
+    "coffee": ("Coffee", "--bg:#14100c;--bg2:#211a14;--input:#2b221a;--border:#3d3024;--text:#f3ebe3;--hover:#261e17;--active:#4a3626;--active-text:#fff;--card:#1e1712;--accent:#d19a66;--qcard:#19130e;--qline:#4b3a2b;",
+               "--bg:#fbf7f3;--bg2:#f3ebe2;--input:#efe5da;--border:#dccbb8;--hover:#ebdfd2;--card:#f5eee6;--qcard:#f4ece3;--qline:#d8c5b0;--accent:#8a5a33;--active:#ead9c6;", "#a0673a"),
+    # High contrast: white text on near-black surfaces of one hue (black on white in Light), bright lines, and the buttons and accent in the complementary color
+    "hc_blue": ("Blue and Orange", "--bg:#000814;--bg2:#001233;--input:#001a4d;--border:#3a6ff0;--text:#ffffff;--hover:#00205c;--active:#003399;--active-text:#fff;--card:#000f2e;--accent:#ff9f1c;--qcard:#000a24;--qline:#2f5bd0;--on-primary:#000000;",
+                "--bg:#ffffff;--bg2:#eef3ff;--input:#e3ebff;--border:#1f4fd1;--text:#000000;--hover:#dbe5ff;--card:#f3f6ff;--qcard:#eef3ff;--qline:#1f4fd1;--accent:#b34f00;--active:#c9d8ff;--active-text:#000;--primary:#b34f00;--on-primary:#ffffff;", "#ff8c1a"),
+    "hc_purple": ("Purple and Yellow", "--bg:#0d0018;--bg2:#1a0033;--input:#24004a;--border:#8a3cff;--text:#ffffff;--hover:#2a0057;--active:#4b0099;--active-text:#fff;--card:#14002b;--accent:#ffd60a;--qcard:#12002a;--qline:#7a2ff0;--on-primary:#000000;",
+                  "--bg:#ffffff;--bg2:#f5eeff;--input:#ede0ff;--border:#6a1fd1;--text:#000000;--hover:#e8dbff;--card:#f8f3ff;--qcard:#f5eeff;--qline:#6a1fd1;--accent:#5b00c2;--active:#dcc7ff;--active-text:#000;--primary:#5b00c2;--on-primary:#ffd60a;", "#ffd60a"),
+    "hc_teal": ("Teal and Coral", "--bg:#001414;--bg2:#002626;--input:#003333;--border:#14b8a6;--text:#ffffff;--hover:#003030;--active:#005c5c;--active-text:#fff;--card:#001f1f;--accent:#ff7f6b;--qcard:#001a1a;--qline:#0f9488;--on-primary:#000000;",
+                "--bg:#ffffff;--bg2:#e9fbf9;--input:#dbf6f2;--border:#0b7a70;--text:#000000;--hover:#d2f3ee;--card:#f0fcfa;--qcard:#e9fbf9;--qline:#0b7a70;--accent:#b3261e;--active:#bfeee7;--active-text:#000;--primary:#c2341f;--on-primary:#ffffff;", "#ff6b57"),
 }
 
 COLOR_THEMES = {k: (n, (d + _S) if d else None, light, primary) for k, (n, d, light, primary) in COLOR_THEMES.items()}          # every theme has the chart colors too
@@ -46,7 +60,8 @@ def theme_colors(key, mode="dark"):
     name, dark, light, primary = COLOR_THEMES.get(key) or COLOR_THEMES["graphite"]
     text = (dark or PALETTES["dark"]) if mode == "dark" else PALETTES["light"] + light
     colors = {k: v.strip() for k, v in re.findall(r"--([a-z0-9-]+):([^;]+);", text)}
-    colors["primary"] = primary
+    colors.setdefault("primary", primary)                               # a theme may give Light a primary of its own (Lemon)
+    colors.setdefault("on-primary", "#ffffff")                          # the text on a primary button
     return colors
 
 

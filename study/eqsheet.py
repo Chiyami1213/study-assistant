@@ -68,13 +68,13 @@ def candidates(course_id, part=None):
 
     def key(item):
         nums = [int(n) for n in re.findall(r"\d+", item[0].get("lecture") or "")]
-        return (nums[0] if nums else 999, item[0]["title"])
+        return (nums or [999], item[0]["title"])                     # every number: Ch 6.1 before Ch 6.2
 
     return sorted(out, key=key)
 
 
 _STYLE = """
-:root{color-scheme:light dark;--bg:#fff;--ink:#16181d;--muted:#5c6475;--line:#cfd5e0;--head:#eef1f7}
+:root{color-scheme:light dark;--bg:#fff;--ink:#16181d;--muted:#5c6475;--line:#cfd5e0;--head:#eef1f7;--red:#d64545;--lemon:#e0b400;--mint:#2fae78}
 @media (prefers-color-scheme:dark){:root{--bg:#10131a;--ink:#e6e9f0;--muted:#99a2b4;--line:#2b3347;--head:#182033}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 system-ui,"Segoe UI",sans-serif;padding:18px 22px}
 h1{font-size:19px;margin:0 0 2px}.sub{color:var(--muted);margin:0 0 14px;font-size:12px}
@@ -82,9 +82,15 @@ h1{font-size:19px;margin:0 0 2px}.sub{color:var(--muted);margin:0 0 14px;font-si
 .note h2{font-size:13px;margin:0 0 5px;padding:3px 7px;background:var(--head);border-radius:5px}
 .sumgrid{display:flex;flex-direction:column}.sumrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;border-bottom:1px solid var(--line);padding:4px 2px}
 .sumname{font-weight:600;font-size:12px;grid-column:1 / -1}.eqb{display:flex;justify-content:space-between;align-items:center;gap:8px;grid-column:1 / -1}
-.eqm{overflow-x:auto;min-width:0}.eqn{color:var(--muted);font-size:11px;white-space:nowrap}mjx-container[display="true"]{margin:2px 0 !important}
+.eqm{overflow-x:auto;overflow-y:hidden;min-width:0}.eqn{color:var(--muted);font-size:11px;white-space:nowrap}mjx-container[display="true"]{margin:2px 0 !important}
 table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{border-bottom:1px solid var(--line);padding:3px 5px;text-align:left;vertical-align:top}
 th{color:var(--muted);font-weight:600;font-size:11px}p{margin:3px 0}
+.eqb{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid var(--ink);border-radius:6px;padding:2px 8px;margin:3px 0}
+.eqb.def{border:2.5px solid var(--mint)}.eqb.key{border:2.5px solid var(--lemon)}.eqb.key.def{border:2.5px solid var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px;font-size:11.5px;color:var(--muted)}.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:18px;height:11px;border-radius:3px;border:2.5px solid var(--ink)}.legend i.kd{border-color:var(--red)}.legend i.k{border-color:var(--lemon)}.legend i.d{border-color:var(--mint)}
+.legend i.o{border-width:1.5px}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media (max-width:760px){.cols{column-count:1}}
 @media print{body{padding:6mm;font-size:10.5px}.cols{column-gap:14px}:root{--bg:#fff;--ink:#000;--muted:#444;--line:#aaa;--head:#eee}}
 """
@@ -96,13 +102,18 @@ def build(course, event, notes):
     cfg = re.search(r"<script>\s*window\.MathJax\s*=.*?</script>", first, re.S)
     mathjax = cfg.group(0) if cfg else "<script>window.MathJax={tex:{inlineMath:[['\\\\(','\\\\)']],displayMath:[['\\\\[','\\\\]']]},svg:{fontCache:'global'}};</script>"
     parts = ""
+    boxes = " ".join(sheet for _b, sheet in notes)
+    legend = ""
+    if re.search(r'class="eqb[^"]*\b(?:key|def)\b', boxes):              # the guides mark how much an equation matters by its box: the sheet keeps the boxes and says what they mean
+        legend = ("<p class='legend'><span><i class='kd'></i>Key Definition</span><span><i class='k'></i>Key Result</span><span><i class='d'></i>Definition</span>"
+                  "<span><i class='o'></i>Other</span></p>")
     for b, sheet in notes:
         parts += f'<section class="note"><h2>{html.escape(naming.note_name(b))}</h2>{sheet}</section>'
     title = f"{course['code']} {event['title']} Equation Sheet"
     return (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{html.escape(title)}</title>{mathjax}<script src='https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js' async></script>"
             f"<style>{_STYLE}</style></head><body><h1>{html.escape(title)}</h1>"
-            f"<p class='sub'>From the formula sheets of {len(notes)} notes. Print it, or use Ctrl+P and save as a PDF.</p>"
+            f"<p class='sub'>From the formula sheets of {len(notes)} notes. Print it, or use Ctrl+P and save as a PDF.</p>{legend}"
             f"<div class='cols'>{parts}</div></body></html>")
 
 

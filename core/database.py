@@ -454,7 +454,7 @@ def init_db() -> None:
         if "due_time" not in [r["name"] for r in conn.execute("PRAGMA table_info(homework_pairs)")]:
             conn.execute("ALTER TABLE homework_pairs ADD COLUMN due_time TEXT")
         for table, columns in (("homework_pairs", ("score REAL", "points REAL", "grade_note TEXT")),
-                               ("events", ("score REAL", "points REAL", "grade_note TEXT"))):
+                               ("events", ("score REAL", "points REAL", "grade_note TEXT", "notes TEXT"))):
             have = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})")]
             for column in columns:
                 if column.split()[0] not in have:

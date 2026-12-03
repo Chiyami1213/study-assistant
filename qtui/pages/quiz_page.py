@@ -337,8 +337,24 @@ class QuizPage(QWidget):
         cap.setWordWrap(True)
         self.llay.addWidget(cap)
         stats = crud.quiz_stats(self.course["id"])
-        for c in chapters:
-            self.llay.addWidget(self._chapter_card(c, stats.get(c["book"]["id"])))
+        from library import coursedata, naming
+        for key, group in coursedata.chapter_groups(chapters, lambda c: c["book"].get("lecture")):
+            if key is None:
+                self.llay.addWidget(self._chapter_card(group[0], stats.get(group[0]["book"]["id"])))
+                continue
+            outer = QFrame()                                                   # a chapter in parts: one box for the chapter with a box inside for each part (Ch 1.1, Ch 1.2 ...)
+            outer.setObjectName("card")
+            ol = QVBoxLayout(outer)
+            ol.setContentsMargins(12, 10, 12, 12)
+            ol.setSpacing(8)
+            taken = sum(1 for c in group if c["book"]["id"] in stats)
+            word = "Chapter" if naming.note_word(group[0]["book"]) == "Ch" else "Lecture"
+            ol.addWidget(QLabel(f"<b>{word} {key}</b> · {taken} of {len(group)} part{'s' if len(group) != 1 else ''} quizzed"))
+            for c in group:
+                card = self._chapter_card(c, stats.get(c["book"]["id"]))
+                card.setObjectName("subcard")
+                ol.addWidget(card)
+            self.llay.addWidget(outer)
         self._has_attempts = bool(stats)
         self._show_clear_all()
         self.llay.addStretch(1)
@@ -352,6 +368,7 @@ class QuizPage(QWidget):
         head = QHBoxLayout()
         n_all = sum(quizrun._count(c, p, q) for p, q in parts.items())
         name = QLabel(f"<b>{c['name']}</b><br>{n_all} questions in {len(parts)} quiz{'zes' if len(parts) != 1 else ''}")
+        name.setWordWrap(True)                                             # a long title wraps (a chapter part sits in its chapter's box, with less room)
         head.addWidget(name, 3)
         if s:
             pct = quizrun._pct(quizrun._unaided(s), s["last_total"])

@@ -74,30 +74,41 @@ def test_the_window_saves_an_exam_grade():
 
 def _buttons(widget):
     from PySide6.QtWidgets import QPushButton
-    return [b.text() for b in widget.findChildren(QPushButton) if b.text() in ("Add Grade", "Edit Grade")]
+    return [b.text() for b in widget.findChildren(QPushButton) if b.text() in ("Edit Homework", "Edit Exam")]
 
 
-def test_the_tabs_offer_add_grade_and_edit_grade():
+def test_every_homework_and_exam_has_its_edit_button_and_the_window_saves_notes_and_scope():
     _qt()
     from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from qtui.course_dialogs import InfoDialog
     from qtui.pages.courses_page import CoursesPage
     course, hw, ev = _course()
     page = CoursesPage()
-    for tab, name in ((page._tab_homework, "HW 1"), (page._tab_exams, "Midterm 1")):
+    page.course = course
+    for tab, label in ((page._tab_homework, "Edit Homework"), (page._tab_exams, "Edit Exam")):
         host = QWidget()
         tab(QVBoxLayout(host), course)
-        assert _buttons(host) == ["Add Grade"], name
-    crud.set_homework_grade(hw, 97, 100)
-    crud.set_event_grade(ev, 70, 100)
-    for tab in (page._tab_homework, page._tab_exams):
-        host = QWidget()
-        tab(QVBoxLayout(host), course)
-        assert _buttons(host) == ["Edit Grade"]
+        assert _buttons(host) == [label]
     upcoming = crud.add_homework(course["id"], "HW 2", (TODAY + timedelta(days=5)).isoformat(), "", "")
     host = QWidget()
     page._tab_homework(QVBoxLayout(host), course)
-    assert _buttons(host) == ["Edit Grade"]                                    # a homework not due yet has no button until it has a grade
-    assert upcoming
+    assert _buttons(host) == ["Edit Homework", "Edit Homework"]                 # a homework not due yet can be edited too (its notes)
+    h = next(x for x in crud.list_homework(course["id"]) if x["id"] == upcoming)
+    dlg = InfoDialog("homework", h, course)
+    dlg.notes.setPlaceholderText("")
+    dlg.notes.setPlainText("Hand in a pdf report")
+    dlg._save()
+    assert next(x for x in crud.list_homework(course["id"]) if x["id"] == upcoming)["problem_md"] == "Hand in a pdf report"
+    event = next(e for e in cd._exam_items(course))
+    dlg = InfoDialog("exam", event, course)
+    dlg.notes.setPlainText("One page of notes allowed")
+    dlg.extra.setText("the material after Quiz I")
+    for cb in dlg.checks.get("Homework", []):
+        cb.setChecked(True)
+    dlg.score.setText("")
+    dlg._save()
+    got = next(e for e in cd._exam_items(course))
+    assert got["notes"] == "One page of notes allowed" and "the material after Quiz I" in got["covers"] and "HW 1" in got["covers"]
 
 
 def test_the_buttons_of_the_rows_line_up_whatever_the_dates():
@@ -107,13 +118,13 @@ def test_the_buttons_of_the_rows_line_up_whatever_the_dates():
     host = QWidget()
     lay = QVBoxLayout(host)
     for when, status in (("Thu, Nov 12 · 11:00", "Done"), ("Thu, Oct 1 · 11:00", "Open"), ("Wed, Sep 30 · 11:59 PM", "Upcoming")):
-        lay.addWidget(Row("HW", when, status, "done", "", (), "Grade 9/10 (90%)", can_grade=True))
+        lay.addWidget(Row("HW", when, status, "done", "", (), "Grade 9/10 (90%)", can_grade=True, edit_text="Edit Homework"))
     host.resize(900, 300)
     host.show()
     from PySide6.QtWidgets import QApplication
     QApplication.processEvents()
-    lefts = {b.mapTo(host, b.rect().topLeft()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Grade"}
-    rights = {b.mapTo(host, b.rect().topRight()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Grade"}
+    lefts = {b.mapTo(host, b.rect().topLeft()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Homework"}
+    rights = {b.mapTo(host, b.rect().topRight()).x() for b in host.findChildren(QPushButton) if b.text() == "Edit Homework"}
     assert len(lefts) == 1 and len(rights) == 1
 
 
@@ -141,7 +152,7 @@ def test_a_date_of_another_year_is_not_cut_off():
     assert row._grade_btn.geometry().right() < row._date.geometry().left()
 
 
-def test_the_links_of_every_row_keep_their_own_column():
+def test_the_links_of_every_row_start_at_the_left_in_their_order():
     _qt()
     from PySide6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
     from qtui.pages.courses_page import HOMEWORK_SLOTS, Row
@@ -154,12 +165,13 @@ def test_the_links_of_every_row_keep_their_own_column():
     host.resize(1000, 400)
     host.show()
     QApplication.processEvents()
-    seen = {}
+    firsts, orders = set(), []
     for r in host.findChildren(Row):
-        for b in r.findChildren(QPushButton):
-            if b.text() in HOMEWORK_SLOTS and not b.isHidden():
-                seen.setdefault(b.text(), set()).add(b.mapTo(host, b.rect().topLeft()).x())
-    assert seen and all(len(xs) == 1 for xs in seen.values()), seen                      # each link starts at one x on every row
+        links = sorted((b for b in r.findChildren(QPushButton) if b.text() in HOMEWORK_SLOTS), key=lambda b: b.mapTo(host, b.rect().topLeft()).x())
+        firsts.add(links[0].mapTo(host, links[0].rect().topLeft()).x())
+        orders.append([b.text() for b in links])
+    assert len(firsts) == 1                                                               # the first link of every row starts in one place: no gap for a missing one
+    assert ["Problem", "Helper"] in orders and ["Problem", "Graded", "Helper"] in orders
 
 
 def test_the_status_pill_and_the_button_keep_their_own_height_in_a_tall_row():

@@ -21,8 +21,8 @@ def names(palette):
     return set(re.findall(r"--([a-z0-9-]+):", palette))
 
 
-def test_four_themes_graphite_first_and_a_bad_choice_is_graphite():
-    assert list(settings.COLOR_THEMES) == ["graphite", "ocean", "forest", "plum"] and settings.get_color_theme() == "graphite"
+def test_ten_themes_graphite_first_and_a_bad_choice_is_graphite():
+    assert list(settings.COLOR_THEMES) == ["graphite", "ocean", "forest", "plum", "lemon", "berries", "coffee", "hc_blue", "hc_purple", "hc_teal"] and settings.get_color_theme() == "graphite"
     settings.set_color_theme("ocean")
     assert settings.get_color_theme() == "ocean"
     settings.set_color_theme("not a theme")
@@ -50,3 +50,9 @@ def test_a_theme_is_visible_in_light_too_not_only_in_its_accent(key):
     assert settings.theme_colors("graphite", "light")["bg"] == "#ffffff"                                          # Graphite stays as it was
 
 
+
+
+def test_lemon_buttons_carry_dark_text_and_a_deeper_gold_in_light():
+    dark, light = settings.theme_colors("lemon", "dark"), settings.theme_colors("lemon", "light")
+    assert dark["primary"] == "#f5c518" and light["primary"] == "#c99a00" and dark["on-primary"] == light["on-primary"] == "#1a1600"
+    assert settings.theme_colors("graphite", "dark")["on-primary"] == "#ffffff" and settings.theme_colors("coffee", "light")["primary"] == "#a0673a"

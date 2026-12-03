@@ -48,15 +48,19 @@ def average_unaided(stats):
     return round(sum(100 * (s["last_correct"] - s["last_assisted"]) / s["last_total"] for s in rows) / len(rows))
 
 
-def task_factors(tasks, events, quiz_factors, local_day):
+def task_factors(tasks, events, quiz_factors, local_day, scope_factor=None):
     """{task id: factor} for the open tasks: the quiz factor of the course times, for an exam, the factor of what it covers. PURE.
-    `events`: dicts with course_id, title, date (ISO) and covers; `quiz_factors`: {course id: (factor, average)}; `local_day(task)`: the local day of the task's due moment (or None)."""
+    `events`: dicts with course_id, title, date (ISO) and covers; `quiz_factors`: {course id: (factor, average)}; `local_day(task)`: the local day of the task's due moment (or None);
+    `scope_factor(event)`: the factor of the quizzes of what an exam covers (`examprep.plan_factor`), or None: when it has one it takes the place of the course's factor."""
     out = {}
     for t in tasks:
         f = quiz_factors.get(t.course_id, (1.0, None))[0] if t.course_id is not None else 1.0
         if t.category == "Exam":
             ev = exam_event(t, events, local_day(t))
             if ev is not None:
+                own = scope_factor(ev) if scope_factor else None
+                if own is not None:
+                    f = own
                 f *= exam_factor(ev.get("covers"))
         if f != 1.0:
             out[t.id] = f

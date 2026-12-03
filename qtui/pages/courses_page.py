@@ -6,13 +6,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPixmap
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QMenu, QPushButton, QScrollArea, QTabWidget, QTableWidget, QToolButton,
+from PySide6.QtWidgets import (QApplication, QComboBox, QStyledItemDelegate, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QMenu, QPushButton, QScrollArea, QTabWidget, QTableWidget, QToolButton,
                                QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import crud, settings
 from library import coursedata as cd
-from library import photos, syllabus
-from qtui.course_dialogs import AddCourseDialog, AddLinkDialog, EditCourseDialog, GradeDialog
+from library import naming, photos, syllabus
+from qtui.course_dialogs import AddCourseDialog, AddLinkDialog, EditCourseDialog, GradeDialog, InfoDialog
 from qtui.course_editors import EquationSheets, MergeDialog, OutlineDialog, SyllabusAddDialog, SyllabusEditDialog, auto_build
 from qtui.covers import CoverCache
 from qtui.flow import FlowLayout
@@ -194,6 +194,7 @@ class Banner(PhotoCard):
 
 
 HOMEWORK_SLOTS = ["Problem", "Solution", "Graded", "Helper"]
+REVIEW_COLORS = {"Not Started": "#6b7280", "Needs Work": "#d64545", "Passing": "#3b82f6", "Ready": "#2e9e5b"}       # the review status of an exam (study/examprep.py LEVELS)
 EXAM_SLOTS = ["Exam", "Solution", "Graded", "Preparation", "Reflection", "Statistics"]
 
 
@@ -204,11 +205,11 @@ class Row(QFrame):
 
     grade_requested = Signal()                                         # the Add Grade / Edit Grade button
 
-    def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub="", can_grade=False, slots=None, widest_title=None, widest_when=None):
-        """`slots`: the names of the links a list has in their order (Problem, Solution, Graded, Helper ...): every link keeps its own column, and a row without one leaves its place empty, so the links of
-        all the rows line up. `widest_title`: the longest title of the list (the titles take the same width)."""
+    def __init__(self, title, when="", status="", css="none", detail="", links=(), grade="", sub="", can_grade=False, slots=None, widest_title=None, widest_when=None, edit_text=None):
+        """`slots`: the names of the links a list has in their order (Problem, Solution, Graded, Helper ...): a row shows the links it has in that order, packed to the left (a missing one leaves
+        no gap, a new one joins at the right). `widest_title`: the longest title of the list (the titles take the same width)."""
         super().__init__()
-        self._widest, self._widest_when = widest_title, widest_when
+        self._widest, self._widest_when, self._edit_text = widest_title, widest_when, edit_text
         self.setObjectName("listrow")                                  # rows of one list join into one bordered box (see CoursesPage._group_rows)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(16, 10, 16, 10)
@@ -221,18 +222,12 @@ class Row(QFrame):
         head.addWidget(name)
         have = {label: (book_id, bool(alone and alone[0])) for label, book_id, *alone in links}
         order = list(slots or []) + [label for label, *_ in links if label not in (slots or [])]
-        for label in order:
+        for label in [l for l in order if l in have]:
             b = QPushButton(label)
             b.setCursor(Qt.PointingHandCursor)
             b.setFlat(True)
             b.setStyleSheet("QPushButton { border: none; color: #4c8dff; padding: 0 6px; background: transparent; } QPushButton:hover { text-decoration: underline; }")
-            if label in have:
-                b.clicked.connect(lambda _=False, i=have[label][0], a=have[label][1]: (self.open_alone if a else self.open_book).emit(i))
-            else:                                                      # this row has no such link: its place stays empty
-                policy = b.sizePolicy()
-                policy.setRetainSizeWhenHidden(True)
-                b.setSizePolicy(policy)
-                b.hide()
+            b.clicked.connect(lambda _=False, i=have[label][0], a=have[label][1]: (self.open_alone if a else self.open_book).emit(i))
             head.addWidget(b)
         head.addStretch(1)
         col.addLayout(head)
@@ -242,11 +237,13 @@ class Row(QFrame):
                 lab.setObjectName("muted")
                 lab.setWordWrap(True)
                 col.addWidget(lab)
+        self._col = col
         lay.addLayout(col, 1)
         if can_grade:
             graded = bool(grade) and grade != "Not graded"
-            btn = QPushButton("Edit Grade" if graded else "Add Grade")
-            btn.setToolTip("change the score of this one" if graded else "type the score you got for this one")
+            btn = QPushButton(edit_text or ("Edit Grade" if graded else "Add Grade"))
+            btn.setToolTip(("the grade, the notes" + (" and what it covers" if "Exam" in edit_text else "") + " of this one") if edit_text else
+                           "change the score of this one" if graded else "type the score you got for this one")
             btn.setCursor(Qt.PointingHandCursor)
             btn.clicked.connect(self.grade_requested.emit)
             self._grade_btn = btn
@@ -266,6 +263,10 @@ class Row(QFrame):
 
     _grade_btn = _date = _pill = None
 
+    def add_below(self, widget):
+        """A widget under the title and its lines (the review status of an exam)."""
+        self._col.addWidget(widget)
+
     def showEvent(self, e):
         """The button, the date and the status get the same width on every row, so they line up. Measured here, when the fonts and paddings of the app's style are known."""
         super().showEvent(e)
@@ -280,7 +281,7 @@ class Row(QFrame):
         if self._grade_btn is not None:
             b, text, width = self._grade_btn, self._grade_btn.text(), 0
             b.ensurePolished()
-            for t in ("Edit Grade", "Add Grade"):
+            for t in ([self._edit_text] if self._edit_text else ("Edit Grade", "Add Grade")):
                 b.setText(t)
                 width = max(width, b.sizeHint().width())
             b.setText(text)
@@ -301,7 +302,32 @@ def _fit_now(table):
     header = table.horizontalHeader()
     table.resizeRowsToContents()
     rows = sum(table.rowHeight(r) for r in range(table.rowCount()))
-    table.setFixedHeight(max(header.height(), header.sizeHint().height()) + rows + 2 * table.frameWidth() + 2)
+    if table.isVisible() and table.viewport().height() > 0:             # on screen: what is around the rows (the header, the frame, the padding) as it is drawn
+        table.setFixedHeight(table.height() - table.viewport().height() + rows)
+    else:
+        table.setFixedHeight(max(header.height(), header.sizeHint().height()) + rows + 2 * table.frameWidth() + 2 * _TABLE_PAD + 2)
+
+
+_TABLE_PAD = 4                                                     # the inset of a table inside its rounded box (theme.py `QTableWidget { padding }`), so no square corner pokes out of it
+
+
+class _InnerGrid(QStyledItemDelegate):
+    """The lines between the cells only: the outer edge of a table is its rounded box, so the last row and the last column draw no line of their own."""
+
+    def __init__(self, table, color):
+        super().__init__(table)
+        self.color = QColor(color)
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        model, r = index.model(), option.rect
+        painter.save()
+        painter.setPen(self.color)
+        if index.row() < model.rowCount() - 1:
+            painter.drawLine(r.left(), r.bottom(), r.right(), r.bottom())
+        if index.column() < model.columnCount() - 1:
+            painter.drawLine(r.right(), r.top(), r.right(), r.bottom())
+        painter.restore()
 
 
 class _TableFit(QObject):
@@ -329,6 +355,9 @@ def _fit_table(table):
     """A table as tall as its rows, so all of it shows and nothing scrolls (the rows are as high as their text and padding need; measured again when the table is shown)."""
     table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    from qtui import theme
+    table.setShowGrid(False)                                       # one rounded box around the table, the lines between the cells drawn by _InnerGrid
+    table.setItemDelegate(_InnerGrid(table, theme.colors().get("border", "#444444")))
     _fit_now(table)
     _TableFit(table)
 
@@ -616,6 +645,52 @@ class CoursesPage(QWidget):
         r.grade_requested.connect(lambda: self._edit_grade(kind, item))
         return r
 
+    def _info_row(self, kind, item, *args, **kw):
+        """A homework or exam row with its Edit Homework / Edit Exam button (the grade, the notes and, of an exam, what it covers)."""
+        r = self._row(*args, can_grade=True, edit_text="Edit Exam" if kind == "exam" else "Edit Homework", **kw)
+        r.grade_requested.connect(lambda: self._edit_info(kind, item))
+        return r
+
+    def _edit_info(self, kind, item):
+        if InfoDialog(kind, item, self.course, self.window()).exec():
+            self.changed.emit()
+            self.refresh_current_tab()
+
+    def _review(self, e):
+        """The review status of an upcoming exam whose scope is set: a bar colored by how ready it is, the chapters quizzed and the ones to review first."""
+        from study import examprep
+        st = examprep.exam_status(e)
+        if not st:
+            return None
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(0, 6, 0, 0)
+        lay.setSpacing(4)
+        color = REVIEW_COLORS[st["level"]]
+        if not st["total"]:
+            text = "Review: no study guide in its scope yet"
+        else:
+            text = (f"Review: <b style='color:{color}'>{st['level']}</b> · {st['taken']} of {st['total']} study guide quiz{'zes' if st['total'] != 1 else ''} taken"
+                    + (f" · {st['ready']}% ready" if st["taken"] else ""))
+        head = QLabel(text)
+        lay.addWidget(head)
+        if st["total"]:
+            bar = QProgressBar()
+            bar.setRange(0, 100)
+            bar.setValue(st["ready"] or 0)
+            bar.setTextVisible(False)
+            bar.setFixedHeight(8)
+            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")
+            bar.setToolTip("every study guide in the exam's scope counts: its last quiz score unaided, one not taken yet as 0")
+            lay.addWidget(bar)
+            first = examprep.weakest(st)
+            if first:
+                low = QLabel("Review first: " + ", ".join(first))
+                low.setObjectName("muted")
+                low.setWordWrap(True)
+                lay.addWidget(low)
+        return box
+
     def _edit_grade(self, kind, item):
         if GradeDialog(kind, item, self.window()).exec():
             self.changed.emit()
@@ -645,7 +720,7 @@ class CoursesPage(QWidget):
         if not rows:
             return
         table = QTableWidget(len(rows), 3)
-        table.setHorizontalHeaderLabels(["To Finish With", "Least on Every Remaining Item", "Least on Remaining Exams" + (f"{chr(10)}if Homework Stays at {hw_avg:.0%}" if hw_avg is not None else "")])
+        table.setHorizontalHeaderLabels(["To Finish With", "Least on Every\nRemaining Item", "Least on Remaining Exams" + (f"{chr(10)}if Homework Stays at {hw_avg:.0%}" if hw_avg is not None else "")])
         table.verticalHeader().hide()
         table.setEditTriggers(QTableWidget.NoEditTriggers)
         table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -653,7 +728,6 @@ class CoursesPage(QWidget):
         for r, row in enumerate(rows):
             for c, text in enumerate(row):
                 table.setItem(r, c, QTableWidgetItem(text))
-        table.horizontalHeader().setFixedHeight(52)
         _fit_table(table)
         lay.addWidget(table)
         note = QLabel(f"Still to come: {left_hw} homework, {left_ex} exam{'' if left_ex == 1 else 's'}, and any other part of the grade not yet graded. Each remaining item counts the same within its part."
@@ -738,7 +812,7 @@ class CoursesPage(QWidget):
             middle.addWidget(pie, 0, Qt.AlignHCenter | Qt.AlignTop)             # the donut of what each part is worth, its table in the next column (one color for each part)
             middle.addStretch(1)
             t = QTableWidget(len(data["rows"]), 3)
-            t.setHorizontalHeaderLabels(["Part of the Grade", "Weight", "Your Score So Far"])
+            t.setHorizontalHeaderLabels(["Item", "Weight", "Current Score"])
             t.verticalHeader().hide()
             t.setEditTriggers(QTableWidget.NoEditTriggers)
             t.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
@@ -799,33 +873,57 @@ class CoursesPage(QWidget):
         c.setObjectName("muted")
         c.setWordWrap(True)
         lay.addWidget(c)
-        for ch in chapters:
-            s = stats.get(ch["book"]["id"])
-            frame = QFrame()
-            frame.setObjectName("card")
-            h = QHBoxLayout(frame)
-            if s:
-                pct = quizrun._pct(quizrun._unaided(s), s["last_total"])
-                level = quizrun._level(pct)[0]
-                detail = f"{quizrun._unaided(s)}/{s['last_total']} unaided · best {s['best']}% · {s['attempts']} attempt{'s' if s['attempts'] != 1 else ''}"
-            else:
-                pct, level = 0, "Not Taken"
-                detail = f"{sum(quizrun._count(ch, p, q) for p, q in quizrun.chapter_parts(ch).items())} questions"
-            name = QLabel(f"<b>{ch['name']}</b><br><span style='opacity:0.7'>{detail}</span>")
-            h.addWidget(name, 3)
-            bar = QProgressBar()
-            bar.setRange(0, 100)
-            bar.setValue(pct)
-            bar.setTextVisible(False)
-            bar.setFixedHeight(8)
-            h.addWidget(bar, 2)
-            h.addWidget(QLabel(f"{pct}%"))
-            pill = QLabel(level)
-            color = {"Strong": "#2e9e5b", "Passed": "#3b82f6", "Failed": "#d64545"}.get(level, "#6b7280")
-            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")     # the bar in the color of its status (Strong green, Passed blue, Failed red)
-            pill.setStyleSheet(f"border: 1px solid {color}; color: {color}; border-radius: 10px; padding: 1px 10px;")
-            h.addWidget(pill)
-            lay.addWidget(frame)
+        for key, group in cd.chapter_groups(chapters, lambda ch: ch["book"].get("lecture")):
+            if key is None:                                                    # a chapter (or lecture) of its own
+                frame = QFrame()
+                frame.setObjectName("card")
+                self._understanding_line(QHBoxLayout(frame), group[0], stats.get(group[0]["book"]["id"]))
+                lay.addWidget(frame)
+                continue
+            outer = QFrame()                                                   # a chapter in parts: one box for the chapter, a box inside it for each part (Ch 1.1, Ch 1.2 ...)
+            outer.setObjectName("card")
+            ol = QVBoxLayout(outer)
+            ol.setSpacing(8)
+            done = [stats[ch["book"]["id"]] for ch in group if ch["book"]["id"] in stats]
+            pct = round(sum(quizrun._pct(quizrun._unaided(s), s["last_total"]) for s in done) / len(done)) if done else 0
+            word = naming.note_word(group[0]["book"])
+            head = QHBoxLayout()
+            self._understanding_bar(head, f"<b>{'Chapter' if word == 'Ch' else 'Lecture'} {key}</b><br><span style='opacity:0.7'>{len(done)} of {len(group)} part{'s' if len(group) != 1 else ''} quizzed"
+                                    + (" · average of the parts quizzed" if done else "") + "</span>", pct, quizrun._level(pct)[0] if done else "Not Taken")
+            ol.addLayout(head)
+            for ch in group:
+                sub = QFrame()
+                sub.setObjectName("subcard")
+                self._understanding_line(QHBoxLayout(sub), ch, stats.get(ch["book"]["id"]))
+                ol.addWidget(sub)
+            lay.addWidget(outer)
+
+    def _understanding_line(self, h, ch, s):
+        """One chapter of Understanding: its name and record, the bar, the percent and the status."""
+        if s:
+            pct = quizrun._pct(quizrun._unaided(s), s["last_total"])
+            level = quizrun._level(pct)[0]
+            detail = f"{quizrun._unaided(s)}/{s['last_total']} unaided · best {s['best']}% · {s['attempts']} attempt{'s' if s['attempts'] != 1 else ''}"
+        else:
+            pct, level = 0, "Not Taken"
+            detail = f"{sum(quizrun._count(ch, p, q) for p, q in quizrun.chapter_parts(ch).items())} questions"
+        self._understanding_bar(h, f"<b>{ch['name']}</b><br><span style='opacity:0.7'>{detail}</span>", pct, level)
+
+    def _understanding_bar(self, h, text, pct, level):
+        name = QLabel(text)
+        h.addWidget(name, 3)
+        bar = QProgressBar()
+        bar.setRange(0, 100)
+        bar.setValue(pct)
+        bar.setTextVisible(False)
+        bar.setFixedHeight(8)
+        h.addWidget(bar, 2)
+        h.addWidget(QLabel(f"{pct}%"))
+        pill = QLabel(level)
+        color = {"Strong": "#2e9e5b", "Passed": "#3b82f6", "Failed": "#d64545"}.get(level, "#6b7280")
+        bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")     # the bar in the color of its status (Strong green, Passed blue, Failed red)
+        pill.setStyleSheet(f"border: 1px solid {color}; color: {color}; border-radius: 10px; padding: 1px 10px;")
+        h.addWidget(pill)
 
     # ---- Homework and Exams
     def _tab_homework(self, lay, course):
@@ -855,12 +953,12 @@ class CoursesPage(QWidget):
                 links.append((label, target["id"], alone))
             args = (h["title"], cd._when(h["due_date"], h.get("due_time")), status, css, (h.get("problem_md") or "").strip(), links, _grade_text(h))
             opts = dict(slots=HOMEWORK_SLOTS, widest_title=widest, widest_when=widest_when)                      # every link in its own column
-            return self._grade_row("homework", h, *args, **opts) if can_grade else self._row(*args, **opts)
+            return self._info_row("homework", h, *args, **opts)
 
         if not finished:
             lay.addWidget(self._h(f"Upcoming Homework ({len(upcoming)})"))
             for h in upcoming:
-                lay.addWidget(row(h, can_grade=bool(h.get("score") is not None)))          # not due yet: only a grade it already has can be changed
+                lay.addWidget(row(h))
             if not upcoming:
                 lay.addWidget(QLabel("Nothing due."))
         if not_graded:                                                         # handed in, waiting for a grade
@@ -894,9 +992,14 @@ class CoursesPage(QWidget):
                     b = cd._exam_book(course["id"], e["title"], "Exam Grade Explanation", None)
                 if b:
                     links.append((label, b["id"]))
-            args = (e["title"], cd._when(e["date"], e.get("time")), "Done" if done else "Upcoming", "done" if done else "open", f"Covers {e['covers']}" if e.get("covers") else "", links, _grade_text(e))
+            args = (e["title"], cd._when(e["date"], e.get("time")), "Done" if done else "Upcoming", "done" if done else "open", f"Covers {e['covers']}" if e.get("covers") else "", links,
+                    _grade_text(e), (e.get("notes") or "").strip())
             opts = dict(slots=EXAM_SLOTS, widest_title=widest, widest_when=widest_when)
-            return self._grade_row("exam", e, *args, **opts) if done or e.get("score") is not None else self._row(*args, **opts)
+            r = self._info_row("exam", e, *args, **opts)
+            review = None if done else self._review(e)
+            if review is not None:
+                r.add_below(review)
+            return r
 
         if not exams:
             lay.addWidget(self._h("Exams"))

@@ -41,7 +41,9 @@ def _effort(tasks, config, now):
     term = config.term
     events = crud.list_events(term.start.isoformat(), term.exams_end.isoformat())
     tz = config.term.zone
-    return quizeffort.task_factors([t for t in tasks if not t.is_done], events, quizeffort.course_factors(), lambda t: timeutil.local_day(t.due, tz) if t.due else None)
+    from study import examprep
+    return quizeffort.task_factors([t for t in tasks if not t.is_done], events, quizeffort.course_factors(), lambda t: timeutil.local_day(t.due, tz) if t.due else None,
+                                   lambda ev: examprep.plan_factor(examprep.exam_status(ev)))           # an exam with its scope set: the quizzes of what it covers
 
 
 def _blocks(tasks, config, now):

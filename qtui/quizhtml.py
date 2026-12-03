@@ -29,7 +29,7 @@ def md(text):
 
 
 CSS = """
-:root { --bg:%(bg)s; --bg2:%(bg2)s; --text:%(text)s; --border:%(border)s; --card:%(card)s; --accent:%(accent)s; --primary:%(primary)s; --input:%(input)s; }
+:root { --bg:%(bg)s; --bg2:%(bg2)s; --text:%(text)s; --border:%(border)s; --card:%(card)s; --accent:%(accent)s; --primary:%(primary)s; --on-primary:%(onp)s; --input:%(input)s; }
 html, body { background: var(--bg); color: var(--text); font-family: "%(font)s", "Quicksand", "Segoe UI", "Source Sans 3", Arial, sans-serif; font-size: 15px; margin: 0; }
 body { padding: 6px 4px 40px 4px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 0 0 14px 0; }
@@ -50,7 +50,7 @@ button:disabled { cursor: default; opacity: .8; }
 .box.w { background: rgba(224,160,48,.16); }
 details { margin: 6px 0; } summary { cursor: pointer; opacity: .85; }
 .ctx { background: var(--bg2); border-radius: 8px; padding: 6px 12px; }
-.self button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.self button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .rev .qtext b.n { margin-right: 4px; }
 mjx-container { max-width: 100%%; overflow-x: auto; overflow-y: hidden; }
 code { background: var(--input); padding: 1px 5px; border-radius: 4px; }
@@ -66,7 +66,7 @@ function setCard(i, h) { var e = document.getElementById('q' + i); if (!e) retur
 
 
 def page(colors, body):
-    css = CSS % {**{k: colors[k] for k in ("bg", "bg2", "text", "border", "card", "accent", "primary", "input")}, "font": colors.get("font", "Quicksand")}
+    css = CSS % {**{k: colors[k] for k in ("bg", "bg2", "text", "border", "card", "accent", "primary", "input")}, "font": colors.get("font", "Quicksand"), "onp": colors.get("on-primary", "#ffffff")}
     return (f'<!doctype html><html><head><meta charset="utf-8"><style>{webfont.css()}{css}</style>'
             + webchannel.script_tag() +
             f'<script>window.MathJax = {{tex: {{inlineMath: [["$","$"]], displayMath: [["$$","$$"]]}}, svg: {{fontCache: "global"}}}};</script>'

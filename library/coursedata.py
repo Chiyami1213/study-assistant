@@ -147,6 +147,20 @@ def _exam_items(course):
                   key=lambda e: (e["date"], e.get("time") or ""))
 
 
+def chapter_groups(items, lecture_of):
+    """[(chapter number or None, [items])]: the items in order, the parts of one chapter ("1.1", "1.2": `lecture_of(item)`) side by side in one group under the chapter's number; an item
+    that is not a part ("3", "4-5", none) is a group of its own (key None). A chapter with a single part is still a group (its box says which chapter it is)."""
+    out = []
+    for it in items:
+        m = re.fullmatch(r"\s*(\d+)\.\d+\s*", str(lecture_of(it) or ""))
+        key = int(m.group(1)) if m else None
+        if key is not None and out and out[-1][0] == key:
+            out[-1][1].append(it)
+        else:
+            out.append((key, [it]))
+    return out
+
+
 def _syllabus_data(course):
     """The syllabus data of the course, or of the chosen part of a merged course (none while all parts are shown: each part has its own grading)."""
     if course.get("parts") and not course.get("part"):

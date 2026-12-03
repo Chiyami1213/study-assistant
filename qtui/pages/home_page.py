@@ -221,13 +221,18 @@ class HomePage(QWidget):
         cols.setSpacing(30)
         left, right = QVBoxLayout(), QVBoxLayout()
         left.setSpacing(2)
-        left.addWidget(self._h("Progress"))
+        left.addWidget(self._h("Homework Progress"))
         for c, done, total in hd.progress(courses, homework):
-            text = f"{c['code']}: {c['name']} · {done}/{total} homework" if total else f"{c['code']}: {c['name']} · no homework yet"
-            lab = QLabel(text)
-            lab.setStyleSheet("font-size: 14px; font-weight: 600;")
+            lab = QWidget()                                                    # the course at the left, its homework count at the right
             lab.setCursor(Qt.PointingHandCursor)
             lab.mousePressEvent = lambda e, cid=c["id"]: self.course_requested.emit(cid)
+            line = QHBoxLayout(lab)
+            line.setContentsMargins(0, 0, 0, 0)
+            for text, align in ((f"{c['code']}: {c['name']}", Qt.AlignLeft), (f"{done}/{total} homework" if total else "no homework yet", Qt.AlignRight)):
+                part = QLabel(text)
+                part.setStyleSheet("font-size: 14px; font-weight: 600;")
+                part.setAlignment(align | Qt.AlignVCenter)
+                line.addWidget(part, 1 if align == Qt.AlignLeft else 0)
             bar = QProgressBar()
             bar.setRange(0, 100)
             bar.setValue(round(100 * done / total) if total else 0)
@@ -248,12 +253,14 @@ class HomePage(QWidget):
             bl.setContentsMargins(0, 0, 0, 0)
             bl.setSpacing(0)
             shown = items[:hd.SHOWN]
+            self._cols = ([], [])                                              # the course chips and the kind pills of the rows, made one width so the dates line up
             for n, (day, time, title, kind, c, covers, item_id) in enumerate(shown):
                 bl.addWidget(self._item(day, time, title, kind, c, covers, item_id, today))
                 if n < len(shown) - 1:
                     line = QFrame()
                     line.setObjectName("rowline")
                     bl.addWidget(line)
+            self._line_up()
             right.addWidget(box)
             if len(items) > hd.SHOWN:
                 more = QLabel(f"{len(items) - hd.SHOWN} more in the Calendar and on each course page.")
@@ -278,16 +285,13 @@ class HomePage(QWidget):
         name.mousePressEvent = lambda e, cid=course["id"]: self.course_requested.emit(cid)
         col.addWidget(name)
         meta = QHBoxLayout()
+        meta.setSpacing(8)
         color = crud.course_color(course)
         chip = QLabel(crud.show_code(course["code"]) or course["name"])
         chip.setStyleSheet(f"background: {color}; color: #ffffff; border-radius: 10px; padding: 0 10px; font-size: 12px; font-weight: 700;")
         chip.setFixedHeight(20)
         meta.addWidget(chip)
-        if kind != "Homework":
-            k = QLabel(kind)
-            k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 10px; padding: 0 9px; font-size: 12px;")
-            k.setFixedHeight(20)
-            meta.addWidget(k)
+        self._pill_column(meta, chip, kind)
         when = QLabel(hd._when(day, time))
         when.setObjectName("muted")
         meta.addWidget(when)
@@ -311,6 +315,31 @@ class HomePage(QWidget):
         h.addWidget(check)
         return frame
 
+    def _pill_column(self, meta, chip, kind):
+        """The kind pill after the course chip (an empty place for homework); both are kept so `_line_up` can give each column one width."""
+        if kind != "Homework":
+            k = QLabel(kind)
+            k.setAlignment(Qt.AlignCenter)
+            k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 10px; padding: 0 9px; font-size: 12px;")
+            k.setFixedHeight(20)
+        else:
+            k = QWidget()
+        meta.addWidget(k)
+        chip.setAlignment(Qt.AlignCenter)
+        cols = getattr(self, "_cols", None)
+        if cols is not None:
+            cols[0].append(chip)
+            cols[1].append(k)
+
+    def _line_up(self):
+        """The course chips one width and the kind pills one width, so the dates of the rows start in one column."""
+        for col in getattr(self, "_cols", ()):
+            width = max((w.sizeHint().width() for w in col if isinstance(w, QLabel)), default=0)
+            for w in col:
+                w.setFixedWidth(width)
+                w.setVisible(width > 0)
+        self._cols = None
+
     def _completed(self, lay, courses, homework, today):
         rows = hd.completed_items(courses, homework, today)
         if not rows:
@@ -327,12 +356,14 @@ class HomePage(QWidget):
         bl = QVBoxLayout(box)
         bl.setContentsMargins(0, 0, 0, 0)
         bl.setSpacing(0)
+        self._cols = ([], [])
         for n, (day, title, kind, c, item_id) in enumerate(rows):
             bl.addWidget(self._done_item(day, title, kind, c, item_id))
             if n < len(rows) - 1:
                 line = QFrame()
                 line.setObjectName("rowline")
                 bl.addWidget(line)
+        self._line_up()
         lay.addWidget(box)
         box.setVisible(self.open_completed)                                   # built always, so it can slide open and shut
         self.done_box = box
@@ -345,15 +376,12 @@ class HomePage(QWidget):
         col.setSpacing(2)
         col.addWidget(QLabel(f"<b>{title}</b>"))
         meta = QHBoxLayout()
+        meta.setSpacing(8)
         chip = QLabel(crud.show_code(course["code"]) or course["name"])
         chip.setStyleSheet(f"background: {crud.course_color(course)}; color: #ffffff; border-radius: 10px; padding: 0 10px; font-size: 12px; font-weight: 700;")
         chip.setFixedHeight(20)
         meta.addWidget(chip)
-        if kind != "Homework":
-            k = QLabel(kind)
-            k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 10px; padding: 0 9px; font-size: 12px;")
-            k.setFixedHeight(20)
-            meta.addWidget(k)
+        self._pill_column(meta, chip, kind)
         when = QLabel(hd._when(day, ""))
         when.setObjectName("muted")
         meta.addWidget(when)

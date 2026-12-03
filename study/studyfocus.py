@@ -18,7 +18,7 @@ SHOWN = 3                                        # at most this many things name
 
 _ROMAN = {"i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10, "xi": 11, "xii": 12, "xiii": 13, "xiv": 14, "xv": 15, "xvi": 16, "xvii": 17, "xviii": 18,
           "xix": 19, "xx": 20}
-_NUM = r"(?:\d+|[ivxIVX]+)"
+_NUM = r"(?:\d+(?:\.\d+)?|[ivxIVX]+)"                     # "Ch 1.1" is part 1 of chapter 1
 _LIST = rf"{_NUM}(?:\s*(?:-|–|—|to|through|,|and|&)\s*{_NUM})*"
 _CHAPTERS = re.compile(rf"\b(?:ch(?:apter)?s?|lec(?:ture)?s?|units?|modules?|weeks?)\.?\s*({_LIST})", re.I)
 _HOMEWORK = re.compile(rf"\b(?:hw|homeworks?|problem\s+sets?|ps|assignments?)\s*#?\s*(\d+(?:\s*(?:-|–|—|to|through|,|and|&)\s*\d+)*)", re.I)
@@ -27,6 +27,8 @@ _CUMULATIVE = re.compile(r"cumulative|comprehensive|everything|entire|whole|all 
 
 def _number(text):
     text = text.strip().lower()
+    if re.fullmatch(r"\d+\.\d+", text):
+        return int(text.split(".")[0])
     return int(text) if text.isdigit() else _ROMAN.get(text)
 
 
@@ -57,6 +59,27 @@ def scope(covers):
     return chapters, homework
 
 
+def scope_parts(covers):
+    """The chapter parts an exam names one by one ("Ch 1.1, 1.3" -> {"1.1", "1.3"}): of such a chapter only these parts are covered, not all of it."""
+    text = (covers or "").strip()
+    if not text or _CUMULATIVE.search(text):
+        return set()
+    return {f"{int(a)}.{int(b)}" for m in _CHAPTERS.finditer(text) for a, b in re.findall(r"(\d+)\.(\d+)", m.group(1))}
+
+
+def in_scope(lecture, wanted, parts=()):
+    """Whether a note (its lecture value) is covered: one of its numbers is wanted (None = everything), and a chapter named part by part only by its own part."""
+    if wanted is None:
+        return True
+    nums = _lecture_numbers(lecture)
+    if not nums & wanted:
+        return False
+    m = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", str(lecture or ""))
+    if m and any(p.split(".")[0] == m.group(1) for p in parts):
+        return f"{int(m.group(1))}.{int(m.group(2))}" in parts
+    return True
+
+
 def _lecture_numbers(lecture):
     """{3} for "3", {4, 5} for "4-5", {1} for "1.2" (part 2 of chapter 1: a dot is a part, not a range)."""
     if re.fullmatch(r"\s*\d+\.\d+\s*", str(lecture or "")):
@@ -74,13 +97,12 @@ def _weight(pct, new=2):
     return 3 if pct < FAIL else 2 if pct < STRONG else 1
 
 
-def chapter_items(chapters, wanted=None):
+def chapter_items(chapters, wanted=None, parts=()):
     """[(label, percent or None, weight)] for the chapters (notes) of a course. `chapters`: [{"lecture": "4-5", "title", "pct": unaided percent of its last quiz or None}];
-    `wanted`: the chapter numbers an exam covers (None = all)."""
+    `wanted`: the chapter numbers an exam covers (None = all); `parts`: the chapter parts it names one by one (`scope_parts`)."""
     out = []
     for c in chapters:
-        nums = _lecture_numbers(c.get("lecture"))
-        if wanted is not None and not (nums & wanted):
+        if not in_scope(c.get("lecture"), wanted, parts):
             continue
         label = f"{c.get('word') or 'Lec'} {c['lecture']}" if str(c.get("lecture") or "").strip() else (c.get("title") or "Notes")
         out.append((label, c.get("pct"), _weight(c.get("pct"))))
@@ -225,10 +247,12 @@ def focus_map(tasks, sessions, events, local_day):
             material[(t.course_id, part)] = course_material(t.course_id, part)
         chapters, homework = material[(t.course_id, part)]
         wanted_ch = wanted_hw = None
+        parts = set()
         if t.category == "Exam":
             ev = quizeffort.exam_event(t, events, local_day(t))
             wanted_ch, wanted_hw = scope(ev.get("covers") if ev else None)
-        ch = chapter_items(chapters, wanted_ch) if not (wanted_ch is not None and not wanted_ch) else []      # an exam that names only homework: only that homework
+            parts = scope_parts(ev.get("covers") if ev else None)
+        ch = chapter_items(chapters, wanted_ch, parts) if not (wanted_ch is not None and not wanted_ch) else []      # an exam that names only homework: only that homework
         hw = homework_items(homework, wanted_hw) if not (wanted_hw is not None and not wanted_hw) else []
         mine.sort(key=lambda s: s.start)
         for s, line in zip(mine, session_focus(t.category, len(mine), ch, hw)):

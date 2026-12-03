@@ -1,7 +1,7 @@
 """Settings (native): a bar of section links at the top, then Appearance, Eye Rest, Quizzes and Home here and the sections after them (Study Planner, Backup, Keyboard Shortcuts, Help,
 Report an Issue, Danger Zone, About) in `settings_more.MoreSettings`. The look follows the classic page: big Appearance cards, a strip of colors for each theme, the same captions."""
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
 from core import settings
 from qtui.flow import FlowLayout
@@ -105,18 +105,21 @@ class SettingsPage(QScrollArea):
         root.addWidget(seg)
         color_label = QLabel("<b>Color Theme</b>")
         root.addWidget(color_label)
-        cards = QHBoxLayout()
-        cards.setSpacing(12)
+        cards = QGridLayout()                                            # five themes a row
+        cards.setHorizontalSpacing(12)
+        cards.setVerticalSpacing(14)
         mode = self.colors.get("mode", "dark")
         current = settings.get_color_theme()
-        for key, (name, *_rest) in settings.COLOR_THEMES.items():
+        for i, (key, (name, *_rest)) in enumerate(settings.COLOR_THEMES.items()):
             c = settings.theme_colors(key, mode)
             tiles = [c["bg"], c["active"], c["accent"], c["primary"] if key != "graphite" else "#ff9a3c"]      # the page, a chosen item, the accent, the buttons (Graphite: an orange)
             card = ThemeCard(key, name, tiles, key == current)
             card.clicked.connect(self._set_theme)
-            cards.addWidget(card, 1)
+            cards.addWidget(card, i // 5, i % 5)
+        for col in range(5):
+            cards.setColumnStretch(col, 1)
         root.addLayout(cards)
-        root.addWidget(self._label("Graphite is the original look. The theme changes the colors of the surfaces and of the buttons you press; Light, Dark or the device's setting stay as chosen above."))
+        root.addWidget(self._label("Graphite is the original look. The last three are high contrast, each in two complementary colors. The theme changes the colors of the surfaces and of the buttons you press; Light, Dark or the device's setting stay as chosen above."))
 
         root.addWidget(QLabel("<b>Font Style</b>"))
         fonts = QHBoxLayout()
