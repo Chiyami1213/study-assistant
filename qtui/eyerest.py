@@ -3,6 +3,7 @@
 import time
 
 INTERVAL = 20 * 60          # seconds of studying between two reminders
+DONE_CLOSE_MS = 3000        # the "your eyes are rested" card closes by itself after this long (a rest and a required rest)
 
 
 class EyeRest:
@@ -222,7 +223,7 @@ class EyeRestController(QObject):
             self.overlay.text.setText("Nice work. Your eyes are rested.")
             self.overlay.count.setText("Done"); self.overlay.bar.setValue(100)
             self.overlay.no.setText("Back to Studying")
-            QTimer.singleShot(15000, lambda: (self.overlay.hide(), setattr(self, "mode", None)) if self.mode == "done" else None)
+            QTimer.singleShot(DONE_CLOSE_MS, lambda: (self.overlay.hide(), setattr(self, "mode", None)) if self.mode == "done" else None)
 
     def _update_force(self):
         total = self.logic.cfg["required_minutes"] * 60
@@ -233,6 +234,7 @@ class EyeRestController(QObject):
             self.overlay.go.setEnabled(True)
             self.overlay.text.setText("Nice work. Your eyes are rested.")
             self._beep()
+            QTimer.singleShot(DONE_CLOSE_MS, lambda: self._resume() if self.mode == "force" else None)
 
     def tick(self):
         self.logic.cfg = self.settings_fn()

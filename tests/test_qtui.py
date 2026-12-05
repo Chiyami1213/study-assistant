@@ -694,3 +694,31 @@ def test_a_drop_down_box_with_a_fixed_width_is_widened_to_its_longest_item(qapp)
     free.addItem("a long title that may shrink with the window")
     combomenu.fit_text(free)
     assert free.maximumWidth() >= 16777215                          # a box of long titles with no maximum is left alone
+
+
+def test_the_rested_card_closes_by_itself_after_three_seconds(qapp, monkeypatch):
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QWidget
+    from qtui import eyerest
+    monkeypatch.setattr(eyerest, "DONE_CLOSE_MS", 300)
+    win = QWidget(); win.resize(800, 600); win.show()
+    ctrl = eyerest.EyeRestController(win, lambda: {**CFG, "sound": False})
+    ctrl.timer.stop()
+    clock = Clock()
+    ctrl.logic.clock = clock
+
+    def wait(ms):
+        loop = QEventLoop(); QTimer.singleShot(ms, loop.quit); loop.exec()
+    ctrl.start_rest()
+    clock.t += CFG["rest_seconds"] + 1
+    ctrl._update_rest()
+    assert ctrl.mode == "done" and ctrl.overlay.isVisible()
+    wait(500)
+    assert not ctrl.overlay.isVisible() and ctrl.mode is None
+    ctrl.force()                                                           # a required rest: back to studying by itself when it is over
+    clock.t += CFG["required_minutes"] * 60 + 1
+    ctrl._update_force()
+    assert ctrl.overlay.go.isEnabled()
+    wait(500)
+    assert not ctrl.overlay.isVisible() and ctrl.mode is None
+    win.close()
