@@ -535,11 +535,12 @@ class LibraryPage(QWidget):
         t = self.s["tile"]
         return t if self.s["sort"] == "Course" and isinstance(t, int) and t else None
 
-    def _confirm(self, candidates, remember, heading):
-        if not candidates:
-            QMessageBox.information(self.window(), heading, "No files were found.")
-            return
-        dlg = ImportDialog(candidates, self.window(), heading)
+    def _confirm(self, candidates, remember, heading, dlg=None):
+        if dlg is None:
+            if not candidates:
+                QMessageBox.information(self.window(), heading, "No files were found.")
+                return
+            dlg = ImportDialog(candidates, self.window(), heading)
         if not dlg.exec():
             return
         chosen = dlg.chosen()
@@ -563,27 +564,13 @@ class LibraryPage(QWidget):
         names, _ = QFileDialog.getOpenFileNames(self.window(), "Add Files", str(Path.home()), "PDF, HTML and ZIP files (*.pdf *.html *.htm *.zip)")
         if not names:
             return
-        entries, candidates = [], []
-        for n in names:
-            p = Path(n)
-            if p.suffix.lower() == ".zip":
-                candidates += LI.zip_candidates(p.read_bytes(), self._default_course())
-            else:
-                st = p.stat()
-                entries.append((p.name, p.name, st.st_size, st.st_mtime, (lambda p=p: p.read_bytes())))
-        if entries:
-            candidates += LI.classify(entries, {}, self._default_course())
-        self._confirm(sorted(candidates, key=LI.priority), False, "Add Files")
+        from qtui.library_dialogs import file_candidates
+        self._confirm(file_candidates(names, self._default_course()), False, "Add Files")
 
     def update_from_folder(self):
-        folder = QFileDialog.getExistingDirectory(self.window(), "Update From Folder", str(Path.home()))
-        if folder:
-            QApplication.setOverrideCursor(Qt.WaitCursor)
-            try:
-                candidates = LI.folder_candidates(folder, self._default_course())
-            finally:
-                QApplication.restoreOverrideCursor()
-            self._confirm(candidates, True, "Update From Folder")
+        """The Library's folder (remembered) read at once: new and changed files, or Replace All; Add Files in the same window (qtui/library_dialogs.UpdateFilesDialog)."""
+        from qtui.library_dialogs import UpdateFilesDialog
+        self._confirm(None, True, "Update From Folder", UpdateFilesDialog(self._default_course(), self.window(), "Update From Folder"))
 
     def tidy_up(self):
         from qtui.library_tools import TidyDialog

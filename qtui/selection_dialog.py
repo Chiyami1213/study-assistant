@@ -21,7 +21,12 @@ class SelectionDialog(QDialog):
         root.addWidget(note)
         row = QHBoxLayout()
         row.setSpacing(14)
-        self.courses = self._column("Courses", [(c["id"], f"{c['label']}  ({c['books']} files)") for c in catalog["courses"]], "a file is chosen when its course and its type are both ticked", row)
+        files = lambda n: f"{n} file{'' if n == 1 else 's'}"
+        groups = None
+        if any(c.get("active") for c in catalog["courses"]) and not all(c.get("active") for c in catalog["courses"]):
+            groups = {catalog["courses"][0]["id"]: "Active This Semester",                         # the catalog lists the active courses first
+                      next(c["id"] for c in catalog["courses"] if not c.get("active")): "Other Courses"}
+        self.courses = self._column("Courses", [(c["id"], f"{c['label']}  ({files(c['books'])})") for c in catalog["courses"]], "a file is chosen when its course and its type are both ticked", row, groups)
         self.kinds = self._column("Document Types", [(k["kind"], f"{k['kind']}  ({k['count']})") for k in catalog["kinds"]], "the type a file has in the library", row)
         root.addLayout(row, 1)
         self.summary = QLabel("")
@@ -41,7 +46,7 @@ class SelectionDialog(QDialog):
         root.addLayout(buttons)
         self._changed()
 
-    def _column(self, name, items, tip, row):
+    def _column(self, name, items, tip, row, groups=None):
         box = QGroupBox(name)
         box.setToolTip(tip)
         lay = QVBoxLayout(box)
@@ -61,6 +66,10 @@ class SelectionDialog(QDialog):
         inner.setSpacing(6)
         boxes = []
         for key, text in items:
+            if groups and key in groups:
+                head = QLabel(f"<b>{groups[key]}</b>")
+                head.setContentsMargins(0, 6 if inner.count() else 0, 0, 0)
+                inner.addWidget(head)
             cb = QCheckBox(text)
             cb.setChecked(True)
             cb.toggled.connect(self._changed)

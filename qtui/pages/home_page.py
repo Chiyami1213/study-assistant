@@ -3,7 +3,7 @@ done, in the Task List too) and what was completed lately. The checklist starts 
 from datetime import date
 
 from PySide6.QtCore import QTimer, Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QSizePolicy, QLabel, QMessageBox, QProgressBar, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 from core import crud, settings
 from library import homedata as hd
@@ -178,6 +178,9 @@ class HomePage(QWidget):
         _clear(self.lay)
         today = date.today()
         self._checklist()
+        top = QHBoxLayout()                                                    # the term tiles and the exam countdown at the left, Course Status at the right (the same 4 : 5 as the columns below)
+        top.setSpacing(30)
+        tl, tr = QVBoxLayout(), QVBoxLayout()
         if settings.semester_set():
             row = QHBoxLayout()
             for big, small in hd._term_stats(today):
@@ -194,11 +197,11 @@ class HomePage(QWidget):
                 bl.addWidget(s)
                 row.addWidget(box)
             row.addStretch(1)
-            self.lay.addLayout(row)
+            tl.addLayout(row)
         courses = crud.list_courses(active_only=True)
         exams = hd.exam_countdowns(courses, today) if courses else []
         if exams:                                                              # a tile for each exam that is near (Settings > Home: how near), in the course's color
-            self.lay.addWidget(self._h("Exam Countdown"))
+            tl.addWidget(self._h("Exam Countdown"))
             holder = QWidget()
             holder.setObjectName("page")
             row = FlowLayout(holder, 12, 12)                                   # a new line when the tiles do not fit
@@ -220,7 +223,14 @@ class HomePage(QWidget):
                     s.setStyleSheet("font-size: 12px; font-weight: 600; background: transparent; color: rgba(255, 255, 255, 0.88);")
                     bl.addWidget(s)
                 row.addWidget(box)
-            self.lay.addWidget(holder)
+            tl.addWidget(holder)
+        if courses:
+            self._course_status(tr, courses)
+        tl.addStretch(1)
+        tr.addStretch(1)
+        top.addLayout(tl, 4)
+        top.addLayout(tr, 5)
+        self.lay.addLayout(top)
         if not courses:
             hint = QLabel("Add a course under Courses to get started. Set the term dates in the Calendar (Edit Schedule) to see the week and the days left in the term.")
             hint.setWordWrap(True)
@@ -254,25 +264,64 @@ class HomePage(QWidget):
             bl.setContentsMargins(0, 0, 0, 0)
             bl.setSpacing(0)
             shown = items[:hd.SHOWN]
-            self._cols = ([], [])                                              # the course chips and the kind pills of the rows, made one width so the dates line up
+            self._cols = ([], [])                                              # the chip and label cells of Upcoming Work and Completed: one width a column (`_line_up`)
             for n, (day, time, title, kind, c, covers, item_id) in enumerate(shown):
                 bl.addWidget(self._item(day, time, title, kind, c, covers, item_id, today))
                 if n < len(shown) - 1:
                     line = QFrame()
                     line.setObjectName("rowline")
                     bl.addWidget(line)
-            self._line_up()
             right.addWidget(box)
             if len(items) > hd.SHOWN:
                 more = QLabel(f"{len(items) - hd.SHOWN} more in the Calendar and on each course page.")
                 more.setObjectName("muted")
                 right.addWidget(more)
+        if getattr(self, "_cols", None) is None:
+            self._cols = ([], [])
         self._completed(right, courses, homework, today)
+        self._line_up()
         right.addStretch(1)
         cols.addLayout(left, 4)
         cols.addLayout(right, 5)
         self.lay.addLayout(cols)
         self.lay.addStretch(1)
+
+    def _course_status(self, lay, courses):
+        """Course Status: the grade so far of each course (the letter in a pill, green for an A, yellow for a B, red for a C and below, in the theme's meaning colors) and its percent."""
+        rows = hd.course_grades(courses)
+        lay.addWidget(self._h("Course Status"))
+        if not rows:
+            none = QLabel("No grades yet. A course shows here once its syllabus grading is added and something is graded.")
+            none.setObjectName("muted")
+            none.setWordWrap(True)
+            lay.addWidget(none)
+            return
+        from qtui import theme
+        for c, pct, letter, meaning, share in rows:
+            row = QWidget()
+            row.setCursor(Qt.PointingHandCursor)
+            row.mousePressEvent = lambda e, cid=c["id"]: self.course_requested.emit(cid)
+            row.setToolTip(f"grade so far from the graded work ({share * 100:.0f}% of the course graded), weighted as the syllabus says".lower())
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            name = QLabel(f"{c['code']}: {c['name']}")
+            name.setStyleSheet("font-size: 14px; font-weight: 600;")
+            line.addWidget(name, 1)
+            color = theme.status(meaning)
+            pill = QLabel(letter)
+            pill.setAlignment(Qt.AlignCenter)
+            pill.setStyleSheet(f"background: {color}; color: {theme.text_on(color)}; border-radius: 10px; padding: 0 10px; font-size: 13px; font-weight: 700;")
+            pill.setFixedHeight(22)
+            pill.setMinimumWidth(40)
+            pill.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            line.addWidget(pill)
+            percent = QLabel(f"{pct:.1f}%")
+            percent.setStyleSheet(f"font-size: 14px; font-weight: 600; color: {color};")
+            percent.setMinimumWidth(56)
+            percent.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            line.addWidget(percent)
+            lay.addWidget(row)
+            lay.addSpacing(10)
 
     def _progress_row(self, lay, left_text, right_text, pct, cid, tip=""):
         """A line of Exam Preparation or Homework Progress: the name at the left, the count at the right, a bar under them in the color of its percent (`homedata.progress_color`, the same in every color theme). A click opens the course."""
@@ -340,28 +389,38 @@ class HomePage(QWidget):
         return frame
 
     def _pill_column(self, meta, chip, kind):
-        """The kind pill after the course chip (an empty place for homework); both are kept so `_line_up` can give each column one width."""
-        if kind != "Homework":
-            k = QLabel(kind)
-            k.setAlignment(Qt.AlignCenter)
-            k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 10px; padding: 0 9px; font-size: 12px;")
-            k.setFixedHeight(20)
-        else:
-            k = QWidget()
-        meta.addWidget(k)
+        """The course chip and the grey kind label (Homework, Exam, Project ...) of a row, each in a cell of its column: the chip and the label are as wide as their own text and sit at
+        the left of the cell, and `_line_up` makes every cell of a column as wide as the widest, so the labels and the dates of all rows (Upcoming Work and Completed) start in one line."""
+        k = QLabel(kind)
+        k.setAlignment(Qt.AlignCenter)
+        k.setStyleSheet("border: 1px solid rgba(128,128,128,0.5); border-radius: 10px; padding: 0 9px; font-size: 12px;")
+        k.setFixedHeight(20)
         chip.setAlignment(Qt.AlignCenter)
+        meta.removeWidget(chip)
+        cells = []
+        for w in (chip, k):
+            w.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)              # never squeezed below its text
+            cell = QWidget()
+            cl = QHBoxLayout(cell)
+            cl.setContentsMargins(0, 0, 0, 0)
+            cl.addWidget(w)
+            cl.addStretch(1)
+            meta.insertWidget(len(cells), cell)
+            cells.append((cell, w))
         cols = getattr(self, "_cols", None)
         if cols is not None:
-            cols[0].append(chip)
-            cols[1].append(k)
+            cols[0].append(cells[0])
+            cols[1].append(cells[1])
 
     def _line_up(self):
-        """The course chips one width and the kind pills one width, so the dates of the rows start in one column."""
-        for col in getattr(self, "_cols", ()):
-            width = max((w.sizeHint().width() for w in col if isinstance(w, QLabel)), default=0)
-            for w in col:
-                w.setFixedWidth(width)
-                w.setVisible(width > 0)
+        """Every cell of a column as wide as the widest chip or label in it (measured with its style applied: font size and padding)."""
+        for col in getattr(self, "_cols", None) or ():
+            width = 0
+            for _cell, w in col:
+                w.ensurePolished()
+                width = max(width, w.sizeHint().width())
+            for cell, _w in col:
+                cell.setFixedWidth(width)
         self._cols = None
 
     def _completed(self, lay, courses, homework, today):
@@ -380,14 +439,12 @@ class HomePage(QWidget):
         bl = QVBoxLayout(box)
         bl.setContentsMargins(0, 0, 0, 0)
         bl.setSpacing(0)
-        self._cols = ([], [])
         for n, (day, title, kind, c, item_id) in enumerate(rows):
             bl.addWidget(self._done_item(day, title, kind, c, item_id))
             if n < len(rows) - 1:
                 line = QFrame()
                 line.setObjectName("rowline")
                 bl.addWidget(line)
-        self._line_up()
         lay.addWidget(box)
         box.setVisible(self.open_completed)                                   # built always, so it can slide open and shut
         self.done_box = box

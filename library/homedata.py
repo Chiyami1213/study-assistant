@@ -186,6 +186,30 @@ def completed_items(courses, homework, today=None):
     return sorted(rows, key=lambda r: (r[0], r[1]))
 
 
+def grade_meaning(letter):
+    """The meaning color of a letter grade on Home: A good (green), B warn (yellow), C and below bad (red)."""
+    text = (letter or "").strip().upper()
+    first = "" if text.startswith("BELOW") else text[:1]                      # "Below C" (under the syllabus scale) is not a B
+    return "good" if first == "A" else "warn" if first == "B" else "bad"
+
+
+def course_grades(courses):
+    """[(course, percent, letter, meaning, share graded)] for Course Status on Home: the grade so far of each course whose syllabus gives the grading and that has a grade (the same
+    `syllabus.standing` and `syllabus.letter` as the course's Overview); the others are left out."""
+    from library import coursedata as cd, syllabus
+    out = []
+    for c in courses:
+        data = cd._syllabus_data(c)
+        if not data:
+            continue
+        est = syllabus.standing(data, cd._homework_items(c), cd._exam_items(c))
+        if not est:
+            continue
+        letter = syllabus.letter(est[0], data)[0]
+        out.append((c, est[0], letter, grade_meaning(letter), est[1]))
+    return out
+
+
 def progress(courses, homework):
     """[(course, homework done, homework total)] for the Progress list."""
     return [(c, sum(x["status"] == "verified" for x in homework[c["id"]]), len(homework[c["id"]])) for c in courses]

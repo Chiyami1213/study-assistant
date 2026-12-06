@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
                                QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
-from core import crud
+from core import crud, settings
 from core.database import data_path
 from library import browse, covers, syllabus
 from library import importer as LI
@@ -117,7 +117,9 @@ class ImportDialog(QDialog):
         self.resize(1180, 640)
         self.courses = _courses()
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel(f"{len(candidates)} file{'s' if len(candidates) != 1 else ''} found. Untick the ones you do not want; change the type, title, lecture or course where the guess is wrong."))
+        self.caption = QLabel(f"{len(candidates)} file{'s' if len(candidates) != 1 else ''} found. Untick the ones you do not want; change the type, title, lecture or course where the guess is wrong.")
+        self.caption.setWordWrap(True)
+        lay.addWidget(self.caption)
         bar = QHBoxLayout()
         for text, which, tip in (("Select All", "all", "ticks every file in the list"), ("Deselect All", "none", "unticks every file in the list"),
                                  ("Changed Only", "changed", "ticks only the files that changed since they were imported"),
@@ -137,6 +139,7 @@ class ImportDialog(QDialog):
         self.table.setHorizontalHeaderLabels(self.COLS)
         self.table.verticalHeader().hide()
         self.table.setSelectionMode(QTableWidget.NoSelection)
+        self.table.setTextElideMode(Qt.ElideLeft)                          # a long path keeps its end: the file name
         head = self.table.horizontalHeader()
         head.setSectionResizeMode(QHeaderView.Interactive)
         for i, w in enumerate((60, 90, 280, 150, 240, 110, 150, 110)):
@@ -160,6 +163,8 @@ class ImportDialog(QDialog):
             self.table.setCellWidget(r, 0, box)
             for col, text in ((1, c.status), (2, c.key if len(c.key) < 90 else "..." + c.key[-87:])):
                 it = QTableWidgetItem(text)
+                if col == 2:
+                    it.setToolTip(c.key)
                 it.setFlags(Qt.ItemIsEnabled)
                 self.table.setItem(r, col, it)
             kind = QComboBox()
@@ -296,3 +301,126 @@ class RemoveDialog(QDialog):
                 remove_book(b)
                 self.removed += 1
         self.accept()
+
+
+def file_candidates(names, course_id=None):
+    """Candidates of files chosen one by one (pdf, html) and of zips (every file inside): the single and the bulk import of Add Files and Update Files."""
+    from pathlib import Path
+    entries, out = [], []
+    for n in names:
+        p = Path(n)
+        if p.suffix.lower() == ".zip":
+            out += LI.zip_candidates(p.read_bytes(), course_id)
+        else:
+            st = p.stat()
+            entries.append((p.name, p.name, st.st_size, st.st_mtime, (lambda p=p: p.read_bytes())))
+    if entries:
+        out += LI.classify(entries, {}, course_id)
+    return sorted(out, key=LI.priority)
+
+
+class UpdateFilesDialog(ImportDialog):
+    """Update Files (a course page) and Update From Folder (the Library): the folder the files are kept in is remembered (for each course, else the Library's general folder) and read
+    when the window opens. It says how many files are new, changed or already in the Library; New and Changed Only (the usual) or Replace All; Add Files brings single files or zips too.
+    `chosen()` is what to import (`LI.import_all`); the files of the folder that are in the Library already are remembered on Import, so a later change is noticed."""
+    MODES = (("fresh", "New and Changed Only", "ticks only the files that are new or changed since they were imported; a changed file replaces its stored copy"),
+             ("everything", "Replace All", "ticks every file of the folder: new ones are added and every file the library has already is replaced"))
+
+    def __init__(self, course_id=None, parent=None, heading="Update Files"):
+        super().__init__([], parent, heading)
+        from PySide6.QtWidgets import QFileDialog
+        from qtui.widgets import Segmented
+        self._file_dialog = QFileDialog
+        self.course_id = course_id
+        self.extra = []                                                   # files added one by one (Add Files)
+        lay = self.layout()
+        top = QHBoxLayout()
+        top.addWidget(QLabel(f"<b>Folder for {'This Course' if course_id else 'the Library'}</b>"))
+        self.path = QLineEdit(settings.get_import_folder(course_id))
+        self.path.setPlaceholderText("the folder your pdf and html files are kept in (only read, never changed)")
+        self.path.setToolTip("the folder is remembered" + (" for this course; with none of its own, the library's folder is used" if course_id else ""))
+        self.path.editingFinished.connect(self._typed)
+        top.addWidget(self.path, 1)
+        for text, fn, tip in (("Choose Folder", self._choose, "pick the folder your files are kept in"), ("Read Folder Again", self.scan, "reads the folder again, for files you added just now"),
+                              ("Add Files", self._add_files, "add one file, several files or zips (every file inside) to the list")):
+            b = QPushButton(text)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _=False, f=fn: f())
+            top.addWidget(b)
+        lay.insertLayout(0, top)
+        mode = QHBoxLayout()
+        mode.addWidget(QLabel("Update"))
+        self.mode = Segmented([(k, t) for k, t, _tip in self.MODES], "fresh")
+        self.mode.setToolTip("; ".join(f"{t.lower()}: {tip}" for _k, t, tip in self.MODES))
+        self.mode.changed.connect(self._mode)
+        mode.addWidget(self.mode)
+        mode.addStretch(1)
+        lay.insertLayout(1, mode)
+        self.folder_cands, self.mode_key = [], "fresh"
+        self.scan()
+
+    def _typed(self):
+        from pathlib import Path
+        text = self.path.text().strip()
+        if text and Path(text).is_dir() and text != settings.get_import_folder(self.course_id):
+            settings.set_import_folder(text, self.course_id)
+            self.scan()
+
+    def _choose(self):
+        picked = self._file_dialog.getExistingDirectory(self, "Choose the Folder Your Files Are Kept In", self.path.text().strip() or "")
+        if picked:
+            settings.set_import_folder(picked, self.course_id)
+            self.path.setText(picked)
+            self.scan()
+
+    def _add_files(self):
+        names, _ = self._file_dialog.getOpenFileNames(self, "Add Files", self.path.text().strip() or "", "PDF, HTML and ZIP files (*.pdf *.html *.htm *.zip)")
+        if names:
+            self._read()
+            self.extra += file_candidates(names, self.course_id)
+            self._show()
+
+    def scan(self):
+        """Read the folder (again): the new, the changed and the files already in the Library."""
+        from pathlib import Path
+        from PySide6.QtWidgets import QApplication
+        self._read()
+        folder = self.path.text().strip()
+        self.folder_cands, self.note = [], ""
+        if not folder:
+            self.note = "Choose the folder your files are kept in (it is only read, never changed), or Add Files."
+        elif not Path(folder).is_dir():
+            self.note = "That folder cannot be found. Choose it again."
+        else:
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                self.folder_cands = LI.folder_candidates(folder, self.course_id)
+            finally:
+                QApplication.restoreOverrideCursor()
+        self._show()
+
+    def _show(self):
+        self.candidates = self.folder_cands + self.extra
+        LI.select(self.candidates, self.mode_key)
+        c = self.folder_cands
+        count = (f"{len(c)} file{'s' if len(c) != 1 else ''} in the folder: {sum(x.status == 'New' for x in c)} new, {sum(x.status == 'Changed' for x in c)} changed since they were imported, "
+                 f"{sum(x.status == 'In Library' for x in c)} already in the Library." if c else self.note or "No pdf or html files in that folder.")
+        if self.extra:
+            count += f" {len(self.extra)} added with Add Files."
+        if c and not any(x.status != "In Library" for x in c) and not self.extra:
+            count += " The Library is up to date with this folder."
+        self.caption.setText(count)
+        self._fill()
+
+    def _mode(self, key):
+        self.mode_key = key
+        self._read()
+        LI.select(self.candidates, key)
+        self._fill()
+
+    def accept(self):
+        self._read()
+        for c in self.folder_cands:                                      # remember the files that were already there, so a later change is noticed
+            if c.status == "In Library" and c.book_id and not c.picked:
+                settings.remember_import_source(c.key, c.size, c.mtime, c.book_id)
+        super().accept()

@@ -584,18 +584,9 @@ class CoursesPage(QWidget):
                 self.open_course(self.course["id"])
 
     def update_files(self):
-        folder = QFileDialog.getExistingDirectory(self.window(), "Update Files", str(Path.home()))
-        if not folder:
-            return
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            candidates = LI.folder_candidates(folder, self.course["id"])
-        finally:
-            QApplication.restoreOverrideCursor()
-        if not candidates:
-            QMessageBox.information(self.window(), "Update Files", "No files were found.")
-            return
-        dlg = ImportDialog(candidates, self.window(), "Update Files")
+        """The course's folder (remembered; else the Library's) read at once: new and changed files, or Replace All, and Add Files for single files or zips (qtui/library_dialogs.UpdateFilesDialog)."""
+        from qtui.library_dialogs import UpdateFilesDialog
+        dlg = UpdateFilesDialog(self.course["id"], self.window(), "Update Files")
         if dlg.exec():
             chosen = dlg.chosen()
             if chosen:
@@ -686,7 +677,8 @@ class CoursesPage(QWidget):
             bar.setValue(st["ready"] or 0)
             bar.setTextVisible(False)
             bar.setFixedHeight(8)
-            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")
+            from library import homedata
+            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {homedata.progress_color(st['ready'] or 0, theme.scale())}; border-radius: 4px; }}")     # colored by its percent, as on Home
             bar.setToolTip("every study guide in the exam's scope counts: its last quiz score unaided, one not taken yet as 0")
             lay.addWidget(bar)
             first = examprep.weakest(st)
@@ -942,7 +934,8 @@ class CoursesPage(QWidget):
         pill.setAlignment(Qt.AlignCenter)
         from qtui import theme
         color = theme.status(LEVEL_MEANING.get(level, "none"))
-        bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; border-radius: 4px; }}")     # the bar in the color of its status (Strong green, Passed blue, Failed red)
+        from library import homedata
+        bar.setStyleSheet(f"QProgressBar::chunk {{ background: {homedata.progress_color(pct, theme.scale())}; border-radius: 4px; }}")     # colored by its percent, as on Home (the status pill keeps the status color)
         pill.setStyleSheet(f"border: 1px solid {color}; color: {color}; border-radius: 10px; padding: 1px 10px;")
         h.addWidget(pill)
 

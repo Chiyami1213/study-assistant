@@ -99,3 +99,20 @@ def test_the_native_home_page_draws_the_tiles():
     crud.add_event("Final Exam", (date.today() + timedelta(days=9)).isoformat(), a, "08:00")
     texts = [l.text() for l in HomePage().findChildren(QLabel)]
     assert "Exam Countdown" in texts and "9 Days" in texts and "AE 7 · Final Exam" in texts
+
+
+def test_course_status_shows_the_grade_so_far_with_its_letter_color(fresh_data):
+    from core import crud
+    from library import homedata as hd, syllabus
+    assert [hd.grade_meaning(x) for x in ("A", "A-", "B+", "B", "C", "D", "F", "Below C", "")] == ["good", "good", "warn", "warn", "bad", "bad", "bad", "bad", "bad"]
+    a = crud.add_course("AE 1", "Fluids", "Fall 2026", 0, "Active")
+    b = crud.add_course("AE 2", "Heat", "Fall 2026", 0, "Active")
+    c = crud.add_course("AE 3", "No Syllabus", "Fall 2026", 0, "Active")
+    for cid in (a, b):
+        syllabus.save(cid, {"rows": [{"item": "Homework", "percent": 40, "kind": "homework"}, {"item": "Final", "percent": 60, "kind": "final"}], "scale": []})
+    h = crud.add_homework(a, "HW 1", "2026-09-01", "", "")
+    crud.set_homework_grade(h, 19, 20)                                      # 95 %: an A
+    h = crud.add_homework(b, "HW 1", "2026-09-01", "", "")
+    crud.set_homework_grade(h, 17, 20)                                      # 85 %: a B
+    rows = hd.course_grades([crud.get_course(x) for x in (a, b, c)])
+    assert [(r[0]["code"], round(r[1], 1), r[2], r[3], round(r[4], 2)) for r in rows] == [("AE 1", 95.0, "A", "good", 0.4), ("AE 2", 85.0, "B", "warn", 0.4)]

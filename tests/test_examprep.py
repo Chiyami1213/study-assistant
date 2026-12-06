@@ -90,3 +90,11 @@ def test_the_progress_bars_of_home_are_colored_by_their_percent():
     from library import homedata as hd
     c = hd.progress_color
     assert c(0) == c(24) == "#e5484d" and c(25) == c(49) == "#f08a24" and c(50) == c(74) == "#e9b824" and c(75) == c(99) == "#9bc53d" and c(100) == "#2e9e5b" and c(None) == c(0)
+
+
+def test_the_notes_of_an_equation_sheet_are_written_as_ranges_too():
+    order = [{"lecture": l, "word": "Ch", "title": "t"} for l in ["1.1", "1.2", "2.1", "2.2", "3", "4", "5.1"]]
+    labels = [E.label(o) for o in order]
+    assert E.guide_ranges(labels[:4], order) == "Ch 1.1-2.2"
+    assert E.guide_ranges([labels[0], labels[1], labels[4], labels[5], labels[6]], order) == "Ch 1.1-1.2, Ch 3-4, Ch 5.1"
+    assert E.guide_ranges([labels[0], labels[2]], order) == "Ch 1.1, Ch 2.1"                       # not neighbours: each one

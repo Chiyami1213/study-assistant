@@ -214,6 +214,7 @@ Everything that moves or reads out is held to the same rules as the notes, and i
 2. **Collision handling**: every canvas that places several labels runs a simple placement pass (compare bounding boxes, push a colliding label along the arrow direction or up or down by one line height, repeat a few times). A label near an axis or arrow keeps a halo or opaque background so the line does not run through the text.
 3. **Block diagrams**: every box and summing junction is filled opaquely (surface colour under the tint) so wires never show through a label such as \(H = 1\); wires end at the box edge; a feedback wire does not cross a label.
 4. **Plot limits** keep every marker, label and arrow inside the plot area at the default slider values and at both slider extremes; overlaps are checked at the extreme slider values too.
+5. **Canvas labels never overlap or spill past the canvas edge**, at desktop, tablet and phone widths: put readout text in short separate lines, and shrink-to-fit any caption wider than its space. Verify by hooking `fillText` in a Playwright scan at 1200, 700 and 390 px, flagging text boxes outside the canvas width and pairwise overlaps. A small drop-in guard script placed right after `<head>` can do this automatically: wrap `fillText` on every canvas, shrink or wrap text wider than the canvas, keep labels inside the edges, and move a label that would sit on another label to the nearest free line. Limits: such a guard can't see text drawn over shapes (check those by eye), and busy apparatus drawings get a min-width inside a sideways-scrolling wrapper (`.cvwide{overflow-x:auto}`) on phones rather than being squeezed.
 
 ### Continuous Traces
 
@@ -272,7 +273,8 @@ When the geometry of a key equation benefits from it (for example a beam diverge
 4. **The last step is always Takeaways**, after the steps that move the sliders: a short bullet list of what the lab teaches, tied to the equations.
 5. **Steps are written by hand** for each lab, in the order a student would explore it, not auto-split from the old paragraph.
 6. **No overlap**: if a lab already has its own "Step 1, Step 2..." panel or Prev/Next step buttons that say the same thing as the tutorial, move those steps into the tutorial and remove the original panel from the screen, so nothing is shown twice. The lab then shows the full picture by default.
-7. **Step data** per lab: a JSON array in `<script type="application/json" class="tourdata">`; each step has `t` (selector inside the lab), `h` (html), and optionally `set` (`{inputId: value}`), `click` (button id) and `ev` (`[eventName, detail]`). Apostrophes are written plainly, never as a backslash plus apostrophe (a stray backslash showed in "Sutherland's"); the check in Layout Checks searches all rendered text for it.
+7. **Lab explanations go in a circled ? helper icon, not in paragraphs.** Short notes about a figure or readout (what a bar, curve or color means; caveats such as which losses are lumped together) open from a small circled **?** on the lab instead of staying as prose beside or under it. **The ? never overlaps drawn content**: it does not float over the canvas, a bar, a caption or a readout. Give it its own strip (a row below the figure, right-aligned), and check at 1200, 700 and 390 px that its box touches no drawn label or shape.
+8. **Step data** per lab: a JSON array in `<script type="application/json" class="tourdata">`; each step has `t` (selector inside the lab), `h` (html), and optionally `set` (`{inputId: value}`), `click` (button id) and `ev` (`[eventName, detail]`). Apostrophes are written plainly, never as a backslash plus apostrophe (a stray backslash showed in "Sutherland's"); the check in Layout Checks searches all rendered text for it.
 
 ### Lab Layout and Content Conventions
 
@@ -346,7 +348,7 @@ Particle and motion simulations (speeds, collisions, gases) must not glitch at h
 ## Text Style
 
 1. **Headers and section titles** use APA title-case capitalization.
-2. **Helper boxes** (mouse hover) are all lowercase, except math symbols, which keep their case.
+2. **All helper text is lowercase**: hover helper boxes, circled ? helper popups and tooltips. Exceptions keep their normal capitals: proper nouns and anything else English always capitalizes, such as names of people, titles, places, regions, days, months, holidays, languages, organizations, nationalities, brands and named laws or effects (Newton, Hall effect, NASA, Monday, English), plus acronyms, math symbols, element symbols and case-sensitive units.
 3. **Bullet points** where they make content easier to understand: lists of conditions, properties, cases or steps, and dense multi-point paragraphs. Keep connected reasoning (derivations, explanations) as prose.
 4. **Readable prose, no walls of paragraphs.** A paragraph of more than about 80 words, or two long paragraphs in a row, is restructured, and every fact, number and key term is kept. Pick the form that fits the content:
    - **Bullets**: open with a bold lead term, with sub-bullets for details. Use for descriptive text.
@@ -354,6 +356,7 @@ Particle and motion simulations (speeds, collisions, gases) must not glitch at h
    - **Interactive summary**: a tabbed panel, or a numbered stepper for sequences, with Prev/Next, a position counter, arrow-key navigation and a **Show all** toggle. Use for parallel items (cell types, hormones, a disease's cause, risk, diagnosis and treatment) and for multi-step processes.
    - Short flow strips (box → box) can show a pathway or lineage.
    - **A paragraph that leads into a list of factors, causes or conditions** is laid out in three parts: the intro sentence ends with a colon, the items follow as bullets, and the closing sentence is its own line at the same indent as the intro. Example: "Diffusion is the transport of a property (mass, momentum, energy) by random molecular motion. A molecule carries its properties until a collision ends that journey, so the rate of diffusion should depend on:" then the bullets "how far a molecule goes between collisions (mean free path)" and "how often collisions happen (collision frequency)", then, as a separate line at the intro's indent, "The hard-sphere model gives both." Applies to every course.
+   - **Be concise**: lead with the point, cut restated context and hedges, and split lists into bullets.
    - Every panel shows when printed.
    - After restructuring, check automatically that no number or bold term from the original text is missing.
 5. **Capitalization rules never change case-sensitive tokens.** Uppercase table headers, tags, pills and other labels (`text-transform: uppercase`) and the Title Case rule do not apply to element symbols (Li, Na, Ar) or units (eV, mN, s, m·s⁻¹, kW), which keep their exact case. Wrap the token in `<span class="nc">` with `.nc{text-transform:none}` placed after the main styles.
@@ -505,6 +508,8 @@ Applies to any language with its own writing system (Japanese, Chinese, Korean a
 ## Keyword Underlines
 
 In any paragraph or list item that is long (more than 2 sentences, or about 30 words or more), **underline the one to three keywords or short key phrases that carry the point**, so a skimming reader can catch them. The same applies inside "In short" boxes.
+
+The same underline style is used on homework, exam prep, grades and reflection pages (see the hw/exam prompt), where prose is also kept concise: a paragraph, note box or table cell rarely passes about 35 words, and the underlines mark key rules, numbers to remember, the trap in each item and the verdict of a check.
 
 1. **Markup**: `<u class="kw">phrase</u>`, CSS `u.kw{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px}`.
 2. Underline phrases of 1 to 6 words, never a whole sentence, and never across math or another tag.

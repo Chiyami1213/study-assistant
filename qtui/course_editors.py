@@ -512,8 +512,10 @@ class EquationSheets(QWidget):
         for col, b in zip(self.columns, (pick, go, opn)):
             col.append(b)
         cl.addLayout(head)
-        names = [naming.note_label(self.books[i]) for i in chosen]
-        cap = _caption(f"{len(chosen)} of {len(self.labels)} notes: " + ", ".join(names) if chosen else "No notes chosen.")
+        from study import examprep
+        order = [{"lecture": b.get("lecture"), "word": naming.note_word(b), "title": naming.note_name(b)} for b in self.books.values()]     # the course's order: neighbours become a range
+        names = [examprep.label(o) for o, i in zip(order, self.books) if i in set(chosen)]
+        cap = _caption(f"{len(chosen)} of {len(self.labels)} notes: " + examprep.guide_ranges(names, order) if chosen else "No notes chosen.")
         cap.setWordWrap(True)
         cl.addWidget(cap)
         return card

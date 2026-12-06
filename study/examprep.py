@@ -75,6 +75,11 @@ def _guide_text(guides, chapters):
     return ", ".join(out)
 
 
+def guide_ranges(guides, chapters):
+    """The same short form for any list of notes (the equation sheet's notes on the Exams tab): "Ch 1.1-2.2, Ch 3.1" instead of every note."""
+    return _guide_text(guides, chapters)
+
+
 def scope_text(homework=(), guides=(), slides=(), extra="", everything=False, all_homework=(), chapters=()):
     """The Covers text of what was ticked: homework titles, study guide labels ("Ch 1.1", "Lec 5"), lecture slide numbers and a line of the student's own. `everything`: the exam covers the
     whole course so far (cumulative). Neighbours are written as a range ("HW 3-4", "Ch 1.1-4.3, Ch 6.1"): `all_homework` and `chapters` give the course's order."""

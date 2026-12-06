@@ -320,3 +320,41 @@ def test_several_chosen_files_are_listed_like_a_zip_and_a_second_copy_replaces_i
 def test_a_chapter_part_file_name_gives_its_whole_number_as_the_lecture():
     kind, title, lecture, _ = LI.guess_fields("AE6009 CH 2.4 Notes.html")
     assert (kind, lecture) == ("Notes", "2.4")
+
+
+def test_update_files_offers_new_and_changed_only_or_replace_all(tmp_path, monkeypatch):
+    src = tmp_path / "AE 1"
+    src.mkdir()
+    (src / "AE1 Lec 3 Notes.html").write_bytes(HTML)
+    (src / "AE1 Homework 1.pdf").write_bytes(PDF)
+    cid = crud.add_course("AE 1", "Fluids", "Fall 2026", 0, "Active")
+    first = LI.folder_candidates(str(src), cid)
+    LI.import_all(first, True, cid)                                          # both imported once
+    (src / "AE1 Homework 2.pdf").write_bytes(PDF + b"%2")                    # a new file
+    os.utime(src / "AE1 Lec 3 Notes.html", (time.time() + 60, time.time() + 60))
+    (src / "AE1 Lec 3 Notes.html").write_bytes(HTML.replace(b"hello", b"hello again"))     # a changed one
+    cands = LI.folder_candidates(str(src), cid)
+    status = {c.name: c.status for c in cands}
+    assert status == {"AE1 Lec 3 Notes.html": "Changed", "AE1 Homework 1.pdf": "In Library", "AE1 Homework 2.pdf": "New"}
+    LI.select(cands, "fresh")
+    assert {c.name for c in cands if c.picked} == {"AE1 Lec 3 Notes.html", "AE1 Homework 2.pdf"}
+    LI.select(cands, "everything")
+    assert all(c.picked for c in cands) and all(c.existing == "Replace" for c in cands if c.book_id)
+
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from qtui.library_dialogs import UpdateFilesDialog
+    settings.set_import_folder(str(src), cid)                               # the course's remembered folder is read when the window opens
+    d = UpdateFilesDialog(cid)
+    assert d.path.text() == str(src) and "1 new, 1 changed" in d.caption.text() and "1 already in the Library" in d.caption.text()
+    assert {c.name for c in d.chosen()} == {"AE1 Lec 3 Notes.html", "AE1 Homework 2.pdf"}
+    d._mode("everything")
+    assert len(d.chosen()) == 3
+    one = tmp_path / "AE1 Syllabus.pdf"
+    one.write_bytes(PDF + b"%s")
+    monkeypatch.setattr(d._file_dialog, "getOpenFileNames", staticmethod(lambda *a, **k: ([str(one)], "")))
+    d._add_files()                                                          # a single file added on top of the folder
+    assert "AE1 Syllabus.pdf" in {c.name for c in d.chosen()} and "1 added with Add Files" in d.caption.text()
+    assert app is not None

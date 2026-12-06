@@ -28,13 +28,20 @@ def _ro(path):
 
 
 def catalog(db_path):
-    """What a database holds, for the window that chooses: {courses: [{id, label, books}], kinds: [{kind, count}]}."""
+    """What a database holds, for the window that chooses: {courses: [{id, label, books, active}], kinds: [{kind, count}]}. The courses of the current semester (Active, as
+    `crud.course_status` says: not Self-Study and `is_active`) come first, then the others; each group by code, numbers in order (MA 9 before MA 101), courses with no code last."""
     con = _ro(db_path)
     try:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(courses)")}
+        extra = (", is_active" if "is_active" in cols else ", 1") + (", section" if "section" in cols else ", ''")
         courses = []
-        for cid, code, name in con.execute("SELECT id, code, name FROM courses ORDER BY code, name"):
+        for cid, code, name, active, section in con.execute(f"SELECT id, code, name{extra} FROM courses"):
             n = con.execute("SELECT COUNT(*) FROM books WHERE course_id=? OR id IN (SELECT book_id FROM book_courses WHERE course_id=?)", (cid, cid)).fetchone()[0]
-            courses.append({"id": cid, "label": f"{code} · {name}" if code else name, "books": n})
+            courses.append({"id": cid, "label": f"{code} · {name}" if code else name, "books": n, "active": bool(active) and section != "library", "_code": code or "", "_name": name or ""})
+        natural = lambda t: [int(x) if x.isdigit() else x.lower() for x in re.split(r"(\d+)", t)]
+        courses.sort(key=lambda c: (not c["active"], not c["_code"], natural(c["_code"]), c["_name"].lower()))
+        for c in courses:
+            del c["_code"], c["_name"]
         kinds = [{"kind": k, "count": n} for k, n in con.execute("SELECT kind, COUNT(*) FROM books GROUP BY kind ORDER BY kind")]
         return {"courses": courses, "kinds": kinds}
     finally:

@@ -328,9 +328,14 @@ def import_all(candidates, remember=False, default_course=None, kept=None, notic
 
 # ---------------------------------------------------------------- the confirmation page
 def select(candidates, which):
-    """Tick (all), untick (none) or tick only the changed files (changed) of the list; "replace" and "keep" set what happens to the files the Library has already."""
+    """Tick (all), untick (none) or tick only the changed files (changed) of the list; "replace" and "keep" set what happens to the files the Library has already.
+    The two modes of Update Files: "fresh" ticks the new and the changed files only (a changed one replaces its stored copy), "everything" ticks every file and replaces every stored copy."""
     for c in candidates:
-        if which in ("replace", "keep"):
+        if which in ("fresh", "everything"):
+            c.picked = which == "everything" or c.status != "In Library"
+            if c.book_id:
+                c.existing = "Replace"
+        elif which in ("replace", "keep"):
             if c.book_id:
                 c.existing = "Replace" if which == "replace" else "Keep"
         else:

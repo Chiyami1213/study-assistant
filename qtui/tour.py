@@ -2,9 +2,9 @@
 The tour moves on by itself when the student has done what a step asks (a course saved, a class time added ...). Same entries as the classic tour (`study/tutorialdata.py`); the windows that the
 classic tour opened for the student are described in the step before them (a window of this app is modal, so the tour waits behind it and goes on when it closes).
 Two tours: the getting-started one (Home checklist, or Settings > Help) and the one that sets up a single course (Courses, Set Up Tour)."""
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from core import settings
 from study import tutorialdata as TD
@@ -161,12 +161,14 @@ class TourController(QWidget):
         if step_key is not None:
             i = next((n for n, s in enumerate(self.steps) if s.get("main") == step_key), 0)
         self.state = {"name": name, "course": course, "i": i, "applied": -1, "base": None}
+        QApplication.instance().installEventFilter(self)                     # Left / Right = Back / Next, Esc = close (see eventFilter)
         self.spot.show()
         self.card.show()
         self.timer.start()
         self.go(i)
 
     def stop(self, dismiss=False):
+        QApplication.instance().removeEventFilter(self)
         self.state = None
         self.timer.stop()
         self.spot.hide()
@@ -174,6 +176,32 @@ class TourController(QWidget):
         if dismiss:
             settings.set_tutorial(mode="dismissed")
         self.changed.emit()
+
+    TYPING = ("QLineEdit", "QTextEdit", "QPlainTextEdit", "QAbstractSpinBox", "QComboBox", "QDateTimeEdit", "QAbstractSlider", "QWebEngineView")
+
+    def eventFilter(self, obj, event):
+        """While the tour is on: the Left and Right arrow keys go to the previous and next step, Esc closes the tour (as Close Tutorial / Skip Tour).
+        A key pressed while typing in a box (or on a slider, or in a web page) stays with that box."""
+        if self.state is None or event.type() != QEvent.KeyPress or event.modifiers() & ~Qt.KeypadModifier:
+            return False
+        key = event.key()
+        if key not in (Qt.Key_Left, Qt.Key_Right, Qt.Key_Escape):
+            return False
+        focus = QApplication.focusWidget()
+        while focus is not None:
+            if any(focus.inherits(name) for name in self.TYPING) and key != Qt.Key_Escape:
+                return False
+            if isinstance(focus, QDialog) and focus.isVisible() and key == Qt.Key_Escape:
+                return False                                                      # Esc closes the window that is open, not the tour
+            focus = focus.parentWidget()
+        if key == Qt.Key_Left:
+            if self.state["i"] > 0:
+                self.go(self.state["i"] - 1)
+        elif key == Qt.Key_Right:
+            self._next()
+        else:
+            self.stop(dismiss=self.state["name"] != "course")
+        return True
 
     # ---------------------------------------------------------------- the steps
     def _chain(self, step):

@@ -97,3 +97,13 @@ def test_the_selection_window_returns_the_ticked_courses_and_types(monkeypatch):
     d.kinds[0][1].setChecked(False)
     assert not d.go.isEnabled()                                        # nothing chosen: nothing to export
     assert app is not None
+
+
+def test_the_courses_of_this_semester_come_first_in_the_window():
+    old = crud.add_course("AE 9", "Old", "Fall 2025", 0, "Completed")
+    a = crud.add_course("AE 10", "New", "Fall 2026", 0, "Active")
+    b = crud.add_course("AE 2", "Also New", "Fall 2026", 0, "Active")
+    plain = crud.add_course("", "Anatomy", "Fall 2025", 0, "Completed")
+    cat = partial.catalog(database.DATA_DIR / "study.db")
+    assert [c["id"] for c in cat["courses"]] == [b, a, old, plain]                    # active first, numbers in order, no code last
+    assert [c["active"] for c in cat["courses"]] == [True, True, False, False]

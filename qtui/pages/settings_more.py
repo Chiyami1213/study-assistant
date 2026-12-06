@@ -663,18 +663,28 @@ class MoreSettings(QWidget):
 
     # ------------------------------------------------------------------ Danger Zone
     def _danger(self):
+        from qtui import theme
+        red = theme.status("bad", self.colors)                                # the theme's "bad" color: a color blind theme gives its own
+        r, g, b = (int(red.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+        dim = f"rgba({r},{g},{b},0.45)"                                       # the button before CLEAR LIBRARY is typed
         self._heading("Danger Zone")
+        self.headings["Danger Zone"].setStyleSheet(f"color: {red};")
         box = QFrame()
         box.setObjectName("card")
+        box.setStyleSheet(f"QLabel {{ color: {red}; }} QLineEdit {{ color: {red}; border: 1px solid {red}; }} "                        # every text of the section in red
+                          f"QPushButton {{ color: {red}; border: 1px solid {red}; background: transparent; }} "
+                          f"QPushButton:disabled {{ color: {dim}; border-color: {dim}; }}")
         lay = QVBoxLayout(box)
         lay.setContentsMargins(16, 12, 16, 14)
         lay.addWidget(QLabel("<b>Clear All Library</b>"))
         lay.addWidget(_caption("Removes every file from the Library: the records and the stored copies. A backup is made first, and nothing is removed if that fails. "
-                               "Your original files in your own folders and in onedrive are not touched."))
+                               "Your original files in your own folders and in OneDrive are not touched."))
         self.clear_confirm = QLineEdit()
         self.clear_confirm.setPlaceholderText("CLEAR LIBRARY")
         lay.addWidget(_field("Type CLEAR LIBRARY to confirm", self.clear_confirm))
-        self.clear_btn = _button("Clear All Library", self._clear_library, primary=True)
+        self.clear_btn = _button("Clear All Library", self._clear_library)
+        from qtui import icons
+        self.clear_btn.setIcon(icons.icon("trash", red, 18))                 # its own icon: the button icons leave it red
         self.clear_btn.setEnabled(False)
         self.clear_confirm.textChanged.connect(lambda t: self.clear_btn.setEnabled(t.strip() == "CLEAR LIBRARY"))
         lay.addWidget(self.clear_btn, 0, Qt.AlignLeft)
