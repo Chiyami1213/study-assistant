@@ -117,7 +117,7 @@ def is_final(title):
 
 def exam_countdowns(courses, today=None):
     """[{id, day, time, title, course, color, kind, days, big, small, when}] of the exams that count down on Home, earliest first: one tile for each exam of the active courses. A midterm (or any exam that
-    is not a final) shows from `midterm_days` before its day (Settings > Home, 14 by default); the finals show from `final_days` before the FIRST final (21), all of them together. A finished exam has
+    is not a final) shows from `midterm_days` before its day (Home Settings, the gear of Home; 14 by default); the finals show from `final_days` before the FIRST final (21), all of them together. A finished exam has
     no tile and neither has one that has passed. `big` is the countdown ("12 Days", "Tomorrow", "Today"), `color` the course's color."""
     today = today or date.today()
     lead = settings.get_home()
@@ -160,7 +160,7 @@ def prep_line(status):
     if not status["total"]:
         return "No study guide in its scope", 0, "Not Started"
     ready = status["ready"] or 0
-    return f"{status['level']} · {status['taken']}/{status['total']} quizzed · {ready}% ready", ready, status["level"]
+    return f"{status['level']} · {status['taken']}/{status['total']} quizzes done · {ready}% ready", ready, status["level"]
 
 
 def exam_preparation(exams):

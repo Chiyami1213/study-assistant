@@ -46,6 +46,9 @@ class HomePage(QWidget):
         self.tut.setToolTip("the getting-started checklist and the guided tour")
         self.tut.clicked.connect(self._reopen_tutorial)
         top.addWidget(self.tut)
+        from qtui.page_settings import gear_button
+        self.gear = gear_button(self.open_settings, "home settings: when the exam countdown tiles start")
+        top.addWidget(self.gear)
         root.addLayout(top)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -64,6 +67,13 @@ class HomePage(QWidget):
         lab = QLabel(text)
         lab.setObjectName("h2")
         return lab
+
+    def open_settings(self):
+        """The gear: Home Settings (qtui/page_settings.py); Home is drawn again with them."""
+        from qtui import theme
+        from qtui.page_settings import HomeSettingsDialog
+        HomeSettingsDialog(theme.colors(), self.window()).exec()
+        self.refresh()
 
     def _reopen_tutorial(self):
         settings.set_tutorial(mode="active", welcomed=True)
@@ -200,7 +210,7 @@ class HomePage(QWidget):
             tl.addLayout(row)
         courses = crud.list_courses(active_only=True)
         exams = hd.exam_countdowns(courses, today) if courses else []
-        if exams:                                                              # a tile for each exam that is near (Settings > Home: how near), in the course's color
+        if exams:                                                              # a tile for each exam that is near (the gear of Home: how near), in the course's color
             tl.addWidget(self._h("Exam Countdown"))
             holder = QWidget()
             holder.setObjectName("page")

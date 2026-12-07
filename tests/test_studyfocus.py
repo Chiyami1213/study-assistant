@@ -57,3 +57,14 @@ def test_a_chapter_part_number_is_one_chapter_not_a_range():
     chapters = [{"lecture": "6.1", "word": "Ch", "title": "T", "pct": None}, {"lecture": "2.3", "word": "Ch", "title": "U", "pct": None}]
     assert [c[0] for c in F.chapter_items(chapters, wanted={6})] == ["Ch 6.1"]
     assert [c[0] for c in F.chapter_items([{"lecture": "4", "title": "T", "pct": None}])] == ["Lec 4"]
+
+
+def test_only_the_study_guides_count_as_chapters_not_a_pdf_of_handwritten_notes(fresh_data):
+    from core import crud
+    from study import studyfocus as F
+    cid = crud.add_course("AE 1", "Course", "Fall 2026", 0, "Active")
+    crud.add_book("Lec 1 Guide", None, None, "pdfs/g1.html", 1, [cid], kind="Notes", lecture="1")
+    crud.add_book("Handwritten Notes 1", None, None, "pdfs/h1.pdf", 3, [cid], kind="Notes", lecture="1")       # no quiz: never a chapter to review
+    crud.add_book("Lec 2 Guide", None, None, "pdfs/g2.htm", 1, [cid], kind="Lecture Notes", lecture="2")
+    chapters, _hw = F.course_material(cid)
+    assert [(c["lecture"], c["title"]) for c in chapters] == [("1", "Lec 1 Guide"), ("2", "Lec 2 Guide")]

@@ -225,16 +225,29 @@ def block_minutes(category, preferred, average=None, need=0, days=None):
 
 # ---------------------------------------------------------------- the records
 def course_material(course_id, part=None):
-    """(chapters, homework) of a course as the pure functions want them: the notes with the unaided percent of their last quiz, and the homework with its grade."""
+    """(chapters, homework) of a course as the pure functions want them: the study guides (html notes, the ones the Quiz page lists) with the unaided percent of their last quiz,
+    and the homework with its grade."""
     from core import crud
     stats = crud.quiz_stats(course_id)
+    try:                                                                  # the quizzes each guide has (conceptual questions, speed round, guided practice, closed-book round), as the Quiz page lists them
+        from study import quizrun
+        course = dict(crud.get_course(course_id) or {"id": course_id}, part=part)
+        has = {c["book"]["id"]: list(quizrun.chapter_parts(c)) for c in quizrun.course_chapters(course)}
+    except Exception:
+        has = None
     chapters = []
     for b in crud.list_books():
-        if b["kind"] != "Notes" or course_id not in b["course_ids"] or not crud.in_part(b["title"], part):
-            continue
+        if (b["kind"] not in ("Notes", "Lecture Notes") or not str(b.get("pdf_path") or "").lower().endswith((".html", ".htm"))
+                or course_id not in b["course_ids"] or not crud.in_part(b["title"], part)):
+            continue                                                     # only the study guides (html), the same notes as the Quiz page: a pdf of handwritten notes has no quiz
         s = stats.get(b["id"])
         pct = round(100 * (s["last_correct"] - s["last_assisted"]) / s["last_total"]) if s and s.get("last_total") else None
-        chapters.append({"lecture": b.get("lecture") or "", "word": naming.note_word(b), "title": crud.strip_part(b["title"]), "pct": pct})
+        item = {"lecture": b.get("lecture") or "", "word": naming.note_word(b), "title": crud.strip_part(b["title"]), "pct": pct}
+        if has is not None:
+            done = (s or {}).get("parts") or {}
+            item["quizzes"] = [(q, round(100 * (done[q]["last_correct"] - done[q]["last_assisted"]) / done[q]["last_total"]) if q in done and done[q].get("last_total") else None)
+                               for q in has.get(b["id"], [])]                # [(part, unaided percent of its last attempt or None)]
+        chapters.append(item)
     chapters = [c for c in chapters if _lecture_numbers(c["lecture"]) != {0}]               # "Lec 0" is the course overview (the syllabus slides), nothing to review
     if any(_lecture_numbers(c["lecture"]) for c in chapters):
         chapters = [c for c in chapters if _lecture_numbers(c["lecture"])]                 # a notes file with no lecture number (the whole course in one file) is not a chapter

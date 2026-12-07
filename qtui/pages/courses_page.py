@@ -591,8 +591,10 @@ class CoursesPage(QWidget):
             chosen = dlg.chosen()
             if chosen:
                 notices = []
-                added, replaced, problems = LI.import_all(chosen, True, self.course["id"], [], notices)
-                QMessageBox.information(self.window(), "Update Files", f"Imported {added} file{'s' if added != 1 else ''}" + (f" and replaced {replaced}" if replaced else "") + "."
+                from qtui.library_dialogs import run_import
+                added, replaced, problems = run_import(self.window(), "Update Files", chosen, True, self.course["id"], [], notices)
+                from qtui.library_dialogs import show_result
+                show_result(self.window(), "Update Files", f"Imported {added} file{'s' if added != 1 else ''}" + (f" and replaced {replaced}" if replaced else "") + "."
                                         + (("\n\nNot imported:\n" + "\n".join(problems[:6])) if problems else "")
                                         + (("\n\nQuiz changes found:\n" + "\n".join(notices)) if notices else ""))
                 self.open_course(self.course["id"])

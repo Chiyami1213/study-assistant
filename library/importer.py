@@ -295,12 +295,18 @@ def import_candidate(c, remember=False, default_course=None):
     return book_id
 
 
-def import_all(candidates, remember=False, default_course=None, kept=None, notices=None):
+def import_all(candidates, remember=False, default_course=None, kept=None, notices=None, progress=None):
     """Import the given candidates. Returns (new books, replaced books, [problems]). A file the Library has already and that is set to Keep is left out (its name is added to `kept` when
-    a list is given); with `remember` it is still marked as seen, so an update does not offer it again. When a replaced guide has a different quiz, what was found and erased is added to `notices` (a list)."""
+    a list is given); with `remember` it is still marked as seen, so an update does not offer it again. When a replaced guide has a different quiz, what was found and erased is added to `notices` (a list).
+    `progress(done, total, name)` is called before each file (and with name None before the library backup at the end); when it returns True the import stops there (Cancel): the files
+    already imported stay, the rest are not touched."""
     added = replaced = 0
     problems = []
-    for c in candidates:
+    candidates = list(candidates)
+    for n, c in enumerate(candidates):
+        if progress and progress(n, len(candidates), c.name):
+            problems.append(f"Cancelled: {len(candidates) - n} file{'s' if len(candidates) - n != 1 else ''} not imported.")
+            break
         try:
             if c.book_id and c.existing == "Keep" and c.status in ("Changed", "In Library"):
                 if remember:
@@ -318,6 +324,8 @@ def import_all(candidates, remember=False, default_course=None, kept=None, notic
         except Exception as e:
             problems.append(f"{c.name}: {e}")
     if added or replaced:
+        if progress:
+            progress(len(candidates), len(candidates), None)
         try:
             from datafiles import libbackup
             libbackup.auto()
@@ -327,6 +335,18 @@ def import_all(candidates, remember=False, default_course=None, kept=None, notic
 
 
 # ---------------------------------------------------------------- the confirmation page
+STATUSES = ("New", "Changed", "In Library")
+
+
+def tick_status(candidates, status, on):
+    """Update Files: tick (or untick) every file of one status (New, Changed, In Library) and leave the others as they are; a ticked file the Library has already replaces its copy."""
+    for c in candidates:
+        if c.status == status:
+            c.picked = bool(on)
+            if on and c.book_id:
+                c.existing = "Replace"
+
+
 def select(candidates, which):
     """Tick (all), untick (none) or tick only the changed files (changed) of the list; "replace" and "keep" set what happens to the files the Library has already.
     The two modes of Update Files: "fresh" ticks the new and the changed files only (a changed one replaces its stored copy), "everything" ticks every file and replaces every stored copy."""

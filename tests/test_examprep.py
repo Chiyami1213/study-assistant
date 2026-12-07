@@ -83,7 +83,7 @@ def test_home_shows_the_preparation_of_each_exam_of_the_countdown():
     from library import homedata as hd
     assert hd.prep_line(None) == ("Scope not set", 0, "Not Started")
     assert hd.prep_line(E.status("HW 3", CHAPTERS))[0] == "No study guide in its scope"
-    assert hd.prep_line(E.status("Ch 1.1, Ch 1.2, Ch 2.1", CHAPTERS)) == ("Needs Work · 2/3 quizzed · 47% ready", 47, "Needs Work")
+    assert hd.prep_line(E.status("Ch 1.1, Ch 1.2, Ch 2.1", CHAPTERS)) == ("Needs Work · 2/3 quizzes done · 47% ready", 47, "Needs Work")
 
 
 def test_the_progress_bars_of_home_are_colored_by_their_percent():
@@ -98,3 +98,74 @@ def test_the_notes_of_an_equation_sheet_are_written_as_ranges_too():
     assert E.guide_ranges(labels[:4], order) == "Ch 1.1-2.2"
     assert E.guide_ranges([labels[0], labels[1], labels[4], labels[5], labels[6]], order) == "Ch 1.1-1.2, Ch 3-4, Ch 5.1"
     assert E.guide_ranges([labels[0], labels[2]], order) == "Ch 1.1, Ch 2.1"                       # not neighbours: each one
+
+
+def test_a_study_guide_counts_as_one_quiz_done_once_any_of_its_quizzes_is_taken():
+    chapters = [{"lecture": "1", "word": "Lec", "title": "A", "pct": 90, "quizzes": [("concept", None), ("speed", 90), ("guided", None)]},     # only the speed round: done
+                {"lecture": "2", "word": "Lec", "title": "B", "pct": None, "quizzes": [("concept", None), ("speed", None)]},
+                {"lecture": "3", "word": "Lec", "title": "C", "pct": None, "quizzes": []}]                     # a guide with no quiz is left out
+    st = E.status("Everything so far", chapters)
+    assert (st["taken"], st["total"], st["ready"]) == (1, 2, 45)
+    assert E.weakest(st) == ["Lec 2 (not taken)"]
+    from library import homedata as hd
+    assert hd.prep_line(st)[0] == "Needs Work · 1/2 quizzes done · 45% ready"
+
+
+def test_the_quiz_types_that_count_for_the_review_are_a_setting(fresh_data):
+    from core import settings
+    assert settings.get_quiz()["review_parts"] == ["concept", "speed"]                   # the usual: conceptual questions and speed round
+    chapters = [{"lecture": "1", "word": "Lec", "title": "A", "pct": 70, "quizzes": [("concept", None), ("speed", None), ("guided", 70)]},
+                {"lecture": "2", "word": "Lec", "title": "B", "pct": 80, "quizzes": [("concept", 80), ("guided", None)]},
+                {"lecture": "3", "word": "Lec", "title": "C", "pct": None, "quizzes": [("guided", None)]}]
+    st = E.status("Everything so far", chapters, settings.get_quiz()["review_parts"])
+    assert (st["taken"], st["total"]) == (1, 2)                                           # only guided practice taken in A: not counted; C has no counted quiz
+    settings.set_quiz(review_parts=["guided"])
+    st = E.status("Everything so far", chapters, settings.get_quiz()["review_parts"])
+    assert (st["taken"], st["total"], st["ready"]) == (1, 3, 23)
+    settings.set_quiz(review_parts=[])
+    assert settings.get_quiz()["review_parts"] == ["concept", "speed"]                   # never none: back to the usual
+
+
+def test_quiz_settings_keep_at_least_one_quiz_type_ticked(fresh_data, monkeypatch):
+    import pytest
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from core import settings
+    from qtui.page_settings import QuizSettingsDialog
+    from qtui import theme
+    page = QuizSettingsDialog(theme.colors())
+    boxes = page.review_boxes
+    assert [k for k, b in boxes.items() if b.isChecked()] == ["concept", "speed"]
+    boxes["guided"].setChecked(True)
+    boxes["concept"].setChecked(False)
+    assert settings.get_quiz()["review_parts"] == ["speed", "guided"]
+    boxes["speed"].setChecked(False)
+    boxes["guided"].setChecked(False)                                                    # the last one cannot be unticked
+    assert boxes["guided"].isChecked() and settings.get_quiz()["review_parts"] == ["guided"]
+    assert app is not None
+
+
+def test_the_quiz_and_home_settings_open_from_a_gear_on_their_pages(fresh_data, monkeypatch):
+    import pytest
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QDialog
+    app = QApplication.instance() or QApplication([])
+    from core import settings
+    from qtui import page_settings
+    from qtui.pages.settings_page import OWN_SECTIONS
+    from qtui.window import MainWindow
+    assert "Quizzes" not in OWN_SECTIONS and "Home" not in OWN_SECTIONS                 # no longer on the Settings page
+    settings.set_tutorial(mode="dismissed", welcomed=True)
+    w = MainWindow()
+    opened = []
+    monkeypatch.setattr(QDialog, "exec", lambda self: opened.append(type(self).__name__) or 0)
+    w.home.gear.click()
+    w.pages["Quiz"].gear.click()
+    assert opened == ["HomeSettingsDialog", "QuizSettingsDialog"]
+    d = page_settings.HomeSettingsDialog({})
+    d.midterm.setValue(10)
+    assert settings.get_home()["midterm_days"] == 10
+    assert app is not None

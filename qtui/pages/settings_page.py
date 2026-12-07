@@ -1,7 +1,7 @@
-"""Settings (native): a bar of section links at the top, then Appearance, Eye Rest, Quizzes and Home here and the sections after them (Study Planner, Backup, Keyboard Shortcuts, Help,
+"""Settings (native): a bar of section links at the top, then Appearance and Eye Rest here (the Quiz and Home settings open from the gear on those pages) and the sections after them (Study Planner, Backup, Keyboard Shortcuts, Help,
 Report an Issue, Danger Zone, About) in `settings_more.MoreSettings`. The look follows the classic page: big Appearance cards, a strip of colors for each theme, the same captions."""
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 
 from core import settings
 from qtui.flow import FlowLayout
@@ -9,7 +9,7 @@ from qtui.pages.settings_more import MoreSettings
 from qtui.widgets import FontCard, OptionCards, Segmented, Switch, ThemeCard, TopButton
 
 APPEARANCE = [("light", "Light", "sun"), ("dark", "Dark", "moon"), ("device", "Use Device Settings", "monitor")]
-OWN_SECTIONS = ["Appearance", "Eye Rest", "Quizzes", "Home"]
+OWN_SECTIONS = ["Appearance", "Eye Rest"]                    # Quiz and Home settings: the gear at the top right of those pages (qtui/page_settings.py)
 
 
 class SettingsPage(QScrollArea):
@@ -154,30 +154,6 @@ class SettingsPage(QScrollArea):
         sound.setToolTip("a short beep when a rest starts and ends")
         sound.toggled.connect(lambda v: settings.set_eye_rest(sound=bool(v)))
         row.addWidget(sound, 0, Qt.AlignBottom)
-        row.addStretch(1)
-        root.addLayout(row)
-
-        # Quizzes
-        root.addLayout(self._help_row(self._heading("Quizzes"), "a speed round gives you a number of seconds for each question, so a round of 8 questions at 5 seconds has 40 seconds. this replaces the time limit written in the study guide."))
-        quiz = settings.get_quiz()
-        row = QHBoxLayout()
-        spin = self._spin(1, 120, quiz["speed_seconds"], lambda v: settings.set_quiz(speed_seconds=v), enabled=not quiz["use_guide_time"])
-        row.addWidget(self._field("Seconds per Question", spin, "the time of a speed round is this many seconds for each of its questions"))
-        guide = Switch("Use the Guide's Own Time Limit", quiz["use_guide_time"], self.colors)
-        guide.setToolTip("uses the total time written in each study guide instead of the seconds per question")
-        guide.toggled.connect(lambda v: (settings.set_quiz(use_guide_time=bool(v)), spin.setEnabled(not v)))
-        row.addWidget(guide, 0, Qt.AlignBottom)
-        row.addStretch(1)
-        root.addLayout(row)
-
-        # Home
-        root.addLayout(self._help_row(self._heading("Home"), "home shows a countdown tile, in the course's color, for each exam. a midterm shows this many days before its own day; the finals all show this many days before the first final. 0 hides them."))
-        home = settings.get_home()
-        row = QHBoxLayout()
-        row.addWidget(self._field("Midterm Countdown Starts (Days Before)", self._spin(0, 120, home["midterm_days"], lambda v: settings.set_home(midterm_days=v)),
-                                  "how many days before a midterm its countdown tile shows on home"))
-        row.addWidget(self._field("Final Exam Countdown Starts (Days Before the First Final)", self._spin(0, 120, home["final_days"], lambda v: settings.set_home(final_days=v)),
-                                  "how many days before the first final the countdown tiles of all finals show on home"))
         row.addStretch(1)
         root.addLayout(row)
 

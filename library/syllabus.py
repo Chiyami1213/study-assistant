@@ -219,13 +219,20 @@ def _grade_rows(text):
 def _scale(text):
     """Letter-grade cutoffs: lines like 'A 90-100' or 'B: 80%', and sentences like '90% or above for an A grade, 80% to 89% for a B'."""
     found = {}
+    text = text.replace("\uf0b3", "\u2265").replace("\uf0a3", "\u2264").replace("\uf03e", ">").replace("\uf03c", "<")      # the Symbol font's >= <= > < as a pdf gives them
     for line in text.split("\n"):
-        m = re.match(r"^\s*([ABCDF][+-]?)\s*[:=\-\u2013]?\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*(?:(?:-|\u2013|to|and above|or above|\+)\s*(\d{2,3}(?:\.\d+)?)?\s*%?)?\s*$", line)
+        m = re.match(r"^\s*([ABCDF][+-]?)\s*[:=\-\u2013]?\s*(?:\u2265|>=?)?\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*(?:(?:-|\u2013|to|and above|or above|\+)\s*(\d{2,3}(?:\.\d+)?)?\s*%?)?\s*$", line)
         if m:
             nums = [float(x) for x in (m.group(2), m.group(3)) if x]
             found.setdefault(m.group(1), (min(nums), _clean(line)))
-    for m in re.finditer(r"(\d{2,3}(?:\.\d+)?)\s*%(?:\s*(?:or above|and above|or higher|\+))?(?:\s*(?:to|-|\u2013)\s*(\d{2,3}(?:\.\d+)?)\s*%)?\s*(?:for|=|:)?\s*(?:an?\s+|the\s+)?[\u2018'\"\u201c]?([ABCDF][+-]?)[\u2019'\"\u201d]?(?:\s+grade)?\b",
-                         text):
+            continue
+        m = re.match(r"^\s*([ABCDF][+-]?)\s*[:=]?\s*(?:<|\u2264|below|under)\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*$", line, re.I)      # "F < 50%": everything under the lowest cutoff
+        if m:
+            found.setdefault(m.group(1), (0, _clean(line)))
+    for m in re.finditer(r"(?<![\d.])(\d{2,3}(?:\.\d+)?)[ \t]*%?[ \t]*[–-][ \t]*(\d{2,3}(?:\.\d+)?)[ \t]*%?[ \t]*:?[ \t]*([ABCDF][+-]?)(?![A-Za-z+-])", text):
+        found.setdefault(m.group(3), (min(float(m.group(1)), float(m.group(2))), _clean(m.group(0))))      # "97.0-100% : A+", also two columns on one line
+    for m in re.finditer(r"(\d{2,3}(?:\.\d+)?)[ \t]*%(?:[ \t]*(?:or above|and above|or higher|\+))?(?:[ \t]*(?:to|-|\u2013)[ \t]*(\d{2,3}(?:\.\d+)?)[ \t]*%)?[ \t]*(?:for|=|:)?[ \t]*(?:an?[ \t]+|the[ \t]+)?[\u2018'\"\u201c]?([ABCDF][+-]?)[\u2019'\"\u201d]?(?:[ \t]+grade)?(?![A-Za-z+-])",
+                         text):                                           # on one line: a percent and the letter of the NEXT line ("A >= 88%" / "B >= 75%") are not a pair
         nums = [float(x) for x in (m.group(1), m.group(2)) if x]
         found.setdefault(m.group(3), (min(nums), _clean(m.group(0))))
     for m in re.finditer(r"(?m)^\s*(\d{2,3}(?:\.\d+)?)\s*[\u2013-]\s*(\d{2,3}(?:\.\d+)?)\s*%?\s*:?\s+([ABCDF][+-]?)\s*$", text):

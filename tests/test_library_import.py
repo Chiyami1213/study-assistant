@@ -350,6 +350,13 @@ def test_update_files_offers_new_and_changed_only_or_replace_all(tmp_path, monke
     d = UpdateFilesDialog(cid)
     assert d.path.text() == str(src) and "1 new, 1 changed" in d.caption.text() and "1 already in the Library" in d.caption.text()
     assert {c.name for c in d.chosen()} == {"AE1 Lec 3 Notes.html", "AE1 Homework 2.pdf"}
+    boxes = {st: b for st, (b, _n) in d.status_boxes.items()}
+    assert [b.text() for b in boxes.values()] == ["New (1)", "Changed (1)", "Already in the Library (1)"]
+    boxes["New"].setChecked(False)                                           # each status on its own
+    assert {c.name for c in d.chosen()} == {"AE1 Lec 3 Notes.html"}
+    boxes["Changed"].setChecked(False)
+    boxes["In Library"].setChecked(True)
+    assert {c.name for c in d.chosen()} == {"AE1 Homework 1.pdf"} and all(c.existing == "Replace" for c in d.chosen())
     d._mode("everything")
     assert len(d.chosen()) == 3
     one = tmp_path / "AE1 Syllabus.pdf"
@@ -358,3 +365,54 @@ def test_update_files_offers_new_and_changed_only_or_replace_all(tmp_path, monke
     d._add_files()                                                          # a single file added on top of the folder
     assert "AE1 Syllabus.pdf" in {c.name for c in d.chosen()} and "1 added with Add Files" in d.caption.text()
     assert app is not None
+
+
+def test_an_import_reports_its_progress_and_can_be_cancelled_between_files(tmp_path, monkeypatch):
+    src = tmp_path / "AE 2"
+    src.mkdir()
+    for n in (1, 2, 3):
+        (src / f"AE2 Homework {n}.pdf").write_bytes(PDF + f"%{n}".encode())
+    cid = crud.add_course("AE 2", "Heat", "Fall 2026", 0, "Active")
+    seen = []
+    added, _replaced, problems = LI.import_all(LI.folder_candidates(str(src), cid), True, cid, progress=lambda d, n, name: seen.append((d, n, name)) or False)
+    assert added == 3 and [s[:2] for s in seen] == [(0, 3), (1, 3), (2, 3), (3, 3)] and seen[-1][2] is None      # the last call: the library backup
+    for n in (4, 5, 6):
+        (src / f"AE2 Homework {n}.pdf").write_bytes(PDF + f"%{n}".encode())
+    fresh = [c for c in LI.folder_candidates(str(src), cid) if c.status == "New"]
+    added, _replaced, problems = LI.import_all(fresh, True, cid, progress=lambda d, n, name: d >= 1)     # Cancel after the first file
+    assert added == 1 and problems == ["Cancelled: 2 files not imported."]
+
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from qtui.library_dialogs import run_import
+    rest = [c for c in LI.folder_candidates(str(src), cid) if c.status == "New"]
+    added, _replaced, problems = run_import(None, "Update Files", rest, True, cid)
+    assert added == 2 and not problems
+    assert app is not None
+
+
+def test_the_message_after_an_import_closes_by_itself_unless_the_box_is_unticked(monkeypatch):
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    app = QApplication.instance() or QApplication([])
+    from qtui import library_dialogs as LD
+    monkeypatch.setattr(LD, "AUTO_CLOSE_MS", 200)
+    assert settings.get_import_auto_close() is True                           # on to start with
+    box = LD.show_result(None, "Update Files", "Imported 3 files.")            # returns once it closed by itself
+    assert box.result() == QMessageBox.Ok
+    settings.set_import_auto_close(False)
+    closed = []
+    def press_ok():
+        b = next(w for w in app.topLevelWidgets() if isinstance(w, QMessageBox) and w.isVisible())
+        assert not b.checkBox().isChecked()
+        closed.append(True)
+        b.done(QMessageBox.Ok)
+    QTimer.singleShot(600, press_ok)                                         # still open after the 200 ms: the student closes it
+    LD.show_result(None, "Update Files", "Imported 3 files.")
+    assert closed == [True]
+    box2 = None
+    settings.set_import_auto_close(True)

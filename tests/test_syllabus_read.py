@@ -59,3 +59,12 @@ def test_class_times_from_words_and_from_codes():
     (m,) = R.find_meetings("Class meets MWF 10:00-10:50 AM")
     assert (m.days, m.start, m.end) == ((0, 2, 4), "10:00", "10:50")
     assert R.find_meetings("Office hours Tuesday 3-4 pm") == []                      # not a class
+
+
+def test_a_scale_with_the_symbol_fonts_greater_or_equal_is_read_letter_by_letter():
+    from library import syllabus
+    text = "The following rubric will be used to determine course grades. \nA  \uf0b3 88% \nB  \uf0b3 75% \nC  \uf0b3 63% \nD  \uf0b3 50% \nF  <  50% \nCLASS ATTENDANCE \n"
+    scale = syllabus._scale(text)
+    assert [(r["grade"], r["min"]) for r in scale] == [("A", 88), ("B", 75), ("C", 63), ("D", 50), ("F", 0)]       # not shifted by a line (B 88, C 75 ...)
+    assert syllabus.letter(84, {"scale": scale})[0] == "B" and syllabus.letter(40, {"scale": scale})[0] == "F"
+    assert [(r["grade"], r["min"]) for r in syllabus._scale("A >= 90%\nB >= 80%\nC >= 70%\n")] == [("A", 90), ("B", 80), ("C", 70)]

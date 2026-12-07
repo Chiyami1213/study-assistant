@@ -93,7 +93,7 @@ def chapter_parts(chapter):
 
 
 def speed_limit(chapter):
-    """Seconds of a speed round of this chapter: the seconds per question of Settings > Quizzes times the questions of the round (so rounds differ in length), or the guide's own limit when Settings says so."""
+    """Seconds of a speed round of this chapter: the seconds per question of Quiz Settings (the gear of the Quiz page) times the questions of the round (so rounds differ in length), or the guide's own limit when Settings says so."""
     q = settings.get_quiz()
     return chapter["speed"]["limit"] if q["use_guide_time"] else chapter["speed"]["n"] * q["speed_seconds"]
 

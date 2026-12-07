@@ -490,23 +490,26 @@ def set_eye_rest(**values):
     _save(data)
 
 
-DEFAULT_QUIZ = {"speed_seconds": 5, "use_guide_time": False}
+DEFAULT_QUIZ = {"speed_seconds": 5, "use_guide_time": False, "review_parts": ["concept", "speed"]}
 
 
 def get_quiz():
-    """Quiz settings: seconds a speed round gives for each question (the total of a round is that times its number of questions) and whether a guide's own time limit is used instead."""
+    """Quiz settings: seconds a speed round gives for each question (the total of a round is that times its number of questions), whether a guide's own time limit is used instead, and
+    `review_parts`: the quiz types that count for the exam review (a study guide is done once any of them is taken; conceptual questions and speed round by default)."""
     saved = _load().get("quiz", {})
     out = dict(DEFAULT_QUIZ)
     for k, v in saved.items():
         if k in out and type(v) is type(out[k]):
             out[k] = v
     out["speed_seconds"] = max(1, min(120, out["speed_seconds"]))
+    out["review_parts"] = [p for p in out["review_parts"] if p in ("concept", "speed", "guided", "closed")] or list(DEFAULT_QUIZ["review_parts"])     # exam review: the quiz types that count
     return out
 
 
 def set_quiz(**values):
     data = _load()
     data["quiz"] = {**get_quiz(), **values}
+    data["quiz"]["review_parts"] = list(data["quiz"]["review_parts"])
     _save(data)
 
 
@@ -839,6 +842,18 @@ def get_collapsed():
 def set_collapsed(sections):
     data = _load()
     data["collapsed_sections"] = sorted(sections)
+    _save(data)
+
+
+def get_import_auto_close():
+    """Does the message at the end of an import (Add Files, Update Files) close by itself after 3 seconds? On to start with; the box in the message changes it."""
+    v = _load().get("import_auto_close")
+    return True if v is None else bool(v)
+
+
+def set_import_auto_close(on):
+    data = _load()
+    data["import_auto_close"] = bool(on)
     _save(data)
 
 

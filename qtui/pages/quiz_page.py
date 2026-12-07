@@ -130,6 +130,9 @@ class QuizPage(QWidget):
         self.clear_all.clicked.connect(lambda: self.clear_history(None))
         self.clear_all.hide()
         top.addWidget(self.clear_all)
+        from qtui.page_settings import gear_button
+        self.gear = gear_button(self.open_settings, "quiz settings: speed round time and the quiz types that count for the exam review")
+        top.addWidget(self.gear)
         root.addLayout(top)
         self.stack = QStackedWidget()
         root.addWidget(self.stack, 1)
@@ -218,6 +221,13 @@ class QuizPage(QWidget):
         self.reload_courses()
 
     # ---------------------------------------------------------------- the main page, courses and the list
+    def open_settings(self):
+        """The gear: Quiz Settings (qtui/page_settings.py). A quiz being taken keeps its time; the list is drawn again."""
+        from qtui.page_settings import QuizSettingsDialog
+        QuizSettingsDialog(self.colors, self.window()).exec()
+        if self.run is None:                                              # a quiz being taken is not interrupted
+            self.show_home() if self.stack.currentIndex() == 0 else self.show_list()
+
     def set_colors(self, colors):
         if colors == self.colors:                                     # the colors the page was drawn with (start-up): nothing to draw again
             return

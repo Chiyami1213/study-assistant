@@ -166,13 +166,23 @@ def _covered(covers, chapters):
     return [c for c in chapters if F.in_scope(c.get("lecture"), wanted, parts)]
 
 
-def status(covers, chapters):
+def status(covers, chapters, counted=None):
     """The review status of an exam: None when its scope is not set, else {"items": [(label, pct or None)], "taken", "total", "average" (unaided percent of the quizzes taken, or None),
-    "ready" (percent: every covered chapter counts, one not quizzed as 0), "level"}. `chapters`: [{"lecture", "word", "title", "pct"}] as `studyfocus.course_material` gives them."""
+    "ready" (percent: every covered study guide counts, one not quizzed as 0), "level"}. `chapters`: [{"lecture", "word", "title", "pct", "quizzes"}] as `studyfocus.course_material` gives them;
+    with `quizzes` ([(part, percent or None)]) a guide with no quiz is left out and a guide counts as quizzed when any one of its quizzes was taken (its `pct`: the last attempts of the parts taken)."""
     covered = _covered(covers, chapters)
     if covered is None:
         return None
-    items = [(label(c), c.get("pct")) for c in covered]
+    if any("quizzes" in c for c in covered):                              # one quiz a study guide: done once ANY of its quizzes of the counted types (Settings > Quizzes, `counted`) is taken;
+        counted = set(counted or ("concept", "speed"))                    # a guide with none of those types is left out. Its percent: the last attempts of the counted types taken.
+        items = []
+        for c in covered:
+            mine = [(q, p) for q, p in c.get("quizzes") or () if q in counted]
+            if mine:
+                done = [p for _q, p in mine if p is not None]
+                items.append((label(c), round(sum(done) / len(done)) if done else None))
+    else:
+        items = [(label(c), c.get("pct")) for c in covered]
     taken = [p for _l, p in items if p is not None]
     total = len(items)
     average = round(sum(taken) / len(taken)) if taken else None
@@ -312,4 +322,5 @@ def exam_status(event, chapters=None):
         return None
     if chapters is None:
         chapters, _hw = F.course_material(event["course_id"], crud.part_tag(event["title"]))
-    return status(event["covers"], chapters)
+    from core import settings
+    return status(event["covers"], chapters, settings.get_quiz()["review_parts"])

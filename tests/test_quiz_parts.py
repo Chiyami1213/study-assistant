@@ -132,7 +132,7 @@ def test_the_closed_book_round_is_a_quiz_of_its_own_scored_by_the_student():
 
 def test_speed_round_time_is_seconds_per_question_from_settings():
     from core import settings
-    assert settings.get_quiz() == {"speed_seconds": 5, "use_guide_time": False}                            # the default: 5 seconds for each question
+    assert settings.get_quiz() == {"speed_seconds": 5, "use_guide_time": False, "review_parts": ["concept", "speed"]}                            # the default: 5 seconds for each question
     cid = crud.add_course("HUM 4", "Speed", "Fall 2026", 0, "Active")
     _add_note(cid, 1, '<section id="s1"><h2>One</h2></section><script>var BANK=[["a?",["y","n"],0,"x"],["b?",["y","n"],1,"x"],["c?",["y","n"],0,"x"],["d?",["y","n"],1,"x"]],N=3,LIMIT=90;</script>')
     ch = quizrun.course_chapters(crud.get_course(cid))[0]

@@ -161,7 +161,8 @@ class ImportDialog(QDialog):
             holder = QTableWidgetItem()
             self.table.setItem(r, 0, holder)
             self.table.setCellWidget(r, 0, box)
-            for col, text in ((1, c.status), (2, c.key if len(c.key) < 90 else "..." + c.key[-87:])):
+            short = "/".join(c.key.replace("\\", "/").split("/")[-2:])        # the last folder and the file name; the whole path in the tooltip
+            for col, text in ((1, c.status), (2, short)):
                 it = QTableWidgetItem(text)
                 if col == 2:
                     it.setToolTip(c.key)
@@ -321,15 +322,16 @@ def file_candidates(names, course_id=None):
 
 class UpdateFilesDialog(ImportDialog):
     """Update Files (a course page) and Update From Folder (the Library): the folder the files are kept in is remembered (for each course, else the Library's general folder) and read
-    when the window opens. It says how many files are new, changed or already in the Library; New and Changed Only (the usual) or Replace All; Add Files brings single files or zips too.
+    when the window opens. A box for each status ticks its files: New and Changed (ticked to start with) and Already in the Library (replaces those copies), each with its count; Add Files brings single files or zips too.
     `chosen()` is what to import (`LI.import_all`); the files of the folder that are in the Library already are remembered on Import, so a later change is noticed."""
-    MODES = (("fresh", "New and Changed Only", "ticks only the files that are new or changed since they were imported; a changed file replaces its stored copy"),
-             ("everything", "Replace All", "ticks every file of the folder: new ones are added and every file the library has already is replaced"))
+    STATUS_BOXES = (("New", "New", "files that are not in the library yet: they are added"),
+                    ("Changed", "Changed", "files that changed since they were imported: they replace their stored copies"),
+                    ("In Library", "Already in the Library", "files the library has already, unchanged: ticked, they replace their stored copies (replace all)"))
+    START = {"New", "Changed"}
 
     def __init__(self, course_id=None, parent=None, heading="Update Files"):
         super().__init__([], parent, heading)
         from PySide6.QtWidgets import QFileDialog
-        from qtui.widgets import Segmented
         self._file_dialog = QFileDialog
         self.course_id = course_id
         self.extra = []                                                   # files added one by one (Add Files)
@@ -349,14 +351,18 @@ class UpdateFilesDialog(ImportDialog):
             top.addWidget(b)
         lay.insertLayout(0, top)
         mode = QHBoxLayout()
-        mode.addWidget(QLabel("Update"))
-        self.mode = Segmented([(k, t) for k, t, _tip in self.MODES], "fresh")
-        self.mode.setToolTip("; ".join(f"{t.lower()}: {tip}" for _k, t, tip in self.MODES))
-        self.mode.changed.connect(self._mode)
-        mode.addWidget(self.mode)
+        mode.addWidget(QLabel("<b>Import</b>"))
+        self.status_boxes = {}
+        for status, name, tip in self.STATUS_BOXES:
+            box = QCheckBox(name)
+            box.setChecked(status in self.START)
+            box.setToolTip(tip)
+            box.toggled.connect(lambda on, st=status: self._toggle(st, on))
+            self.status_boxes[status] = (box, name)
+            mode.addWidget(box)
         mode.addStretch(1)
         lay.insertLayout(1, mode)
-        self.folder_cands, self.mode_key = [], "fresh"
+        self.folder_cands = []
         self.scan()
 
     def _typed(self):
@@ -401,7 +407,9 @@ class UpdateFilesDialog(ImportDialog):
 
     def _show(self):
         self.candidates = self.folder_cands + self.extra
-        LI.select(self.candidates, self.mode_key)
+        for status, (box, name) in self.status_boxes.items():           # what the boxes say, and the count of each status beside its name
+            LI.tick_status(self.candidates, status, box.isChecked())
+            box.setText(f"{name} ({sum(c.status == status for c in self.candidates)})")
         c = self.folder_cands
         count = (f"{len(c)} file{'s' if len(c) != 1 else ''} in the folder: {sum(x.status == 'New' for x in c)} new, {sum(x.status == 'Changed' for x in c)} changed since they were imported, "
                  f"{sum(x.status == 'In Library' for x in c)} already in the Library." if c else self.note or "No pdf or html files in that folder.")
@@ -412,11 +420,15 @@ class UpdateFilesDialog(ImportDialog):
         self.caption.setText(count)
         self._fill()
 
-    def _mode(self, key):
-        self.mode_key = key
+    def _toggle(self, status, on):
         self._read()
-        LI.select(self.candidates, key)
+        LI.tick_status(self.candidates, status, on)
         self._fill()
+
+    def _mode(self, key):
+        """Both at once: "fresh" = New and Changed, "everything" = every status (Replace All)."""
+        for status, (box, _name) in self.status_boxes.items():
+            box.setChecked(key == "everything" or status in self.START)
 
     def accept(self):
         self._read()
@@ -424,3 +436,54 @@ class UpdateFilesDialog(ImportDialog):
             if c.status == "In Library" and c.book_id and not c.picked:
                 settings.remember_import_source(c.key, c.size, c.mtime, c.book_id)
         super().accept()
+
+
+def run_import(parent, heading, chosen, remember=False, default_course=None, kept=None, notices=None):
+    """`LI.import_all` with a progress window: the file being imported, how many are done, and Cancel (stops before the next file; the files already in stay). Returns what import_all returns."""
+    from PySide6.QtWidgets import QApplication, QProgressDialog
+    total = len(chosen)
+    dlg = QProgressDialog(f"Getting ready to import {total} file{'s' if total != 1 else ''}...", "Cancel", 0, max(total, 1), parent)
+    dlg.setWindowTitle(heading)
+    from PySide6.QtWidgets import QProgressBar
+    bar = QProgressBar()
+    bar.setTextVisible(False)                                            # the line above says "3 of 5"; the thin bar of the app has no room for a percent
+    bar.setFixedHeight(8)
+    dlg.setBar(bar)
+    dlg.setRange(0, max(total, 1))                                       # a new bar starts at 0 to 100
+    dlg.setWindowModality(Qt.WindowModal)
+    dlg.setMinimumDuration(0)                                             # shown at once, even for one file
+    dlg.setMinimumWidth(520)
+    dlg.setAutoClose(False)
+    dlg.setAutoReset(False)
+    dlg.setValue(0)
+    dlg.show()
+    QApplication.processEvents()
+
+    def step(done, n, name):
+        dlg.setValue(done)
+        dlg.setLabelText(f"Importing {done + 1} of {n}: {name}" if name else "Backing up the library...")
+        QApplication.processEvents()                                     # repaint and read the Cancel button
+        return dlg.wasCanceled()
+
+    try:
+        return LI.import_all(chosen, remember, default_course, kept, notices, step)
+    finally:
+        dlg.close()
+
+
+AUTO_CLOSE_MS = 3000
+
+
+def show_result(parent, heading, text):
+    """The message at the end of an import. It closes by itself after 3 seconds when its box "Close by Itself After 3 Seconds" is ticked (remembered: `settings.get_import_auto_close`);
+    unticking the box while it is open keeps it open."""
+    from PySide6.QtCore import QTimer
+    box = QMessageBox(QMessageBox.Information, heading, text, QMessageBox.Ok, parent)
+    tick = QCheckBox("Close by Itself After 3 Seconds")
+    tick.setToolTip("the message after an import closes by itself; untick to keep it open until you press ok")
+    tick.setChecked(settings.get_import_auto_close())
+    tick.toggled.connect(settings.set_import_auto_close)
+    box.setCheckBox(tick)
+    QTimer.singleShot(AUTO_CLOSE_MS, lambda: box.done(QMessageBox.Ok) if tick.isChecked() and box.isVisible() else None)
+    box.exec()
+    return box

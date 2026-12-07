@@ -97,8 +97,10 @@ def test_the_window_has_the_menu_the_settings_page_and_rest_now(qapp, fresh_data
     # a change on the Settings page is saved
     from PySide6.QtWidgets import QSpinBox
     spins = w.settings_page.findChildren(QSpinBox)
-    assert len(spins) == 6                                            # rest length, skips, required rest, seconds per question, midterm and final countdown days
-    spins[3].setValue(9)
+    assert len(spins) == 3                                            # rest length, skips, required rest (the quiz and home settings open from the gear on those pages)
+    from qtui import page_settings
+    quiz_window = page_settings.QuizSettingsDialog({})                  # kept: its spin box lives as long as the window
+    quiz_window.findChildren(QSpinBox)[0].setValue(9)
     assert settings.get_quiz()["speed_seconds"] == 9
     settings.set_quiz(speed_seconds=5)
     w.settings_page._set_theme("plum")
