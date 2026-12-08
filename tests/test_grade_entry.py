@@ -182,3 +182,29 @@ def test_the_status_pill_and_the_button_keep_their_own_height_in_a_tall_row():
     row.show()
     QApplication.processEvents()
     assert row._pill.height() < 45 and row._grade_btn.height() < 50 and row.height() > 90      # the row is tall, they are not
+
+
+def test_the_edit_window_deletes_a_homework_or_an_exam_after_asking(monkeypatch):
+    pytest.importorskip("PySide6")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    app = QApplication.instance() or QApplication([])
+    from core import settings
+    from qtui.course_dialogs import InfoDialog
+    course, hw, ev = _course()
+    row = [h for h in crud.list_homework(course["id"]) if h["id"] == hw][0]
+    d = InfoDialog("homework", row, course)
+    assert d.delete_btn.text() == "Delete Homework"
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.No))
+    d._delete()
+    assert crud.list_homework(course["id"]) and not d.deleted                         # said no: nothing is deleted
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Yes))
+    d._delete()
+    assert d.deleted and crud.list_homework(course["id"]) == []
+    assert crud.homework_key("HW 1") in settings.get_homework_removed()[str(course["id"])]     # not brought back by a file or a task
+    event = [e for e in crud.list_events("2000-01-01", "2100-12-31") if e["id"] == ev][0]
+    x = InfoDialog("exam", event, course)
+    assert x.delete_btn.text() == "Delete Exam"
+    x._delete()
+    assert x.deleted and not [e for e in crud.list_events("2000-01-01", "2100-12-31") if e["id"] == ev]
+    assert app is not None

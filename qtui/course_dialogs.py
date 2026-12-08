@@ -355,7 +355,27 @@ class InfoDialog(GradeDialog):
             lay.insertWidget(at + 2, box, 1)
             self.scope = True
             self.setMinimumWidth(760)
+        self.deleted = False
+        name = "Exam" if kind == "exam" else "Homework"
+        self.delete_btn = self.buttons.addButton(f"Delete {name}", QDialogButtonBox.DestructiveRole)
+        from qtui import theme
+        red = theme.status("bad")
+        self.delete_btn.setStyleSheet(f"QPushButton {{ color: {red}; border: 1px solid {red}; background: transparent; }}")
+        self.delete_btn.setToolTip(f"deletes this {name.lower()} from the course page; its task in the task list and the files in the library are not touched")
+        self.delete_btn.clicked.connect(self._delete)
         self.resize(self.sizeHint().width(), min(860, self.sizeHint().height() + 40))
+
+    def _delete(self):
+        """Delete Homework / Delete Exam: after a question, the row of the course page goes (`crud.delete_homework` remembers it, so a Library file or a task does not bring it back).
+        The task of the Task List and the Library files are not touched."""
+        name = "exam" if self.kind == "exam" else "homework"
+        title = self.item.get("title") or name
+        if QMessageBox.question(self, f"Delete {name.title()}", f"Delete {title} from this course?\n\nIts task in the Task List and the files in the Library stay.",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        (crud.delete_event if self.kind == "exam" else crud.delete_homework)(self.item["id"])
+        self.deleted = True
+        self.accept()
 
     def _fill_from_prep(self, homework, chapters, slides):
         from study import examprep
