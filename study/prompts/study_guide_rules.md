@@ -40,7 +40,7 @@ These rules are a **base** that applies to every course, plus **course-type prof
 1. **Pick the type(s)** of the course from its syllabus, slides and textbook (a course can have two, for example Biochemistry = Biology + Chemistry, or Computational Physics = Math/Physics + Programming). State the chosen types and profile choices to the user at the start, so every guide of the course follows the same ones.
 2. **Apply the base**, then the profile(s) below. A profile never lowers the base's checks (themes, printing, layout, quiz, highlighter, naming); it changes which tools and content blocks the guide uses.
 3. **Drop what does not fit** (for example no equations list in a pure-humanities course, no Units rules without units), and tell the user rather than leaving empty sections.
-4. **Source type**: lecture-based courses follow the slides first; textbook-only courses use the textbook as the main source, tag content "from textbook" instead of "from slides", and label additions "Beyond the textbook" (the grey callout).
+4. **Source type**: lecture-based courses follow the slides first; textbook-only courses use the textbook as the main source, tag content "from textbook" instead of "from slides", and label additions "Beyond the textbook" (the gray callout).
 5. **A tailoring that proves reusable** can be added back into this file (as a new profile or a change to one) once the user agrees.
 
 ### Profiles
@@ -56,7 +56,7 @@ These rules are a **base** that applies to every course, plus **course-type prof
 | **Programming, CS, data** | syntax-highlighted code blocks with copy buttons, step-through code or algorithm animations with a variable watch, complexity plots, trace tables, runnable mini-demos where safe, output-prediction quiz items | units and dimensions |
 | **Statistics, probability** | distribution explorers with sliders, simulation labs (sampling, CLT, regression), worked examples with Guided mode, formula sheet, decision flowcharts for choosing a test | none |
 | **Humanities, social science, law** | timelines, concept maps, comparison tables, key-term glossary, argument or case summaries in the readable-prose forms, primary-source quotes with citations, essay-style conceptual quiz questions | equations, labs, units, derivations |
-| **Textbook-only courses** (any type) | textbook as main source, "from textbook" tags, grey "Beyond the textbook" callouts, chapter structure as the guide structure | slide-based rules (replace "slides" with "textbook") |
+| **Textbook-only courses** (any type) | textbook as main source, "from textbook" tags, gray "Beyond the textbook" callouts, chapter structure as the guide structure | slide-based rules (replace "slides" with "textbook") |
 
 Rules that already live elsewhere in this file and are part of these profiles: Interactive Models, Plots and Labs for Engineering and STEM, Rotatable 3D Figures, Guided Mode, Plots and Charts, Language Courses: Native Script.
 
@@ -87,7 +87,7 @@ Rules that already live elsewhere in this file and are part of these profiles: I
    - each section box collapses/expands (▸/▾), with **Open all** and **Close all** buttons
    - ending sections appear as nodes too
    - every node is clickable and jumps to its section
-   - **The root box fits its content.** The root's key equations are written one formula per line (split a long chain such as `a, \qquad b, \qquad c` into separate lines); the box grows to the widest formula (up to a cap) and no equation scrolls, clips or overlaps a neighbouring box. If one formula is wider than the cap, shorten the root equation instead of shrinking the font. The same holds for the local mind maps' root.
+   - **The root box fits its content.** The root's key equations are written one formula per line (split a long chain such as `a, \qquad b, \qquad c` into separate lines); the box grows to the widest formula (up to a cap) and no equation scrolls, clips or overlaps a neighboring box. If one formula is wider than the cap, shorten the root equation instead of shrinking the font. The same holds for the local mind maps' root.
    - The root keeps a clear gap to the section boxes (at least 20 px at 1360 px wide).
 2. **Lecture/chapter sections** (numbered)
    - **local mind maps** may be added inside a section when they make the content easier to understand (e.g. classifying system types, connecting the forms of a law, comparing two cases); same visual style as the overview map, compact and always open, leaves may carry math and links to equation numbers
@@ -113,7 +113,7 @@ A guide whose course relies on recurring assumptions has an **Assumptions List**
 
 When a section or subsection is **abstract** (definitions, formal set-up, derivation-heavy theory with no obvious physical picture), put a short box at its very top, before any equation.
 
-1. The box is **folded by default** (see rule 6) and always has the same three labelled lines: **The point** (one or two plain sentences on what the section is trying to say), **Why it matters** (where the result is used next in the chapter), and **Keep for the exam** (what to memorize and what only to recognize).
+1. The box is **folded by default** (see rule 6) and always has the same three labeled lines: **The point** (one or two plain sentences on what the section is trying to say), **Why it matters** (where the result is used next in the chapter), and **Keep for the exam** (what to memorize and what only to recognize).
 2. Plain words in the guide's own wording, not copied from slides. The detailed text below stays unchanged.
 3. Only for abstract sections, not concrete or numerical ones; confirm with the user which sections get one.
 4. Suggested markup: `div.gist` with a `div.gist-h` label and a `dl` of `dt`/`dd` pairs.
@@ -146,7 +146,7 @@ When a whole section rests on one model (hard spheres, rigid rotor, thermally pe
 A question that appears on a lecture slide is shown as a standard **foldable Question box**, the same in every chapter of every course.
 
 1. **Markup**: `<details class="callout note fold slideq"><summary><span class="fq"><span class="sqtag">Question</span> QUESTION TEXT</span></summary><div class="fbody">ANSWER</div></details>`. The tag reads "Question", not "Slide question".
-2. **Closed**, it shows a small uppercase pill, the bold question text and a ▸ marker that rotates when open, in a grey left-bordered callout. **Answers are in the guide's own words**, never copied slide text.
+2. **Closed**, it shows a small uppercase pill, the bold question text and a ▸ marker that rotates when open, in a gray left-bordered callout. **Answers are in the guide's own words**, never copied slide text.
 3. **CSS**: `details.fold{padding:0 14px}`, summary `cursor:pointer;list-style:none;font-weight:600;padding:6px 0` with the default marker hidden, `.fq::after` the ▸ (rotated 90° when `[open]`, transition .15 s, muted color), `.fbody{padding:0 0 8px}`, `details.fold .eqb{margin:10px 0}`, `.sqtag` a small uppercase bordered pill; in print the ▸ is removed.
 4. **Scripts**: the `beforeprint` and `afterprint` handler includes `details.fold` (open for print), and the hash opener uses `closest('details.deriv, details.fold')` so a link into a folded answer opens it.
 5. The same box is used for every chapter of a course; when the format changes, all chapters are rebuilt.
@@ -160,7 +160,7 @@ Every numerical worked example has a second, interactive **Guided** mode next to
 3. **Method steps are multiple choice**: each step asks one question about the method (which equation, which quantity, which unit conversion, what the result should look like) or a simple calculation. Three or four options, one correct, and every option carries a short reason shown after the choice. The wrong options are real student mistakes.
 4. **The tool does the hard math**: after the right pick, the step shows the arithmetic as a boxed equation with substituted numbers and result, numbered (E5.1), (E5.2)…. The student never runs a calculator. A **Show me this step** button reveals a step without penalty.
 5. **One step in view, in the same space**: finished steps are not stacked below and the example does not grow. Answering swaps the content in place and **Next step ▸** moves on.
-6. **Progress bar changes colour only** (done, current): equal-width segments with "Step n of N", always the same height; they never grow, shrink or move. Guided-mode classes are prefixed (`g-`) so no dashed border, spacing or other style leaks in from a similarly named class.
+6. **Progress bar changes color only** (done, current): equal-width segments with "Step n of N", always the same height; they never grow, shrink or move. Guided-mode classes are prefixed (`g-`) so no dashed border, spacing or other style leaks in from a similarly named class.
 7. **Wrong answers**: the option is marked, its reason shown, and the student tries again. No scoring.
 8. **Finish**: the final answer in a yellow-edge box with units in parentheses, a **Restart this example** button, and the Worked-solution toggle stays available.
 9. **Math** follows the usual rules (LaTeX in options, reasons and boxes, `\vec` for vectors, units in parentheses with a center dot). Option order rotates per step and example, and reasons never refer to an option by position.
@@ -195,6 +195,7 @@ Everything that moves or reads out is held to the same rules as the notes, and i
 4. **Pitfalls that broke guides**: `%` inside `\text{}` must be `\%`; write `<` and `>` as `\lt` and `\gt` inside JavaScript strings (never `&lt;` or `&gt;`); a label drawn on a canvas goes through the same LaTeX path as the page (no separate unconverted string); a string that still shows a literal `\(` on the page is a failure.
    - **No `<`, `>` or `&` in math strings, in any form.** Inside any math span in script text (lab readout strings, lab notes, tooltips, guided-step data, quiz and speed-round banks, tutorial JSON), never write `&lt;`, `&gt;`, `&amp;` or a bare `<` or `>`: write `\lt` and `\gt` with a trailing space (`\\lt` and `\\gt` in JSON). Readouts set from a script string reach MathJax without passing the HTML parser, so an entity prints "Misplaced &"; a string set with `innerHTML` loses a bare `<` before a letter, because the browser reads it as a tag. Entities are only safe in math that sits in the HTML body.
 5. After a build, **scan the rendered page for plain-text math** in controls, readouts and labels (Greek letters, `_`, `^`, `⁄`, ` = ` between single letters outside `\(...\)`); every hit is converted.
+6. **Canvas labels use LaTeX too**, never pseudo-text such as `T_o`, `Q₂` or `W_max`. Load a small canvas-TeX patch that makes `ctx.fillText` and `ctx.measureText` render any `\( … \)` run through MathJax `tex2svg` and draw it as an image, so lab code just writes `'\\(T_{o}\\)'` in canvas strings (the label guard and label-overlap checks still apply).
 
 ### Controls and Spacing
 
@@ -204,7 +205,7 @@ Everything that moves or reads out is held to the same rules as the notes, and i
 
 ### Readouts Stay Inside Their Boxes
 
-1. **Nothing in a readout, control label or simulation readout extends past its own box.** Typeset math does not wrap, so a long label or value (for example a long check equation) spills into the neighbouring area. Keep readout labels short; move a long identity into the value or into the lab description.
+1. **Nothing in a readout, control label or simulation readout extends past its own box.** Typeset math does not wrap, so a long label or value (for example a long check equation) spills into the neighboring area. Keep readout labels short; move a long identity into the value or into the lab description.
 2. **Guard script**: every guide includes a small script that, after math is typeset and on resize, checks each readout cell and lets an overflowing cell span two grid columns, or the whole row if it still does not fit.
 3. **Check before delivery with MathJax actually loaded** (not blocked), at desktop and phone width, with all folds open: compare each readout cell's box with the right edge of the math inside it; none may stick out. A check with the math library blocked cannot see this bug, because untypeset TeX wraps like text.
 
@@ -212,13 +213,15 @@ Everything that moves or reads out is held to the same rules as the notes, and i
 
 1. **Nothing is drawn on top of anything else that carries meaning.** Vector and phasor labels sit just beyond the arrow tip, along the arrow's direction; angle labels sit on the opposite side of the pole or point from the line they describe, never on the line or on the axis; labels of different objects never overlap each other.
 2. **Collision handling**: every canvas that places several labels runs a simple placement pass (compare bounding boxes, push a colliding label along the arrow direction or up or down by one line height, repeat a few times). A label near an axis or arrow keeps a halo or opaque background so the line does not run through the text.
-3. **Block diagrams**: every box and summing junction is filled opaquely (surface colour under the tint) so wires never show through a label such as \(H = 1\); wires end at the box edge; a feedback wire does not cross a label.
+3. **Block diagrams**: every box and summing junction is filled opaquely (surface color under the tint) so wires never show through a label such as \(H = 1\); wires end at the box edge; a feedback wire does not cross a label.
 4. **Plot limits** keep every marker, label and arrow inside the plot area at the default slider values and at both slider extremes; overlaps are checked at the extreme slider values too.
 5. **Canvas labels never overlap or spill past the canvas edge**, at desktop, tablet and phone widths: put readout text in short separate lines, and shrink-to-fit any caption wider than its space. Verify by hooking `fillText` in a Playwright scan at 1200, 700 and 390 px, flagging text boxes outside the canvas width and pairwise overlaps. A small drop-in guard script placed right after `<head>` can do this automatically: wrap `fillText` on every canvas, shrink or wrap text wider than the canvas, keep labels inside the edges, and move a label that would sit on another label to the nearest free line. Limits: such a guard can't see text drawn over shapes (check those by eye), and busy apparatus drawings get a min-width inside a sideways-scrolling wrapper (`.cvwide{overflow-x:auto}`) on phones rather than being squeezed.
+6. **Curve labels at a shared x** (for example a family of lines all labeled at x = 4.7) are stacked at least 11 px apart and clamped inside the plot top. A label on a reference curve sits above one neighboring curve and below the other, never on a line.
+7. **Canvas warnings or status notes beside an arrow label** go on their own lines, left-aligned after the label, and stay inside any drawn boundary box at 390 px.
 
 ### Continuous Traces
 
-1. **A curve that is physically continuous is drawn continuous.** Root loci, Nyquist and Bode curves, phase portraits, trajectories and any parametric trace are sampled adaptively: where two consecutive samples differ by more than a small fraction of the plot size, insert more samples between them (bisect the parameter, up to a depth limit) until the jump is small. Matching branches between neighbouring samples is by nearest root with a global assignment, not by sorted order, so branches never swap or kink.
+1. **A curve that is physically continuous is drawn continuous.** Root loci, Nyquist and Bode curves, phase portraits, trajectories and any parametric trace are sampled adaptively: where two consecutive samples differ by more than a small fraction of the plot size, insert more samples between them (bisect the parameter, up to a depth limit) until the jump is small. Matching branches between neighboring samples is by nearest root with a global assignment, not by sorted order, so branches never swap or kink.
 2. **A kink, gap or straight chord across a curve is a bug.** Check the plot where branches meet the real axis, at break-in and break-away points, at crossings of the imaginary axis, and near poles.
 3. **Numerical check**: compute the largest jump between consecutive samples of each trace (in plot units) and fail the build above a small threshold, except at a true discontinuity, which is drawn as separate segments.
 
@@ -234,7 +237,7 @@ For engineering and STEM courses, **use interactive visuals wherever they help u
 
 1. **Every figure is a detailed, anatomically or physically accurate original drawing**, never a box-and-arrow placeholder. Use shading, real shapes and leader-line labels.
 2. **Checked against the course textbook's matching figure, never traced from it.** If the textbook figure itself is wrong, log it in Errata instead of copying the mistake.
-3. Every labelled part is clickable, and a **Test me** mode hides its name.
+3. Every labeled part is clickable, and a **Test me** mode hides its name.
 4. No "My textbook figure" upload button.
 
 ### Rotatable 3D Figures
@@ -263,7 +266,7 @@ When the geometry of a key equation benefits from it (for example a beam diverge
    - **Never label several nearby points with text next to the points.** When markers can sit close together (most probable, mean and rms speed), draw each as a colored dot with a dotted drop line to the axis and put the names in the legend. Check at the extreme slider settings and at phone width that nothing overlaps.
 2. **When a formula's geometry is not obvious** (for example why the collision cross-section is \(\pi d^{2}\) and not \(\pi\left(\frac{d}{2}\right)^{2}\)), add a small interactive figure that shows it, with a drag control and a Monte Carlo check where one fits.
 3. **Process diagrams mark the quantities the equations use**: a collision picture shows the impact parameter \(b\), the deflection angle, and the velocity vectors before and after with the lecture's symbols (\(c\), \(z\), \(g\) and primes), and the drawn directions agree with the lecture's sign convention (for example \(g = z - c\)).
-4. **Regime parameters** (Knudsen number, Reynolds number, Mach number) use the draggable log-scale **regime bar** (for example a Knudsen-number bar), with the regimes labelled along the scale.
+4. **Regime parameters** (Knudsen number, Reynolds number, Mach number) use the draggable log-scale **regime bar** (for example a Knudsen-number bar), with the regimes labeled along the scale.
 
 ### Lab Tutorial (Popup Step Guide)
 
@@ -274,7 +277,8 @@ When the geometry of a key equation benefits from it (for example a beam diverge
 5. **Steps are written by hand** for each lab, in the order a student would explore it, not auto-split from the old paragraph.
 6. **No overlap**: if a lab already has its own "Step 1, Step 2..." panel or Prev/Next step buttons that say the same thing as the tutorial, move those steps into the tutorial and remove the original panel from the screen, so nothing is shown twice. The lab then shows the full picture by default.
 7. **Lab explanations go in a circled ? helper icon, not in paragraphs.** Short notes about a figure or readout (what a bar, curve or color means; caveats such as which losses are lumped together) open from a small circled **?** on the lab instead of staying as prose beside or under it. **The ? never overlaps drawn content**: it does not float over the canvas, a bar, a caption or a readout. Give it its own strip (a row below the figure, right-aligned), and check at 1200, 700 and 390 px that its box touches no drawn label or shape.
-8. **Step data** per lab: a JSON array in `<script type="application/json" class="tourdata">`; each step has `t` (selector inside the lab), `h` (html), and optionally `set` (`{inputId: value}`), `click` (button id) and `ev` (`[eventName, detail]`). Apostrophes are written plainly, never as a backslash plus apostrophe (a stray backslash showed in "Sutherland's"); the check in Layout Checks searches all rendered text for it.
+8. **The tutorial highlight never crosses the lab border.** When a highlighted target is within 8 px of any edge of its `.lab` (full-width canvases, either half of a side-by-side figure), add class `tour-in` with `.tour-hl.tour-in{outline-offset:-3px}` so the outline is drawn inside the target, and remove `tour-in` together with `tour-hl` on the next step or close. Check: step through every tutorial at 1100 and 390 px and confirm the target rect plus the outline extent stays inside the `.lab` rect.
+9. **Step data** per lab: a JSON array in `<script type="application/json" class="tourdata">`; each step has `t` (selector inside the lab), `h` (html), and optionally `set` (`{inputId: value}`), `click` (button id) and `ev` (`[eventName, detail]`). Apostrophes are written plainly, never as a backslash plus apostrophe (a stray backslash showed in "Sutherland's"); the check in Layout Checks searches all rendered text for it.
 
 ### Lab Layout and Content Conventions
 
@@ -338,12 +342,14 @@ Particle and motion simulations (speeds, collisions, gases) must not glitch at h
 7. **Closed integrals use `\oint`**, never `\oiint` (or `\oiiint`): MathJax does not render them. For a closed surface integral write `\oint_{S}`.
 8. **Braces on every subscript and superscript**: write `C_{n}H_{m}`, `C_{n}H_{2n+2}`, `x_{i}^{2}`, never `C_nH_m` or a bare `_` or `^` chained after another. KaTeX accepts the bare form but MathJax 3 fails with "Double subscripts" or "Double exponent".
 9. **Check every formula with real MathJax 3** (the same version the page loads, not KaTeX alone) before delivering; any math error shown on the page is fixed on every chapter of the course.
+10. **Wide math never makes the page scroll sideways.** Every page adds the CSS `mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%}` and a small script that runs after MathJax typesets, on every `details` toggle and on resize: any inline math (`\( \)`) wider than its block becomes its own block that scrolls sideways. The script sets styles with `style.setProperty(..., 'important')`, so a page rule like `mjx-container:not([display="true"]){overflow:visible!important}` cannot win, and it skips tables, svg, mind maps and `data-tip` helpers. Check: no page scrolls sideways at 390 px with all folds open.
 
 ## Units and Dimensions
 
 1. **Units in parentheses**, e.g. (m), (kg).
 2. **Multiplied units use a center dot**: (Pa·s), (N·m), (kg·m⁻³).
 3. **Dimensions in square brackets**: [L] length, [T] time, [M] mass.
+4. **One sign convention per course** for work and heat (and any other signed quantity), used on every page: guides, labs, examples, quizzes and homework or exam pages. State it once near the top (for example: \(W\) and \(Q\) positive into the system). A slide or textbook that uses the opposite sign gets an Errata or Convention row noting the difference, never a second convention inside the page.
 
 ## Text Style
 
@@ -360,6 +366,7 @@ Particle and motion simulations (speeds, collisions, gases) must not glitch at h
    - Every panel shows when printed.
    - After restructuring, check automatically that no number or bold term from the original text is missing.
 5. **Capitalization rules never change case-sensitive tokens.** Uppercase table headers, tags, pills and other labels (`text-transform: uppercase`) and the Title Case rule do not apply to element symbols (Li, Na, Ar) or units (eV, mN, s, m·s⁻¹, kW), which keep their exact case. Wrap the token in `<span class="nc">` with `.nc{text-transform:none}` placed after the main styles.
+6. **US English spelling everywhere** on the page (text, labels, legends, helper text, quiz, alt text): color, gray, center, labeled, modeling, behavior, neighbor, analyze, memorize, memorizing, organization, meter and liter, never the British forms (colour, grey, centre, labelled, modelling, behaviour, neighbour, analyse, memorise, organisation, metre, litre). Proper names and quoted titles keep their own spelling. Before delivery, scan each page's visible text for the British forms and fix every hit.
 
 ## Quiz
 
@@ -518,10 +525,10 @@ The same underline style is used on homework, exam prep, grades and reflection p
 
 ## Content Beyond the Slides and Errors in Sources
 
-1. **Guide content is lecture-focused.** Everything in the main flow comes from the lecture slides. Include extra material ("Beyond the lecture") **only when it is really necessary to help the reader understand the lecture content**; if the lecture is understandable without it, leave it out. When included, present it as **supplemental** (the grey callout or a closed "Beyond the lecture" fold below), never as part of the lecture's derivation, examples, quiz or equation sheet. Example: if a slide gives only \(\frac{1}{2}\epsilon_{0}E_{acc}^{2}\) for the electrostatic force and never mentions the momentum flux, the guide does not present momentum flux as lecture content.
+1. **Guide content is lecture-focused.** Everything in the main flow comes from the lecture slides. Include extra material ("Beyond the lecture") **only when it is really necessary to help the reader understand the lecture content**; if the lecture is understandable without it, leave it out. When included, present it as **supplemental** (the gray callout or a closed "Beyond the lecture" fold below), never as part of the lecture's derivation, examples, quiz or equation sheet. Example: if a slide gives only \(\frac{1}{2}\epsilon_{0}E_{acc}^{2}\) for the electrostatic force and never mentions the momentum flux, the guide does not present momentum flux as lecture content.
 2. **When content beyond the lecture is moved or deleted, update everything that rests on it in the same pass**: the quiz questions (Part 1 and the speed round), the guided practice problems (Part 3), and worked examples with their guided steps. Any question or step that tests or rests on the removed content is replaced with a slide-based one or cut. No reference to a deleted equation is left behind: equation sheet, "In short" boxes, mind map leaves, lab tutorial takeaways, errata links. **Check against the actual slide PDF before calling a guide lecture-focused.**
 3. **Labs and example diagrams use only the quantities the lecture slides give**: the variables, parameters, sliders, readouts and plotted quantities in a lab or example diagram come from the slides' own equations and figures. A quantity the slides never use (for example a textbook-only flux or a derived variable) is not added to a lab or diagram, except as supplemental content under rule 1. Sliders, inputs, readouts, plotted curves and tutorial steps all come from the slides. When content is cut or folded as beyond the lecture, the lab and the example's interactive diagram are tailored in the same pass, so no control or readout rests on a relation the slides do not have. Example: if a slide gives only \(F_{A} = \frac{1}{2}\epsilon_{0}E_{acc}^{2}\) and never \(E = \frac{4}{3}\frac{V}{d}\), the lab and Example 2 take \(E_{acc}\) itself as the input (one slider and a probe showing the slide's integral building up), not voltage and gap, and the Child-Langmuir readouts are removed.
-4. **Content added beyond the slides** (extra derivations, textbook material, clarifications) goes in a grey callout labelled **beyond the slides**, so slide content and additions are always distinguishable.
+4. **Content added beyond the slides** (extra derivations, textbook material, clarifications) goes in a gray callout labeled **beyond the slides**, so slide content and additions are always distinguishable.
 5. **A slide typo or a textbook error is never silently fixed.** The guide uses the correct form, and the error is recorded in the Errata section, grouped by source, with the check that exposed it.
 
 ## Sources
