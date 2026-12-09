@@ -4,7 +4,7 @@
 
 ---
 
-Version 1.2.0. See the [changelog](CHANGELOG.md) for what changed in each release.
+Version 1.2.1. See the [changelog](CHANGELOG.md) for what changed in each release.
 
 **A personal study desk for university coursework.** Keep a course's textbooks, lecture slides, notes, homework and exams in one library, read them side by
 side, and let the app keep track of deadlines, grades and outlines. It runs on your computer, in its own desktop window, and your files, notes and grades stay there. The app goes online only for three things: **Import From Calendar** reads the calendar link you give it (and reads it again when the app opens, which you can turn off), notes with math load the MathJax library from the jsDelivr CDN when you open them, and **Report an Issue** opens a pre-filled GitHub page in your browser, which sends nothing until you press Submit there.
@@ -68,13 +68,18 @@ Questions about installing, antivirus warnings, your files, backups and shortcut
 
 ## What's new
 
+**1.2.1**
+- **Course icons and schools:** 131 course icons by field with a search box and a field box (a course without a chosen one gets an icon that fits its name), and a School box with about 240 US colleges and universities you can type to search.
+- **Exams and quizzes:** exam review bars count the study guide quizzes done, a re-imported guide keeps its quiz scores after small edits, Delete Homework / Delete Exam, and the Quiz page names the right course.
+- **Home and Courses:** Home suggests marking a finished course Completed, the Status menu on every course tile, an exam you finish leaves Coming Up, Update Files with one box per status and a progress window, Export and Import of a part (merge), five color-blind themes, and closed-book cards with "16×" labels. The tree of knowledge is gone. See the [changelog](CHANGELOG.md).
+
 **1.2.0**
 - **Exam scope and review progress:** Edit on every homework and exam (grade, notes, what an exam covers, Fill From Preparation), the review bar of each upcoming exam, Auto-Plan that follows the quizzes of what an exam covers, equation sheets with the guides' importance boxes, and a course tour that walks through it all.
 - **Quizzes:** View for each quiz, chapters in parts shown as nested boxes, Ch / Lec numbering from the file name; **15 color themes**; tables in one rounded box, columns that line up, and button text that is never cut.
 - **A native program.** Study Assistant is now a native desktop program (Qt) instead of a web page in a window: it opens and moves faster, works the same on every device, and uses the same data folder as before. Every page is native, including the Calendar with dragging, resizing and dropping, the PDF reader with drawing, helpers and grade pages beside the paper, merging courses, the syllabus and outline editors, the tour and all of Settings.
 - **Exam countdown on Home** in the course's color (midterms from 2 weeks, finals from 3 weeks before the first final, set with the gear at the top right of Home) and the days to the last lecture; a **Not Graded** list in the Homework tab; a **quiz check** whenever a study guide is replaced.
 - **Auto-Plan suggests, you accept**, with what to review for each exam session and block lengths chosen by the kind of work; **Study Guides** as a category of their own in the Library and Resources; the planner's **Daily Times on a slider**; the loading screen with its progress bar is back; every Library card and tile is the same size. See the [changelog](CHANGELOG.md).
-- Install it with `StudyAssistant-1.2.0-Windows-Installer.zip`; `python run.py` starts it from the source. The Mac builds stopped with the web interface (the last one is 1.1.3).
+- Install it with `StudyAssistant-1.2.1-Windows-Installer.zip`; `python run.py` starts it from the source. The Mac builds stopped with the web interface (the last one is 1.1.3).
 
 **1.1.3**
 - **Up to four quizzes for every chapter** in the course Quiz tab: conceptual questions, a timed speed round, guided numerical practice and a closed-book round of equations to write from memory, taken separately and counted together in the chapter's total. Guides may have any mix of them.

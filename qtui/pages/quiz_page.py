@@ -287,6 +287,8 @@ class QuizPage(QWidget):
         if self.run is not None:
             self._drop_run()
         self.course = crud.get_course(course_id)
+        if self.courses.findData(course_id) < 0:        # a course that got its quizzes after the box was filled: fill it again, so the box names the course shown
+            self._fill_courses(course_id)
         self.courses.blockSignals(True)
         i = self.courses.findData(course_id)
         if i >= 0:
@@ -295,16 +297,20 @@ class QuizPage(QWidget):
         self.show_list()
 
     def reload_courses(self, select=None):
+        self._fill_courses(select if select is not None else self.course["id"] if self.course else None)
+        self._course_changed()
+
+    def _fill_courses(self, select=None):
+        """The course box: only the courses that have quizzes, `select` chosen (else the first)."""
         books = crud.list_books()
-        courses = [c for s in crud.STATUSES for c in crud.courses_by_status(s) if quizrun.course_chapters(c, books)]          # only the courses that have quizzes
+        courses = [c for s in crud.STATUSES for c in crud.courses_by_status(s) if quizrun.course_chapters(c, books)]
         self.courses.blockSignals(True)
         self.courses.clear()
         for c in courses:
             self.courses.addItem(crud.label(c), c["id"])
-        i = self.courses.findData(select if select is not None else self.course["id"] if self.course else None)
+        i = self.courses.findData(select)
         self.courses.setCurrentIndex(max(0, i) if courses else -1)
         self.courses.blockSignals(False)
-        self._course_changed()
 
     def set_course(self, course_id):
         """Shows the quizzes of this course (when nothing is being taken)."""

@@ -735,3 +735,83 @@ def test_the_rested_card_closes_by_itself_after_three_seconds(qapp, monkeypatch)
     wait(500)
     assert not ctrl.overlay.isVisible() and ctrl.mode is None
     win.close()
+
+
+def test_the_photo_buttons_of_edit_course_keep_their_text_when_the_photo_note_grows(qapp, fresh_data, monkeypatch):
+    from core import crud
+    from library import photos
+    from qtui.course_dialogs import EditCourseDialog
+    cid = crud.add_course("QT 20", "Orbital Mechanics", "Fall 2024", 0, "Active")
+    monkeypatch.setattr(photos, "photo_path", lambda _id: "photo.png")      # a photo is set: Choose Photo and Remove Photo
+    d = EditCourseDialog(crud.get_course(cid))
+    d.show()
+    qapp.processEvents()
+    d._remove_photo()                                                        # "The photo will be removed": the note wraps, the buttons keep their width
+    d.photo_label.setText("a very long photo file name that would never fit on the line beside the buttons.png")
+    qapp.processEvents()
+    assert len(d.photo_buttons) == 2
+    for b in d.photo_buttons:
+        assert b.width() >= b.sizeHint().width(), b.text()
+    d.close()
+
+
+def test_a_course_gets_an_icon_chosen_by_search_or_field_or_suggested_from_its_name(qapp, fresh_data):
+    from core import crud
+    from library import courseicons
+    from qtui.course_dialogs import AddCourseDialog, EditCourseDialog, IconPicker
+    names = [n for _, ns in courseicons.FIELDS for n in ns]
+    assert len(names) >= 100 and len(set(names)) == len(names)
+    assert all(courseicons.svg_text(courseicons.value(n)) for n in names)                 # every icon offered has a drawing
+    assert courseicons.suggest("Orbital Mechanics", "AAE 532") == "svg:orbit_transfer"
+    assert courseicons.suggest("Organic Chemistry") == "svg:benzene"
+    pick = IconPicker()
+    pick.search.setText("orbital")                                                          # a subject finds the icon it suggests
+    assert "orbit_transfer" in pick.buttons
+    pick.search.setText("rocket")
+    assert set(pick.buttons) >= {"rocket", "rocket_engine"} and "dna" not in pick.buttons
+    pick.search.clear()
+    pick.field.setCurrentText("Biology and Medicine")
+    assert "dna" in pick.buttons and "rocket" not in pick.buttons
+    pick.search.setText("zzzz")
+    assert not pick.buttons and not pick.empty.isHidden()
+    add = AddCourseDialog()
+    add.name.setText("Orbital Mechanics")
+    add.code.setText("AAE 532")
+    add.school.setText("Purdue University")
+    add._save()
+    c = crud.get_course(add.course_id)
+    assert c["icon"] == "svg:orbit_transfer" and c["school"] == "Purdue University"
+    edit = EditCourseDialog(c)
+    edit.icon = "svg:satellite"                                                             # what Choose Icon sets
+    edit._save()
+    assert crud.get_course(add.course_id)["icon"] == "svg:satellite"
+
+
+def test_the_school_box_offers_us_schools_by_full_name_and_finds_them_by_any_part(qapp, fresh_data):
+    from library import schools
+    from qtui.course_dialogs import SchoolBox
+    assert len(schools.SCHOOLS) >= 200
+    assert {"Georgia Institute of Technology", "Purdue University", "Massachusetts Institute of Technology"} <= set(schools.SCHOOLS)
+    box = SchoolBox("My Own College")
+    assert box.text() == "My Own College"                                                   # a school not in the list is kept as typed
+    done = box.completer()
+    done.setCompletionPrefix("purdue")
+    assert done.completionCount() >= 1 and "Purdue University" in [done.completionModel().index(i, 0).data() for i in range(done.completionCount())]
+
+
+def test_the_quiz_box_names_a_course_that_got_its_quizzes_after_the_page_was_built(qapp, fresh_data, monkeypatch):
+    from core import crud
+    from study import quizrun
+    from qtui.pages.quiz_page import QuizPage
+    a = crud.add_course("QZ 1", "First", "Fall 2026", 0, "Active")
+    from qtui import theme
+    b = crud.add_course("QZ 2", "Second", "Fall 2026", 0, "Active")
+    has = {a}
+    monkeypatch.setattr(quizrun, "course_chapters", lambda c, books=None: [{"x": 1}] if c["id"] in has else [])
+    monkeypatch.setattr(QuizPage, "show_list", lambda self: None)                           # only the course box is looked at
+    monkeypatch.setattr(QuizPage, "show_home", lambda self: None)
+    page = QuizPage(theme.colors("dark", "graphite"))
+    assert page.courses.findData(b) < 0
+    has.add(b)                                                                              # its guides were imported later
+    page.open_course(b)
+    assert page.courses.currentData() == b and page.course["id"] == b

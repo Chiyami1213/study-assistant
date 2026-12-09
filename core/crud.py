@@ -201,6 +201,11 @@ def update_course_fields(course_id, code, name, semester, school, category):
           (code, name, semester or "", school or None, category, course_id))
 
 
+def set_course_icon(course_id, icon):
+    """icon = `svg:<name>` or `:material/<name>:` (library/courseicons.py); None = the book."""
+    _exec("UPDATE courses SET icon=? WHERE id=?", (icon, course_id))
+
+
 def set_course_color(course_id, color):
     """color=None goes back to the default palette color."""
     _exec("UPDATE courses SET color=? WHERE id=?", (color, course_id))

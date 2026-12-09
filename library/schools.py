@@ -1,0 +1,60 @@
+"""US colleges and universities offered in the School box of Add Course / Edit Course (full official names). The box can be typed in: a school that is not here is kept as typed."""
+
+SCHOOLS = sorted({
+    # Georgia and the Southeast
+    "Georgia Institute of Technology", "University of Georgia", "Emory University", "Georgia State University", "Kennesaw State University", "Georgia Southern University",
+    "Mercer University", "Spelman College", "Morehouse College", "Clark Atlanta University", "Augusta University", "Valdosta State University",
+    "University of Florida", "Florida State University", "University of Central Florida", "University of South Florida", "Florida International University", "University of Miami",
+    "Florida Atlantic University", "Embry-Riddle Aeronautical University", "Florida Institute of Technology", "Florida A&M University",
+    "Auburn University", "The University of Alabama", "The University of Alabama at Birmingham", "The University of Alabama in Huntsville",
+    "Clemson University", "University of South Carolina", "Duke University", "University of North Carolina at Chapel Hill", "North Carolina State University",
+    "Wake Forest University", "University of North Carolina at Charlotte", "East Carolina University", "North Carolina A&T State University",
+    "University of Tennessee, Knoxville", "Vanderbilt University", "The University of Memphis", "Tennessee State University",
+    "University of Kentucky", "University of Louisville", "University of Mississippi", "Mississippi State University", "Louisiana State University", "Tulane University",
+    "University of Arkansas", "Virginia Polytechnic Institute and State University", "University of Virginia", "George Mason University", "Virginia Commonwealth University",
+    "Old Dominion University", "James Madison University", "William & Mary", "Washington and Lee University", "Howard University",
+    # Northeast
+    "Massachusetts Institute of Technology", "Harvard University", "Boston University", "Northeastern University", "Tufts University", "Boston College", "Brandeis University",
+    "University of Massachusetts Amherst", "University of Massachusetts Lowell", "Worcester Polytechnic Institute", "Williams College", "Amherst College", "Wellesley College",
+    "Yale University", "University of Connecticut", "Wesleyan University", "Brown University", "University of Rhode Island", "Dartmouth College",
+    "University of New Hampshire", "University of Vermont", "University of Maine", "Bowdoin College",
+    "Columbia University", "New York University", "Cornell University", "University of Rochester", "Rensselaer Polytechnic Institute", "Rochester Institute of Technology",
+    "Syracuse University", "Fordham University", "The City College of New York", "Stony Brook University", "University at Buffalo", "Binghamton University", "University at Albany",
+    "Stevens Institute of Technology", "The Cooper Union for the Advancement of Science and Art", "Clarkson University",
+    "Princeton University", "Rutgers, The State University of New Jersey", "New Jersey Institute of Technology", "Seton Hall University",
+    "University of Pennsylvania", "Carnegie Mellon University", "The Pennsylvania State University", "University of Pittsburgh", "Drexel University", "Temple University",
+    "Villanova University", "Lehigh University", "Swarthmore College", "Bucknell University", "Lafayette College",
+    "Johns Hopkins University", "University of Maryland, College Park", "University of Maryland, Baltimore County", "United States Naval Academy",
+    "Georgetown University", "The George Washington University", "American University", "The Catholic University of America", "University of Delaware",
+    # Midwest
+    "Purdue University", "Indiana University Bloomington", "University of Notre Dame", "Rose-Hulman Institute of Technology", "Ball State University",
+    "University of Illinois Urbana-Champaign", "University of Illinois Chicago", "Northwestern University", "The University of Chicago", "Illinois Institute of Technology",
+    "Loyola University Chicago", "Northern Illinois University", "Southern Illinois University Carbondale",
+    "University of Michigan", "Michigan State University", "Wayne State University", "Michigan Technological University", "Western Michigan University",
+    "The Ohio State University", "Case Western Reserve University", "University of Cincinnati", "Ohio University", "Miami University", "Kent State University", "University of Dayton",
+    "University of Wisconsin-Madison", "University of Wisconsin-Milwaukee", "Marquette University", "Milwaukee School of Engineering",
+    "University of Minnesota Twin Cities", "Carleton College", "University of Iowa", "Iowa State University", "University of Missouri",
+    "Missouri University of Science and Technology", "Washington University in St. Louis", "Saint Louis University", "University of Kansas", "Kansas State University",
+    "University of Nebraska-Lincoln", "Creighton University", "North Dakota State University", "University of North Dakota", "South Dakota State University",
+    # South and Southwest
+    "The University of Texas at Austin", "Texas A&M University", "Rice University", "University of Houston", "Texas Tech University", "Baylor University",
+    "Southern Methodist University", "Texas Christian University", "The University of Texas at Dallas", "The University of Texas at Arlington", "The University of Texas at San Antonio",
+    "The University of Texas at El Paso", "University of North Texas", "Texas State University", "Prairie View A&M University",
+    "University of Oklahoma", "Oklahoma State University", "Arizona State University", "The University of Arizona", "Northern Arizona University",
+    "University of New Mexico", "New Mexico State University", "New Mexico Institute of Mining and Technology",
+    # Mountain West
+    "University of Colorado Boulder", "Colorado State University", "Colorado School of Mines", "University of Denver", "United States Air Force Academy",
+    "University of Utah", "Utah State University", "Brigham Young University", "University of Nevada, Reno", "University of Nevada, Las Vegas",
+    "Montana State University", "University of Montana", "University of Wyoming", "Boise State University", "University of Idaho",
+    # West Coast, Alaska and Hawaii
+    "Stanford University", "California Institute of Technology", "University of California, Berkeley", "University of California, Los Angeles", "University of California, San Diego",
+    "University of California, Davis", "University of California, Irvine", "University of California, Santa Barbara", "University of California, Santa Cruz",
+    "University of California, Riverside", "University of California, Merced", "University of Southern California", "California Polytechnic State University, San Luis Obispo",
+    "California State Polytechnic University, Pomona", "San Diego State University", "San José State University", "California State University, Long Beach",
+    "California State University, Fullerton", "California State University, Northridge", "Santa Clara University", "Harvey Mudd College", "Pomona College", "Pepperdine University",
+    "Loyola Marymount University", "University of San Diego", "Naval Postgraduate School",
+    "University of Washington", "Washington State University", "Gonzaga University", "Seattle University", "Oregon State University", "University of Oregon", "Portland State University",
+    "University of Alaska Fairbanks", "University of Hawaiʻi at Mānoa",
+    # Service academies and other
+    "United States Military Academy", "United States Coast Guard Academy", "United States Merchant Marine Academy", "Air Force Institute of Technology",
+})
