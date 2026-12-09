@@ -291,7 +291,14 @@ When the geometry of a key equation benefits from it (for example a beam diverge
 7. **Long captions and drag/zoom hints** move into a circled **?** helper at the bottom right of the animation.
 8. **Control buttons** sit in one full-width row, spread evenly with no blank space on the left; on a phone, a compact grid with small labels that do not wrap.
 9. **Unit names written out in labels are capitalized** (Ampere, Volt, Ohm, Farad, Henry, Tesla); symbols keep their own case.
-10. Check the alignment with screenshots before delivering.
+10. **Side by side, not stacked**: one canvas plus a readout puts the animation or plot in the left half and the readout (a dashboard) in the right half; an animation plus a second plot go left and right at equal height; three parts become a 1x3 row. Below about 760 px everything stacks. Controls stay in a full-width row.
+11. **Readouts**: never put `display:flex` or grid on a readout that holds inline MathJax (each math run becomes its own line); keep it `display:block`. Show one quantity per line, label and value together, with no "·" chains and no redundant second line.
+12. **Alignment**: center the drawing on the element beside it and line up box edges.
+13. **Canvas legends** sit in a corner (top left by default), stacked vertically, never in a row across the top over the drawing.
+14. **Process-path plots** (p-V, T-S): each leg gets W and Q arrows crossing it, pointing into the shaded area for into the system and away for out, with LaTeX in/out subscripts; a zero W or Q shows no arrow and no "= 0".
+15. **Prefer one merged visual lab** that condenses a family of relations (for example a thermodynamic square with Maxwell and cyclic chains) over several small checker labs, and remove a lab that another one makes redundant.
+16. **A named formula the text only mentions in words** is written out as a numbered key equation (a suffix such as 7.6a avoids renumbering) and added to the Equation Sheet.
+17. Check the alignment with screenshots before delivering.
 
 ### ResizeObserver Errors
 
@@ -343,6 +350,7 @@ Particle and motion simulations (speeds, collisions, gases) must not glitch at h
 8. **Braces on every subscript and superscript**: write `C_{n}H_{m}`, `C_{n}H_{2n+2}`, `x_{i}^{2}`, never `C_nH_m` or a bare `_` or `^` chained after another. KaTeX accepts the bare form but MathJax 3 fails with "Double subscripts" or "Double exponent".
 9. **Check every formula with real MathJax 3** (the same version the page loads, not KaTeX alone) before delivering; any math error shown on the page is fixed on every chapter of the course.
 10. **Wide math never makes the page scroll sideways.** Every page adds the CSS `mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%}` and a small script that runs after MathJax typesets, on every `details` toggle and on resize: any inline math (`\( \)`) wider than its block becomes its own block that scrolls sideways. The script sets styles with `style.setProperty(..., 'important')`, so a page rule like `mjx-container:not([display="true"]){overflow:visible!important}` cannot win, and it skips tables, svg, mind maps and `data-tip` helpers. Check: no page scrolls sideways at 390 px with all folds open.
+11. **Red text in math is a failure, so scripts never glue TeX together.** MathJax prints an unknown macro as red text, not as an error node, so a check that only counts `mjx-merror` misses it. (a) When a script rewrites or joins TeX (stripping wrapper macros, concatenating strings, filling templates), keep a space or braces between a control word and a following letter: `\cdot\vr{dS}{d\vec S}` must never become `\cdotd\vec S`, and `2\pi\vr{r}{r}` never `2\pir`. (b) Before delivery, list every control word (backslash plus letters) in all math on the page, including script strings, JSON and folded sections, and fail on any that is not a known MathJax macro. (c) In the rendered check with real MathJax, open every fold and fail on red output as well as error nodes: any `mjx-merror`, any `[data-mjx-error]`, and any math node with `fill="red"` or `mathcolor="red"`.
 
 ## Units and Dimensions
 
