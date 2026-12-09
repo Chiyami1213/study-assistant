@@ -1,5 +1,5 @@
 """Courses (native): the course tiles (Recent, All, Active, Self-Study, Completed; category and sort), the page of one course with its Overview, Homework, Exams, Outline, Resources and Quiz, and adding, editing and deleting
-courses, merging courses, adding and editing the syllabus, the outline editor and the equation sheets (qtui/course_editors.py). The tree of knowledge and the guided tour are pages of their own (signals)."""
+courses, merging courses, adding and editing the syllabus, the outline editor and the equation sheets (qtui/course_editors.py). The guided tour is a page of its own (a signal)."""
 import re
 from datetime import date
 from pathlib import Path
@@ -384,7 +384,6 @@ class CoursesPage(QWidget):
     open_book = Signal(int)
     open_book_alone = Signal(int)                          # a problem file or a graded paper without its helper or grade explanation beside it
     quiz_requested = Signal(int)
-    tree_requested = Signal()
     tour_requested = Signal(int)
     open_book_page = Signal(int, int)
     changed = Signal()
@@ -454,10 +453,6 @@ class CoursesPage(QWidget):
         courses = groups[self.filter]
         if self.category != "All Categories":
             courses = [c for c in courses if c.get("category") == self.category]
-        if self.filter == "All":
-            tree = QPushButton("Tree of Knowledge")
-            tree.clicked.connect(self.tree_requested.emit)
-            lay.addWidget(tree, 0, Qt.AlignLeft)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)

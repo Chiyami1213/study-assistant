@@ -171,3 +171,15 @@ def test_the_quiz_and_home_settings_open_from_a_gear_on_their_pages(fresh_data, 
     d.midterm.setValue(10)
     assert settings.get_home()["midterm_days"] == 10
     assert app is not None
+
+
+def test_an_exam_marked_done_is_no_longer_coming_up_on_the_course_page(fresh_data):
+    from datetime import date
+    from core import crud
+    from library import coursedata as cd
+    cid = crud.add_course("AE 77", "Flow", "Fall 2026", 0, "Active")
+    eid = crud.add_event("Midterm 2", "2026-12-08", cid, "17:00")
+    course = crud.get_course(cid)
+    assert [r[2] for r in cd.coming_up(course, today=date(2026, 12, 8))] == ["Midterm 2"]
+    crud.set_event_done(eid)                                                  # checked off on Home or in the Task List
+    assert cd.coming_up(course, today=date(2026, 12, 8)) == []

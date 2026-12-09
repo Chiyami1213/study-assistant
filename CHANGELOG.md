@@ -6,6 +6,8 @@
 
 ## 1.2.0 (2026-11-28)
 
+- **A done exam leaves Coming Up.** An exam checked off on Home or in the Task List no longer shows under Coming Up and Next Due on its course page.
+- **Tree of knowledge removed.** The All tab of Courses no longer has the Tree of Knowledge button and page.
 - **Course status from the tile.** The ⋯ menu of a course tile has Status (Active, Self-Study, Completed, the current one ticked): the course moves to that tab without opening Edit Course.
 - **A re-imported guide keeps its quiz scores after small edits.** A quiz counts as changed only when a question, its context, an option or the right answer changes; a new explanation, hint or section name, or a word now spelled the US way (traveled, centered, color), keeps every attempt. (Before, the US spelling update of the guides erased quiz scores that still applied.)
 - **Exam review bars show quizzes done.** On Home and the course page the bar is the share of the exam's study guides whose quiz is done (13 of 13 = full); the score is shown beside it as the average.

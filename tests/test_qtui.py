@@ -477,7 +477,7 @@ def test_f5_reads_the_open_page_again(qapp, fresh_data):
     crud.add_course("QT 80", "Added Elsewhere", "Fall 2026", 0, "Active")       # a change the window was not told about
     win.refresh_page()                                                           # what F5 does
     assert len(win.sidebar.courses.course_buttons) == before + 1
-    for name in ("Home", "Calendar", "Library", "Note Reader", "Quiz", "Tree", "Settings"):
+    for name in ("Home", "Calendar", "Library", "Note Reader", "Quiz", "Settings"):
         win.show_page(name)
         win.refresh_page()                                                       # every page can be refreshed
 

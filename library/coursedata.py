@@ -211,7 +211,7 @@ def coming_up(course, today=None, limit=8):
             rows.append((h["due_date"], h.get("due_time") or "", h["title"], "Homework"))
             seen.add(norm(h["title"]))
     for e in _exam_items(course):
-        if e["date"] >= today and e.get("score") is None:
+        if e["date"] >= today and e.get("score") is None and not e.get("done"):       # an exam marked done (Home, Task List) is not coming up any more
             rows.append((e["date"], e.get("time") or "", e["title"], "Exam"))
             seen.add(norm(e["title"]))
     try:

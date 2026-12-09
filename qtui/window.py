@@ -13,7 +13,6 @@ from qtui.pages.courses_page import CoursesPage
 from qtui.pages.home_page import HomePage
 from qtui.pages.library_page import LibraryPage
 from qtui.pages.notereader_page import NoteReaderPage
-from qtui.pages.tree_page import TreePage
 from qtui.pages.viewer_page import ViewerPage
 from qtui.pages.quiz_page import QuizPage
 from qtui.pages.settings_page import SettingsPage
@@ -67,7 +66,6 @@ class MainWindow(QMainWindow):
         self.courses.open_book_alone.connect(lambda i: self.open_book(i, alone=True))
         self.courses.quiz_requested.connect(self.open_quiz)
         self.courses.open_book_page.connect(lambda i, p: self.open_book(i, p))
-        self.courses.tree_requested.connect(self.open_tree)
         self.courses.tour_requested.connect(lambda cid: self.tour.start(course=cid))
         self.courses.changed.connect(self._courses_changed)
         self.pages["Courses"] = self.courses
@@ -75,11 +73,6 @@ class MainWindow(QMainWindow):
         self.quiz = QuizPage(self._colors())
         self.pages["Quiz"] = self.quiz
         self.stack.addWidget(self.quiz)
-        self.tree = TreePage(self._colors())
-        self.tree.course_requested.connect(self.choose_course)
-        self.tree.back_requested.connect(lambda: self.show_page("Courses"))
-        self.pages["Tree"] = self.tree
-        self.stack.addWidget(self.tree)
         self.viewer = ViewerPage(self._colors())
         self.back_page = "Library"
         self.history = []                                    # the files opened one from another (a helper from a paper, a note from a helper): Back goes through them
@@ -124,7 +117,6 @@ class MainWindow(QMainWindow):
             reader.refresh_icons()
         self.quiz.set_colors(c)
         self.viewer.set_colors(c)
-        self.tree.set_colors(c)
         self.calendar.set_colors(c)
 
     def resizeEvent(self, e):
@@ -148,7 +140,7 @@ class MainWindow(QMainWindow):
         if name == "Home":
             self.home.refresh()                              # what was done elsewhere shows at once
         self.stack.setCurrentWidget(view)
-        self.sidebar.set_current({"Tree": "Courses"}.get(name, name), self.course)
+        self.sidebar.set_current(name, self.course)
 
     def refresh_page(self, hard=False):
         """F5: the open page reads what is in the database and the files again (a change made by another copy of the app, a file added outside, a calendar feed read in the background); Ctrl+F5 also draws
@@ -175,8 +167,6 @@ class MainWindow(QMainWindow):
             self.reader.reload()
         elif name == "Quiz":
             self.quiz.reload_courses(self.quiz.course["id"] if self.quiz.course else None)
-        elif name == "Tree":
-            self.tree.refresh(self.course)
         elif name == "Settings":
             self.settings_page.refresh(self._colors())
             self.settings_page.more.fill_recent()
@@ -296,10 +286,6 @@ class MainWindow(QMainWindow):
     def start_tutorial(self, step_key=None):
         """The getting-started tour, from a step of the checklist (or the welcome)."""
         self.tour.start(step_key)
-
-    def open_tree(self):
-        self.tree.refresh(self.course)
-        self.show_page("Tree")
 
     def _planner_changed(self):
         self.home.refresh()

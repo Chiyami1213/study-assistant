@@ -20,7 +20,7 @@ side, and let the app keep track of deadlines, grades and outlines. It runs on y
   **Edit** a homework or an exam for its grade and your own notes, and an exam for **what it covers** (homework, study guides, lecture slides, written as ranges like `HW 3-4; Ch 1.1-4.3`);
   **Fill From Preparation** reads it from the exam's preparation page. An upcoming exam then shows its **review progress** (the study guide quizzes taken, a bar from Not Started to Ready,
   what to review first), and its **equation sheet** gathers the equations of the notes it covers, each in the box its guide gives it (key definition, key result, definition).
-- **Courses and outlines.** Each course has what is coming up, its grades (what you need on the rest to finish with an A, B or C, a chart of what each part is worth), homework, exams, resources and a quiz; the All tab can also show the courses as a tree of knowledge, with similar fields on the same branch. The outline builds itself from the syllabus or the lecture titles and
+- **Courses and outlines.** Each course has what is coming up, its grades (what you need on the rest to finish with an A, B or C, a chart of what each part is worth), homework, exams, resources and a quiz. The outline builds itself from the syllabus or the lecture titles and
   can be edited as plain text.
 - **Calendar and Task List.** A weekly (or day, or month) schedule with your classes, activities, events, deadlines and study sessions; blocks of courses, tasks and activities on the left
   to drag into the schedule, with a menu to rename, color, hide or delete each one. The Task List page shows every task by course, grouped and sorted by any column, and **Import From
@@ -71,7 +71,7 @@ Questions about installing, antivirus warnings, your files, backups and shortcut
 **1.2.0**
 - **Exam scope and review progress:** Edit on every homework and exam (grade, notes, what an exam covers, Fill From Preparation), the review bar of each upcoming exam, Auto-Plan that follows the quizzes of what an exam covers, equation sheets with the guides' importance boxes, and a course tour that walks through it all.
 - **Quizzes:** View for each quiz, chapters in parts shown as nested boxes, Ch / Lec numbering from the file name; **15 color themes**; tables in one rounded box, columns that line up, and button text that is never cut.
-- **A native program.** Study Assistant is now a native desktop program (Qt) instead of a web page in a window: it opens and moves faster, works the same on every device, and uses the same data folder as before. Every page is native, including the Calendar with dragging, resizing and dropping, the PDF reader with drawing, helpers and grade pages beside the paper, the tree of knowledge, merging courses, the syllabus and outline editors, the tour and all of Settings.
+- **A native program.** Study Assistant is now a native desktop program (Qt) instead of a web page in a window: it opens and moves faster, works the same on every device, and uses the same data folder as before. Every page is native, including the Calendar with dragging, resizing and dropping, the PDF reader with drawing, helpers and grade pages beside the paper, merging courses, the syllabus and outline editors, the tour and all of Settings.
 - **Exam countdown on Home** in the course's color (midterms from 2 weeks, finals from 3 weeks before the first final, set with the gear at the top right of Home) and the days to the last lecture; a **Not Graded** list in the Homework tab; a **quiz check** whenever a study guide is replaced.
 - **Auto-Plan suggests, you accept**, with what to review for each exam session and block lengths chosen by the kind of work; **Study Guides** as a category of their own in the Library and Resources; the planner's **Daily Times on a slider**; the loading screen with its progress bar is back; every Library card and tile is the same size. See the [changelog](CHANGELOG.md).
 - Install it with `StudyAssistant-1.2.0-Windows-Installer.zip`; `python run.py` starts it from the source. The Mac builds stopped with the web interface (the last one is 1.1.3).
@@ -99,7 +99,7 @@ Questions about installing, antivirus warnings, your files, backups and shortcut
   Calendar from a calendar link (kept up to date) or an `.ics` file.
 - **A study planner and a new Calendar:** terms, classes, activities and events, tasks with estimates, a cushion that shows how much free time is left before each deadline, Auto-Plan, a study
   timer, dragging on the schedule (with the repeating-event questions), and a **Task List** with **Import From Syllabus**.
-- **Courses:** a course page with what is coming up, grades and the syllabus; **All Disciplines**, your courses as a tree whose bubbles you can drag (they never overlap); **Merge Courses**.
+- **Courses:** a course page with what is coming up, grades and the syllabus; **Merge Courses**.
 - **Library:** sort by type, course or date added; Cards, Tiles or Details; Import a Zip, Update From Folder and **Tidy Up**; and **Prompt for AI** (for Claude, ChatGPT and Gemini), which writes the prompt that makes your own
   AI assistant produce study guides, helpers, grade explanations and exam pages in the format the app reads. A graded Gradescope paper is read for its grade report by the app itself.
 - **Study Assistant for macOS** (Apple silicon and Intel): a disk image to drag into Applications; files in `~/Library/Application Support/Study Assistant`.
@@ -114,7 +114,7 @@ The full history is in [CHANGELOG.md](CHANGELOG.md).
 (With made-up courses and files.)
 
 <table>
-  <tr>
+    <tr>
     <td><img src="docs/gallery/home.png" alt="Home: exam countdown, exam preparation and homework progress, and what is due"><br><sub><b>Home</b>: the exam countdown, how ready you are for each exam, homework progress and what is due</sub></td>
     <td><img src="docs/gallery/calendar.png" alt="Calendar: classes, deadlines and the study sessions placed around them"><br><sub><b>Calendar</b>: classes, deadlines and study sessions, with your courses on the left</sub></td>
   </tr>
@@ -135,22 +135,18 @@ The full history is in [CHANGELOG.md](CHANGELOG.md).
     <td><img src="docs/gallery/course-homework.png" alt="A course page: homework with its helper and solution"><br><sub><b>Homework</b>: each problem set with its solution, graded paper and helper</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/gallery/course-tree.png" alt="All Disciplines: the courses as a tree that grows from one root"><br><sub><b>All Disciplines</b>: your courses as a tree, similar fields on the same branch; drag the bubbles, they never overlap</sub></td>
     <td><img src="docs/gallery/course-outline.png" alt="A course outline built from the lecture titles"><br><sub><b>Course outline</b>: built from the syllabus, the lecture titles or the study guides, and editable</sub></td>
-  </tr>
-  <tr>
     <td><img src="docs/gallery/prompt-for-ai.png" alt="Prompt for AI: a prompt that makes your own Claude, ChatGPT or Gemini write a page in the format the app reads"><br><sub><b>Prompt for AI</b>: a ready-to-paste prompt for a study guide, helper, grade explanation or exam page</sub></td>
+  </tr>
+  <tr>
     <td><img src="docs/gallery/themes.png" alt="Settings: 15 color themes, light or dark, three fonts"><br><sub><b>Appearance</b>: 15 color themes, five of them for color blindness, light or dark, three fonts</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/gallery/color-blind.png" alt="Home and Quiz in the Blue and Orange (Deuteranopia) theme: progress, passed and failed in colors that type can tell apart"><br><sub><b>Color blindness</b>: a theme for each type (Deuteranopia, Protanopia, Tritanopia, Red-Green Weak, Achromatopsia) also recolors what the colors mean: progress bars, quiz results, exam readiness and the cushion</sub></td>
-  </tr>
-  <tr>
     <td><img src="docs/gallery/library.png" alt="Library: files by type"><br><sub><b>Library</b>: slides, notes and textbooks by type</sub></td>
-    <td><img src="docs/gallery/library-courses.png" alt="Library: files by course"><br><sub><b>Library by course</b>: a tile for each course</sub></td>
   </tr>
   <tr>
+    <td><img src="docs/gallery/library-courses.png" alt="Library: files by course"><br><sub><b>Library by course</b>: a tile for each course</sub></td>
     <td><img src="docs/gallery/library-timeline.png" alt="Library: files in a timeline by day added"><br><sub><b>Date added</b>: a timeline by day, month or year</sub></td>
+  </tr>
+  <tr>
     <td><img src="docs/gallery/backup.png" alt="Settings: backup, export and import"><br><sub><b>Backup</b>: library backup, Export My Files and Import</sub></td>
   </tr>
 </table>
