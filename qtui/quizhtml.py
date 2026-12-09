@@ -28,6 +28,11 @@ def md(text):
     return "".join(out)
 
 
+def labels(q):
+    """The small labels after a question (a closed-book card's "16×" and "★ likely"), each in an outlined box a space after the text."""
+    return "".join(f'<span class="lbl">{html.escape(t)}</span>' for t in q.get("labels") or ())
+
+
 CSS = """
 :root { --bg:%(bg)s; --bg2:%(bg2)s; --text:%(text)s; --border:%(border)s; --card:%(card)s; --accent:%(accent)s; --primary:%(primary)s; --on-primary:%(onp)s; --input:%(input)s; }
 html, body { background: var(--bg); color: var(--text); font-family: "%(font)s", "Quicksand", "Segoe UI", "Source Sans 3", Arial, sans-serif; font-size: 15px; margin: 0; }
@@ -35,6 +40,7 @@ body { padding: 6px 4px 40px 4px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 0 0 14px 0; }
 .qtext { font-size: 16px; line-height: 1.5; }
 .tag { opacity: .65; font-size: 12px; margin: 4px 0 8px 0; }
+.lbl { display: inline-block; border: 1px solid var(--border); border-radius: 8px; padding: 0 9px; margin-left: 8px; font-size: 12.5px; line-height: 1.6; opacity: .85; white-space: nowrap; vertical-align: 1px; }
 .opts { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 6px 0; }
 button { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
@@ -87,7 +93,7 @@ def card_inner(run, qi, pos=None, first_of_group=None):
     out = []
     if q.get("ctx"):
         out.append(f'<details class="ctx"{" open" if first_of_group else ""}><summary>Problem</summary><div>{md(q["ctx"])}</div></details>')
-    out.append(f'<div class="qtext"><b>{pos}.</b> {md(q["q"])}</div>')
+    out.append(f'<div class="qtext"><b>{pos}.</b> {md(q["q"])}{labels(q)}</div>')
     if q.get("tag"):
         out.append(f'<div class="tag">{md(q["tag"])}</div>')
     gone = quizrun._hint_for(q)[1] if q["kind"] == "mc" and res.get("hint") else None
@@ -151,7 +157,7 @@ def review_body(review):
             continue
         mark = "✅" if r["ok"] else "❌"
         extras = (" 📖 <span class='warn'>notes used</span>" if r.get("notes") else "") + (" 💡 <span class='warn'>hint used</span>" if r.get("hint") else "")
-        parts = [f'<div class="qtext">{mark} <b>{pos}.</b> {md(q["q"])}{extras}</div>']
+        parts = [f'<div class="qtext">{mark} <b>{pos}.</b> {md(q["q"])}{labels(q)}{extras}</div>']
         if q["kind"] == "mc":
             if not r["ok"]:
                 chosen = q["o"][r["chosen"]] if r["chosen"] is not None else "(none)"

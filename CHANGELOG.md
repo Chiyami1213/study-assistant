@@ -6,7 +6,10 @@
 
 ## 1.2.0 (2026-11-28)
 
-- **A done exam leaves Coming Up.** An exam checked off on Home or in the Task List no longer shows under Coming Up and Next Due on its course page.
+- **Home suggests finished courses.** When an active course's term is over (its exam period included), or every homework and exam of it has a grade and every task is done, Home asks whether to mark it Completed (Mark Completed / Not Yet; Not Yet is remembered for that reason).
+- **Closed-book cards show their labels.** "used 16×" and "★ likely" of a guide's closed-book round are small outlined labels after the prompt ("16×", "★ likely") instead of text run into it.
+- **Study Planner Settings fits its window.** The time zone has a row of its own, the window is as wide as its contents need, and nothing scrolls sideways or is cut.
+ An exam checked off on Home or in the Task List no longer shows under Coming Up and Next Due on its course page.
 - **Tree of knowledge removed.** The All tab of Courses no longer has the Tree of Knowledge button and page.
 - **Course status from the tile.** The ⋯ menu of a course tile has Status (Active, Self-Study, Completed, the current one ticked): the course moves to that tab without opening Edit Course.
 - **A re-imported guide keeps its quiz scores after small edits.** A quiz counts as changed only when a question, its context, an option or the right answer changes; a new explanation, hint or section name, or a word now spelled the US way (traveled, centered, color), keeps every attempt. (Before, the US spelling update of the guides erased quiz scores that still applied.)

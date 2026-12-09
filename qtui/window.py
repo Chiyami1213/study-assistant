@@ -59,6 +59,7 @@ class MainWindow(QMainWindow):
         self.home = HomePage()
         self.home.course_requested.connect(self.choose_course)
         self.home.tutorial_requested.connect(self.start_tutorial)
+        self.home.changed.connect(self._courses_changed)                    # a course marked Completed on Home leaves the menu's list
         self.pages["Home"] = self.home
         self.stack.addWidget(self.home)
         self.courses = CoursesPage()

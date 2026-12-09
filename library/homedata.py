@@ -214,3 +214,22 @@ def course_grades(courses):
 def progress(courses, homework):
     """[(course, homework done, homework total)] for the Progress list."""
     return [(c, sum(x["status"] == "verified" for x in homework[c["id"]]), len(homework[c["id"]])) for c in courses]
+
+
+def completion_suggestions(courses, today=None):
+    """[(course, reason, sentence)] for the "Mark Completed?" cards on Home: each active course that looks finished (`coursedata.completion_reason`: the term is over, or every
+    homework, exam and task is done), unless the student said Not Yet to that reason."""
+    from library import coursedata as cd
+    from core import settings
+    dismissed = settings.get_completion_dismissed()
+    out = []
+    for c in courses:
+        reason = cd.completion_reason(c, today)
+        if not reason or reason in (dismissed.get(str(c["id"])) or []):
+            continue
+        if reason == "term":
+            text = f"The {c.get('semester') or 'term'} term is over."
+        else:
+            text = "Every homework and exam of this course is graded and every task is done."
+        out.append((c, reason, text))
+    return out

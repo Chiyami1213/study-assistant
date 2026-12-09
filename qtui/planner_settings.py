@@ -2,7 +2,7 @@
 the warning when work does not fit, the time zone and the smallest study block are here too (all the logic is `planner.store`)."""
 from datetime import time as dtime
 
-from PySide6.QtCore import QTime
+from PySide6.QtCore import QTime, Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox, QTimeEdit, QVBoxLayout, QWidget
 
 from core import settings
@@ -31,6 +31,15 @@ def _field(caption, widget, tip=""):
 
 
 class PlannerSettingsDialog(QDialog):
+    def showEvent(self, e):
+        """Every line fits: the window is at least as wide as the widest row of its contents needs (plus the scroll bar), so nothing is cut at the right."""
+        super().showEvent(e)
+        need = self.content.minimumSizeHint().width() + self.scroll.verticalScrollBar().sizeHint().width() + self.layout().contentsMargins().left() + self.layout().contentsMargins().right() + 4
+        if need > self.minimumWidth():
+            self.setMinimumWidth(need)
+        if self.width() < need:
+            self.resize(need, self.height())
+
     def __init__(self, colors, parent=None):
         super().__init__(parent)
         from planner import timeutil
@@ -42,8 +51,10 @@ class PlannerSettingsDialog(QDialog):
         scroll = QScrollArea()                                                      # the settings scroll; the Save and Close buttons stay below
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)                  # never sideways: the window is as wide as its contents need (`showEvent`), long text wraps
         content = QWidget()
         scroll.setWidget(content)
+        self.scroll, self.content = scroll, content
         outer.addWidget(scroll, 1)
         lay = QVBoxLayout(content)
         lay.setSpacing(8)
@@ -92,8 +103,12 @@ class PlannerSettingsDialog(QDialog):
         self.block.setRange(*MIN_BLOCK_RANGE)
         self.block.setSingleStep(5)
         self.block.setFixedWidth(140)
+        tzrow = QHBoxLayout()                                                       # the time zone on a row of its own, the two block lengths below it: side by side they were wider than the window
+        tzrow.addWidget(_field("Time Zone", self.tz), 1)
+        tzrow.addStretch(0)
+        lay.addLayout(tzrow)
         row = QHBoxLayout()
-        row.addWidget(_field("Time Zone", self.tz), 2)
+        row.setSpacing(24)
         row.addWidget(_field("Minimum Study Block (Minutes)", self.block, "free time shorter than this is not used for planning"))
         self.goal_block = QSpinBox()
         self.goal_block.setRange(30, 480)

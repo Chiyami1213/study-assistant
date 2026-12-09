@@ -3,7 +3,7 @@
 import re
 from datetime import date
 
-from core import crud
+from core import crud, settings
 from library import syllabus
 
 SORTS = ["Default", "Course Number", "Name", "Category", "Semester", "School", "Status"]
@@ -226,3 +226,36 @@ def coming_up(course, today=None, limit=8):
     except Exception:
         pass
     return sorted(rows, key=lambda r: (r[0], r[1], r[2]))[:limit]
+
+
+def _term_last_day(course, terms):
+    """The last day of the course's term (its exam period's end, else its last lecture), from the terms of the planner whose name is the course's semester; None when no term matches."""
+    name = (course.get("semester") or "").strip().lower()
+    term = next((t for t in terms if (t.get("name") or "").strip().lower() == name), None) if name else None
+    return (term.get("exam_end") or term.get("end")) if term else None
+
+
+def completion_reason(course, today=None, terms=None):
+    """Why an active course looks finished, or None: "term" when the last day of its term (exam period included) is past, "work" when it has homework, exams or tasks, every
+    homework and exam has a grade, and no task is open. Home suggests marking it Completed."""
+    if crud.course_status(course) != "Active":
+        return None
+    today = (today or date.today()).isoformat()
+    last = _term_last_day(course, settings.list_terms() if terms is None else terms)
+    if last and today > last:
+        return "term"
+    homework, exams = _homework_items(course), _exam_items(course)
+    try:
+        from planner import task_store
+        tasks = task_store.list_tasks(course_id=course["id"])
+    except Exception:
+        tasks = []
+    if not (homework or exams or tasks):
+        return None                                                     # a new course with nothing in it yet is not finished
+    if any(h.get("score") is None for h in homework):                  # every homework and exam has its grade (done alone is not enough: the grade may still come)
+        return None
+    if any(e.get("score") is None for e in exams):
+        return None
+    if any(not k.is_done for k in tasks):
+        return None
+    return "work"

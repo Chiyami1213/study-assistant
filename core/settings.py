@@ -874,6 +874,24 @@ def add_homework_removed(course_id, key):
     _save(data)
 
 
+def get_completion_dismissed():
+    """{course id: [reasons]} of the "Mark Completed?" suggestions on Home the student answered with Not Yet ("work": everything done, "term": the term is over); a reason
+    answered once is not asked again, the other one still is."""
+    d = _load().get("completion_dismissed")
+    return d if isinstance(d, dict) else {}
+
+
+def dismiss_completion(course_id, reason):
+    data = _load()
+    d = data.get("completion_dismissed") if isinstance(data.get("completion_dismissed"), dict) else {}
+    reasons = list(d.get(str(course_id)) or [])
+    if reason not in reasons:
+        reasons.append(reason)
+    d[str(course_id)] = reasons
+    data["completion_dismissed"] = d
+    _save(data)
+
+
 def get_lab():
     """Lab page state: window order, open reference file and page per file, open note."""
     return _load().get("lab", {})

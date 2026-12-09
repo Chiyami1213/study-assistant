@@ -180,6 +180,35 @@ class HomePage(QWidget):
             cl.addWidget(ok)                                                  # Close Tutorial is the button at the top
         self.lay.addWidget(card)
 
+    def _completion_cards(self, today):
+        """A card for each active course that looks finished (the term is over, or all its work is done): Mark Completed moves it to Completed, Not Yet hides the card for that reason."""
+        for course, reason, text in hd.completion_suggestions(crud.list_courses(active_only=True), today):
+            card = QFrame()
+            card.setObjectName("card")
+            row = QHBoxLayout(card)
+            row.setContentsMargins(16, 10, 12, 10)
+            label = QLabel(f"<b>{crud.show_code(course['code']) or course['name']}</b> looks finished. {text} Mark it Completed?")
+            label.setWordWrap(True)
+            row.addWidget(label, 1)
+            done = QPushButton("Mark Completed")
+            done.setToolTip("moves the course to completed; its files, grades and quizzes stay")
+            done.clicked.connect(lambda _=False, cid=course["id"]: self._mark_completed(cid))
+            later = QPushButton("Not Yet")
+            later.setToolTip("hides this suggestion; it is not asked again for the same reason")
+            later.clicked.connect(lambda _=False, cid=course["id"], r=reason: self._not_yet(cid, r))
+            row.addWidget(done)
+            row.addWidget(later)
+            self.lay.addWidget(card)
+
+    def _mark_completed(self, course_id):
+        crud.set_course_status(course_id, "Completed")
+        self.changed.emit()
+        QTimer.singleShot(0, self.refresh)                                     # after the click: the card it came from is replaced
+
+    def _not_yet(self, course_id, reason):
+        settings.dismiss_completion(course_id, reason)
+        QTimer.singleShot(0, self.refresh)
+
     def _skip(self):
         settings.set_tutorial(mode="dismissed")
         self.refresh()
@@ -188,6 +217,7 @@ class HomePage(QWidget):
         _clear(self.lay)
         today = date.today()
         self._checklist()
+        self._completion_cards(today)
         top = QHBoxLayout()                                                    # the term tiles and the exam countdown at the left, Course Status at the right (the same 4 : 5 as the columns below)
         top.setSpacing(30)
         tl, tr = QVBoxLayout(), QVBoxLayout()

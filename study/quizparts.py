@@ -59,10 +59,30 @@ def closed(html_text, defs=None):
             continue
         ans = re.sub(r'<label class="cbk">.*?</label>', "", a.group(1) if a else "", flags=re.S)
         ans = re.sub(r"</div>|<p\b", lambda x: "\n\n" + x.group(0), ans)               # an equation and the note under it are separate paragraphs
-        text = quizzes._md(q.group(1), defs)
+        prompt, labels = _labels(q.group(1))
+        text = quizzes._md(prompt, defs)
         if text:
-            out.append({"kind": "open", "q": text, "o": [], "a": None, "e": quizzes._md(ans, defs), "tag": "Closed-Book Round"})
+            item = {"kind": "open", "q": text, "o": [], "a": None, "e": quizzes._md(ans, defs), "tag": "Closed-Book Round"}
+            if labels:
+                item["labels"] = labels
+            out.append(item)
     return out
+
+
+_LABEL_SPAN = re.compile(r'<span[^>]*class="(ufq|ulist)"[^>]*>(.*?)</span>', re.S)
+
+
+def _labels(prompt):
+    """(the prompt without its tags, [labels]) of a closed-book card: `<span class="ufq">used 16×</span>` (how often the equation is used) becomes the label "16×", `<span class="ulist">★ likely</span>`
+    the label "★ likely"; the quiz shows them as small labels after the prompt instead of text run into it."""
+    labels = []
+    for kind, inner in _LABEL_SPAN.findall(prompt):
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", inner)).strip()
+        if kind == "ufq":
+            text = re.sub(r"^used\s*", "", text, flags=re.I)
+        if text:
+            labels.append(text)
+    return _LABEL_SPAN.sub("", prompt).strip(), labels
 
 
 def _example_info(html_text, ex_id, defs):

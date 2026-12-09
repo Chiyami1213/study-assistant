@@ -190,3 +190,14 @@ def test_a_replaced_guide_keeps_the_record_when_its_quiz_is_the_same_and_erases_
     assert list((DATA_DIR / "quiz_erased").glob("*.json"))                                                 # a copy of what was erased
     ch = {c["book"]["id"]: c for c in quizrun.course_chapters(crud.get_course(cid))}[bid]
     assert ch["questions"][0]["q"] == "What else?"                                                         # the Quiz page reads the new questions, not a cached old copy
+
+
+def test_a_closed_book_card_shows_how_often_it_is_used_and_likely_as_labels():
+    from qtui import quizhtml
+    from study import quizparts
+    page = ('<div id="cbr"><details class="cb"><summary><span class="cbn">1.</span><span class="cbq">Write: First law'
+            '<span class="ufq" title="9 sections">used 17×</span><span class="ulist" title="on the list">★ likely</span></span></summary>'
+            '<div class="cba">\[dU=\delta Q+\delta W\]</div></details></div>')
+    q = quizparts.closed(page)[0]
+    assert q["q"] == "Write: First law" and q["labels"] == ["17×", "★ likely"]                  # no "used", and not run into the prompt
+    assert quizhtml.labels(q) == '<span class="lbl">17×</span><span class="lbl">★ likely</span>'
