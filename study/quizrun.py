@@ -233,30 +233,105 @@ def _signature(items):
     return hashlib.sha1(json.dumps(items, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
-def quiz_fingerprint(text):
-    """{part: (number of questions, signature)} of the quizzes a guide's page has: the same parts the Quiz page offers. Two pages with the same fingerprint of a part ask the same quiz."""
+def _quiz_items(text):
+    """{part: (the questions, extra)} of the quizzes a guide's page has: the same parts the Quiz page offers (extra: the number a speed round asks)."""
     out = {}
     qs = _questions_of(text)
     if qs:
-        out["concept"] = (len(qs), _signature(qs))
+        out["concept"] = (qs, None)
     extra = _extra_of(text)
     if extra.get("speed"):
-        out["speed"] = (len(extra["speed"]["questions"]), _signature([extra["speed"]["questions"], extra["speed"].get("n")]))
-    if extra.get("guided"):
-        out["guided"] = (len(extra["guided"]), _signature(extra["guided"]))
-    if extra.get("closed"):
-        out["closed"] = (len(extra["closed"]), _signature(extra["closed"]))
+        out["speed"] = (extra["speed"]["questions"], extra["speed"].get("n"))
+    for part in ("guided", "closed"):
+        if extra.get(part):
+            out[part] = (extra[part], None)
     return out
+
+
+def quiz_fingerprint(text):
+    """{part: (number of questions, signature)} of the quizzes a guide's page has: the same parts the Quiz page offers. Two pages with the same fingerprint of a part ask the same quiz."""
+    return {part: (len(items), _signature([items, n] if part == "speed" else items)) for part, (items, n) in _quiz_items(text).items()}
+
+
+_TOKEN = re.compile(r"\w+|[^\w\s]")
+
+
+def _core(q):
+    """What a question asks, without what only explains it: the question, its context, the options and the right one (an open question's answer too). An explanation, a hint or the
+    section it is filed under may change without making it another question."""
+    o = list(q.get("o") or [])
+    a = q.get("a")
+    right = o[a] if isinstance(a, int) and 0 <= a < len(o) else ""
+    parts = [q.get("q") or "", q.get("ctx") or "", right, *sorted(o)]
+    if q.get("kind") != "mc":
+        parts.append(q.get("e") or "")
+    return _TOKEN.findall(" ".join(str(p) for p in parts).lower())
+
+
+_US_WORDS = {"grey": "gray", "greys": "grays", "greyish": "grayish", "aluminium": "aluminum", "programme": "program", "programmes": "programs", "sulphur": "sulfur", "mould": "mold",
+              "manoeuvre": "maneuver", "catalogue": "catalog", "analogue": "analog", "dialogue": "dialog", "aeroplane": "airplane", "defence": "defense", "licence": "license",
+              "offence": "offense", "pretence": "pretense", "practise": "practice", "practised": "practiced", "practising": "practicing", "practises": "practices"}
+_US_RULES = [(re.compile(p), r) for p, r in (
+    (r"^([a-z]{3,})our(s|ed|ing|ful|ite|ites|less|able)?$", r"\1or\2"),        # colour, behaviour, neighbour, vapour
+    (r"^([a-z]{2,}[tb])re(s?)$", r"\1er\2"),                                    # centre, metre, litre, fibre
+    (r"^([a-z]{2,}[tb])r(ed|ing)$", r"\1er\2"),                                 # centred, centring
+    (r"^([a-z]{2,}[ea])ll(ed|ing|er|ers)$", r"\1l\2"),                          # travelled, labelled, modelling, totalled
+    (r"^([a-z]{3,})is(e|es|ed|ing|ation|ations|er|ers)$", r"\1iz\2"),           # organise, realise, normalisation
+    (r"^([a-z]{2,})ys(e|es|ed|ing)$", r"\1yz\2"),                               # analyse, catalysed
+)]
+
+
+def _us(word):
+    """A word in US spelling (the British form of the word is read the same)."""
+    word = _US_WORDS.get(word, word)
+    for pattern, repl in _US_RULES:
+        word = pattern.sub(repl, word)
+    return word
+
+
+def _spelling(a, b):
+    """True when two words are the same word, spelled the British or the US way (travelled / traveled, centre / center, colour / color, analyse / analyze)."""
+    return a == b or (a.isalpha() and b.isalpha() and _us(a) == _us(b))
+
+
+def _same_question(old, new):
+    """The same question, apart from the spelling of a word: every number, symbol and other word is the same."""
+    a, b = _core(old), _core(new)
+    if a == b:
+        return True
+    import difflib
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag != "replace" or i2 - i1 != j2 - j1 or not all(_spelling(x, y) for x, y in zip(a[i1:i2], b[j1:j2])):
+            return False
+    return True
+
+
+def _same_quiz(old, new):
+    """Two lists of questions ask the same quiz: as many questions, each one the same as one of the others (in any order)."""
+    if len(old) != len(new):
+        return False
+    left = list(new)
+    for q in old:
+        hit = next((i for i, n in enumerate(left) if _same_question(q, n)), None)
+        if hit is None:
+            return False
+        left.pop(hit)
+    return True
 
 
 def quiz_discrepancies(old_text, new_text):
     """The quizzes that are different in a newer copy of a guide: [{part, label, old, new}] (the number of questions before and after; 0 = the guide did not have it / has it no more). Empty when
-    every quiz is the same, which is the usual case after a small edit of the notes."""
-    old, new = quiz_fingerprint(old_text), quiz_fingerprint(new_text)
+    every quiz is the same, which is the usual case after a small edit of the notes: a changed explanation, hint or section name, or a word spelled another way (US for British spelling), keeps the
+    quiz and its scores; a changed number, formula, option or answer makes it another quiz."""
+    old, new = _quiz_items(old_text), _quiz_items(new_text)
     out = []
     for part in PART_LABEL:
-        if old.get(part, (0, ""))[1] != new.get(part, (0, ""))[1]:
-            out.append({"part": part, "label": PART_LABEL[part], "old": old.get(part, (0,))[0], "new": new.get(part, (0,))[0]})
+        (o, on), (n, nn) = old.get(part, ([], None)), new.get(part, ([], None))
+        if on == nn and _same_quiz(o, n):
+            continue
+        out.append({"part": part, "label": PART_LABEL[part], "old": len(o), "new": len(n)})
     return out
 
 

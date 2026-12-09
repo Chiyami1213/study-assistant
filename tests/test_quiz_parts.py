@@ -172,6 +172,16 @@ def test_a_replaced_guide_keeps_the_record_when_its_quiz_is_the_same_and_erases_
     # the same quiz, other text around it: nothing is touched and nobody is told
     assert _replace_with(bid, "<html><body><p>a new paragraph</p>" + NOTE_BODY + "</body></html>") == []
     assert len(crud.quiz_attempts(cid, bid)) == 2 and quizrun.saved_progress(cid, bid, "concept")
+    # an explanation, a hint or a word's spelling changed (British to US): the same quiz, nothing is erased
+    reworded = NOTE_BODY.replace('"because"', '"because it is centered"').replace('"hint"', '"look again"')
+    assert _replace_with(bid, "<html><body>" + reworded + "</body></html>") == []
+    assert len(crud.quiz_attempts(cid, bid)) == 2 and quizrun.saved_progress(cid, bid, "concept")
+    british = NOTE_BODY.replace('"What?"', '"What colour, travelled distance or centre?"').replace('"q1"', '"q1 analysed"')
+    american = NOTE_BODY.replace('"What?"', '"What color, traveled distance or center?"').replace('"q1"', '"q1 analyzed"')
+    assert quizrun.quiz_discrepancies(british, american) == []
+    assert [c["part"] for c in quizrun.quiz_discrepancies(british, british.replace("travelled", "accelerated"))] == ["concept"]   # another word is another question
+    assert [c["part"] for c in quizrun.quiz_discrepancies(NOTE_BODY, NOTE_BODY.replace('"a","b"', '"a","c"'))] == ["concept"]  # so is another option
+    assert [c["part"] for c in quizrun.quiz_discrepancies(NOTE_BODY, NOTE_BODY.replace("], 1, \"because", "], 0, \"because"))] == ["concept"]   # and another answer
     # one conceptual question is different: that record goes (and its saved run), the speed round's stays, the student is told
     changed = NOTE_BODY.replace('"What?"', '"What else?"')
     notices = _replace_with(bid, "<html><body>" + changed + "</body></html>")

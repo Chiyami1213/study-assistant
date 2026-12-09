@@ -154,13 +154,14 @@ def progress_color(pct, scale=None):
 
 
 def prep_line(status):
-    """(right-hand text, percent for the bar, level) of an exam's preparation on Home from `examprep.status` (None when its scope is not set)."""
+    """(right-hand text, percent for the bar, level) of an exam's preparation on Home from `examprep.status` (None when its scope is not set). The bar is the share of the quizzes done
+    (13 of 13 = 100%); the score of the quizzes taken is the average in the text."""
     if status is None:
         return "Scope not set", 0, "Not Started"
     if not status["total"]:
         return "No study guide in its scope", 0, "Not Started"
-    ready = status["ready"] or 0
-    return f"{status['level']} · {status['taken']}/{status['total']} quizzes done · {ready}% ready", ready, status["level"]
+    score = f" · {status['average']}% average" if status["average"] is not None else ""
+    return f"{status['level']} · {status['taken']}/{status['total']} quizzes done{score}", status["done"], status["level"]
 
 
 def exam_preparation(exams):

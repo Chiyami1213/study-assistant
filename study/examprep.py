@@ -168,7 +168,7 @@ def _covered(covers, chapters):
 
 def status(covers, chapters, counted=None):
     """The review status of an exam: None when its scope is not set, else {"items": [(label, pct or None)], "taken", "total", "average" (unaided percent of the quizzes taken, or None),
-    "ready" (percent: every covered study guide counts, one not quizzed as 0), "level"}. `chapters`: [{"lecture", "word", "title", "pct", "quizzes"}] as `studyfocus.course_material` gives them;
+    "ready" (percent: every covered study guide counts, one not quizzed as 0), "done" (percent of the covered study guides quizzed: the progress bars), "level"}. `chapters`: [{"lecture", "word", "title", "pct", "quizzes"}] as `studyfocus.course_material` gives them;
     with `quizzes` ([(part, percent or None)]) a guide with no quiz is left out and a guide counts as quizzed when any one of its quizzes was taken (its `pct`: the last attempts of the parts taken)."""
     covered = _covered(covers, chapters)
     if covered is None:
@@ -191,7 +191,8 @@ def status(covers, chapters, counted=None):
         level = LEVELS[0]
     else:
         level = LEVELS[3] if ready >= READY else LEVELS[2] if ready >= PASSING else LEVELS[1]
-    return {"items": items, "taken": len(taken), "total": total, "average": average, "ready": ready, "level": level}
+    done = round(100 * len(taken) / total) if total else 0                # the progress of the review: the share of the study guides whose quiz is done
+    return {"items": items, "taken": len(taken), "total": total, "average": average, "ready": ready, "done": done, "level": level}
 
 
 def weakest(st, n=3):

@@ -670,18 +670,18 @@ class CoursesPage(QWidget):
             text = "Review: no study guide in its scope yet"
         else:
             text = (f"Review: <b style='color:{color}'>{st['level']}</b> · {st['taken']} of {st['total']} study guide quiz{'zes' if st['total'] != 1 else ''} taken"
-                    + (f" · {st['ready']}% ready" if st["taken"] else ""))
+                    + (f" · {st['average']}% average" if st["taken"] else ""))
         head = QLabel(text)
         lay.addWidget(head)
         if st["total"]:
             bar = QProgressBar()
             bar.setRange(0, 100)
-            bar.setValue(st["ready"] or 0)
+            bar.setValue(st["done"])
             bar.setTextVisible(False)
             bar.setFixedHeight(8)
             from library import homedata
-            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {homedata.progress_color(st['ready'] or 0, theme.scale())}; border-radius: 4px; }}")     # colored by its percent, as on Home
-            bar.setToolTip("every study guide in the exam's scope counts: its last quiz score unaided, one not taken yet as 0")
+            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {homedata.progress_color(st['done'], theme.scale())}; border-radius: 4px; }}")     # colored by its percent, as on Home
+            bar.setToolTip("the share of the study guides in the exam's scope whose quiz you took; the average is your unaided score on them")
             lay.addWidget(bar)
             first = examprep.weakest(st)
             if first:

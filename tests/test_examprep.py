@@ -82,8 +82,10 @@ def test_neighbours_are_written_as_a_range_and_read_back():
 def test_home_shows_the_preparation_of_each_exam_of_the_countdown():
     from library import homedata as hd
     assert hd.prep_line(None) == ("Scope not set", 0, "Not Started")
+    every = [{"lecture": l, "word": "Ch", "title": "t", "pct": p} for l, p in (("1.1", 100), ("1.2", 84), ("1.3", 95))]
+    assert hd.prep_line(E.status("Ch 1", every))[1] == 100                           # every quiz done: a full bar, whatever the scores
     assert hd.prep_line(E.status("HW 3", CHAPTERS))[0] == "No study guide in its scope"
-    assert hd.prep_line(E.status("Ch 1.1, Ch 1.2, Ch 2.1", CHAPTERS)) == ("Needs Work · 2/3 quizzes done · 47% ready", 47, "Needs Work")
+    assert hd.prep_line(E.status("Ch 1.1, Ch 1.2, Ch 2.1", CHAPTERS)) == ("Needs Work · 2/3 quizzes done · 70% average", 67, "Needs Work")   # the bar: quizzes done (2 of 3), not the score
 
 
 def test_the_progress_bars_of_home_are_colored_by_their_percent():
@@ -108,7 +110,7 @@ def test_a_study_guide_counts_as_one_quiz_done_once_any_of_its_quizzes_is_taken(
     assert (st["taken"], st["total"], st["ready"]) == (1, 2, 45)
     assert E.weakest(st) == ["Lec 2 (not taken)"]
     from library import homedata as hd
-    assert hd.prep_line(st)[0] == "Needs Work · 1/2 quizzes done · 45% ready"
+    assert hd.prep_line(st)[0] == "Needs Work · 1/2 quizzes done · 90% average"
 
 
 def test_the_quiz_types_that_count_for_the_review_are_a_setting(fresh_data):
