@@ -4,7 +4,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import (QApplication, QComboBox, QStyledItemDelegate, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QMenu, QPushButton, QScrollArea, QTabWidget, QTableWidget, QToolButton,
                                QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -123,6 +123,7 @@ class CourseTile(PhotoCard):
     clicked = Signal(int)
 
     edit_requested = Signal(int)
+    status_requested = Signal(int, str)
 
     def __init__(self, course):
         super().__init__(course, 236, 236)
@@ -161,6 +162,12 @@ class CourseTile(PhotoCard):
         menu = QMenu(more)
         menu.addAction("Open", lambda: self.clicked.emit(self.course["id"]))
         menu.addAction("Edit Course…", lambda: self.edit_requested.emit(self.course["id"]))
+        status = menu.addMenu("Status")                                     # move the course between Active, Self-Study and Completed without opening Edit Course
+        now = crud.course_status(course)
+        for s in crud.STATUSES:
+            act = status.addAction(s, lambda s=s: self.status_requested.emit(self.course["id"], s))
+            act.setCheckable(True)
+            act.setChecked(s == now)
         more.setMenu(menu)
         bottom.addWidget(more, 0, Qt.AlignBottom)
         lay.addLayout(bottom)
@@ -472,6 +479,7 @@ class CoursesPage(QWidget):
                 t = CourseTile(c)
                 t.clicked.connect(self.open_course)
                 t.edit_requested.connect(self._edit_from_tile)
+                t.status_requested.connect(self._status_from_tile)
                 flow.addWidget(t)
             blay.addWidget(host)
         blay.addStretch(1)
@@ -483,6 +491,15 @@ class CoursesPage(QWidget):
         if course and EditCourseDialog(course, self.window()).exec():
             self.changed.emit()
             self.show_grid()
+
+    def _status_from_tile(self, course_id, status):
+        """The Status menu of a tile: the course moves to Active, Self-Study or Completed (the same as Edit Course's status box), and the tiles are drawn again."""
+        course = crud.get_course(course_id)
+        if not course or crud.course_status(course) == status:
+            return
+        crud.set_course_status(course_id, status)
+        self.changed.emit()
+        QTimer.singleShot(0, self.show_grid)                                # after the menu has closed: the tile it came from is replaced
 
     def _set_filter(self, key):
         self.filter = key

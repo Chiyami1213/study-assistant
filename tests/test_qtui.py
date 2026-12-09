@@ -258,6 +258,7 @@ def test_the_quiz_page_takes_a_quiz_saves_it_for_later_and_records_the_attempt(q
 def test_the_courses_page_lists_filters_opens_a_course_and_edits_it(qapp, fresh_data):
     from core import crud
     from qtui.course_dialogs import AddCourseDialog, EditCourseDialog
+    from PySide6.QtWidgets import QToolButton
     from qtui.pages.courses_page import CourseTile, CoursesPage
     a = crud.add_course("QT 10", "Alpha", "Fall 2026", 0, "Active")
     crud.add_course("QT 11", "Beta", "Fall 2026", 0, "Completed")
@@ -267,6 +268,16 @@ def test_the_courses_page_lists_filters_opens_a_course_and_edits_it(qapp, fresh_
     assert len(page.findChildren(CourseTile)) == 2
     page._set_filter("Completed")
     assert [t.course["name"] for t in page.findChildren(CourseTile)] == ["Beta"]
+    # the ⋯ menu of a tile has Status: the current one ticked; another moves the course to that tab
+    tile = page.findChildren(CourseTile)[0]
+    status = next(a.menu() for a in tile.findChild(QToolButton).menu().actions() if a.text() == "Status")
+    assert [(x.text(), x.isChecked()) for x in status.actions()] == [("Active", False), ("Self-Study", False), ("Completed", True)]
+    next(x for x in status.actions() if x.text() == "Active").trigger()
+    assert crud.course_status(crud.get_course(tile.course["id"])) == "Active"
+    qapp.processEvents()
+    page._set_filter("Active")
+    assert len(page.findChildren(CourseTile)) == 2
+    crud.set_course_status(tile.course["id"], "Completed")
     # a course page with its six tabs; each is built when it is chosen
     page.open_course(a)
     assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == ["Overview", "Homework", "Exams", "Outline", "Resources", "Quiz"]
