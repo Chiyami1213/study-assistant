@@ -415,6 +415,7 @@ css.textContent = '.ff-tools,.ff-bar{position:fixed;z-index:2147483000;display:f
  + '.ff-tools button,.ff-bar button{font:inherit;line-height:1;padding:4px 6px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;cursor:pointer;display:flex;align-items:center}'
  + '.ff-tools button:hover,.ff-bar button:hover{background:rgba(120,130,160,.25)}.ff-tools svg{width:18px;height:18px}'
  + '.ff-count,.ff-pct{min-width:46px;text-align:center;opacity:.8;font-size:12px}'
+ + '@media print{.ff-tools,.ff-bar{display:none!important}body{zoom:1!important}}'
  + 'mark.ff-hit{background:#ffe066;color:#111;border-radius:2px;padding:0}mark.ff-hit.ff-cur{background:#ff9f1a;outline:2px solid #ff9f1a}';
 (document.head || root).appendChild(css);
 function icon(sign) {

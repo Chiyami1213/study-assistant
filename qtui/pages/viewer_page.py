@@ -2,9 +2,11 @@
 a homework or exam beside its helper (written outside the app, or the automatic one), a graded paper beside its grade explanation. A click on a problem or a comment in the page on the right marks the
 place on the paper on the left; a link in it opens the notes at that section or another page of the course. The same behavior as the classic Library viewer."""
 import re
+from pathlib import Path
 
-from PySide6.QtCore import QUrl, Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtCore import QMarginsF, QTimer, QUrl, Qt, Signal
+from PySide6.QtGui import QDesktopServices, QKeySequence, QPageLayout, QPageSize, QShortcut
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QProgressDialog, QPushButton, QSplitter, QVBoxLayout, QWidget
 
 from core import crud
 from core.database import data_path
@@ -30,6 +32,7 @@ class ViewerPage(QWidget):
         self.panel_book = None
         self.sel = None
         self.open_flags = set()
+        self._progress = self._creep = None                                # the progress window of a PDF being written
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 16, 24, 8)
         root.setSpacing(6)
@@ -40,6 +43,11 @@ class ViewerPage(QWidget):
         self.title = QLabel()
         self.title.setStyleSheet("font-size: 20px; font-weight: 700; background: transparent;")
         bar.addWidget(self.title, 1)
+        self.pdf_btn = QPushButton("Save as PDF")                           # an html page (an equation sheet, a guide): Qt's web view has no print window, so the page is written to a PDF
+        self.pdf_btn.setToolTip("save this page as a pdf file to print or keep (ctrl+p)")
+        self.pdf_btn.clicked.connect(self.save_pdf)
+        self.pdf_btn.hide()
+        bar.addWidget(self.pdf_btn)
         root.addLayout(bar)
         self.message = QLabel()
         self.message.setWordWrap(True)
@@ -75,6 +83,9 @@ class ViewerPage(QWidget):
         rl.addWidget(self.head)
         self.web = NoteView()
         self.web.bridge.message.connect(self.on_message)
+        self.web.page().printRequested.connect(self.save_pdf)               # the page's own Print button (window.print())
+        self.web.page().pdfPrintingFinished.connect(self._pdf_done)
+        QShortcut(QKeySequence.Print, self, self._ctrl_p, context=Qt.WidgetWithChildrenShortcut)
         rl.addWidget(self.web, 1)
         self.split.addWidget(right)
         self.split.setStretchFactor(0, 1)
@@ -83,6 +94,91 @@ class ViewerPage(QWidget):
 
     def set_colors(self, colors):
         self.colors = colors
+
+    # ---------------------------------------------------------------- an html page as a PDF
+    def _ctrl_p(self):
+        if self.mode == "html":
+            self.save_pdf()
+
+    def pdf_name(self):
+        """The file name offered for the PDF: the page's title without the characters Windows does not allow."""
+        name = re.sub(r'[\\/:*?"<>|]+', " ", (self.book or {}).get("title") or "Page").strip() or "Page"
+        return re.sub(r"\s+", " ", name) + ".pdf"
+
+    def save_pdf(self, *_):
+        """Asks where to save, then writes the page as it is shown (its print style: white paper, black ink) to a PDF; the PDF can then be printed or kept.
+        A progress window is shown while it is written."""
+        if self.book is None or getattr(self, "_progress", None) is not None:      # one PDF at a time
+            return
+        start = Path.home() / "Documents" / self.pdf_name()
+        path, _ = QFileDialog.getSaveFileName(self, "Save as PDF", str(start), "PDF (*.pdf)")
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        layout = QPageLayout(QPageSize(QPageSize.Letter), QPageLayout.Portrait, QMarginsF(10, 10, 10, 10), QPageLayout.Millimeter)
+        self._start_progress(Path(path).name)
+        if self.book.get("kind") == "Equation Sheet":
+            from study import eqsheet
+            css = eqsheet.PRINT_FIX.replace("'", "\\'")
+            self.web.page().runJavaScript(f"(function(){{var s=document.createElement('style');s.textContent='{css}';document.head.appendChild(s);}})();",
+                                          lambda *_: self._write_pdf(path, layout))
+            return
+        self._write_pdf(path, layout)
+
+    def _write_pdf(self, path, layout):
+        if self._progress is not None:
+            self._pdf_step = f"Writing {Path(path).name}…"
+            self._set_pdf_progress(max(self._progress.value(), 20))
+        self.web.page().printToPdf(path, layout)
+
+    def _start_progress(self, name):
+        """The progress window of a PDF being written. Qt tells only when the PDF is done, so the bar moves on by itself (slower and slower, never past 90%) and fills when it is."""
+        bar = QProgressDialog("Preparing the page…", None, 0, 100, self)
+        line = QProgressBar()
+        line.setTextVisible(False)                                       # the app's thin bar has no room for a percent: it is written in the line above
+        bar.setBar(line)
+        self._pdf_step = "Preparing the page…"
+        bar.setWindowTitle("Save as PDF")
+        bar.setWindowModality(Qt.WindowModal)
+        bar.setMinimumDuration(0)
+        bar.setAutoClose(False)
+        bar.setAutoReset(False)
+        bar.setMinimumWidth(380)
+        self._progress = bar
+        self._set_pdf_progress(5)
+        bar.show()
+        self.pdf_btn.setEnabled(False)
+        self._creep = QTimer(self)
+        self._creep.timeout.connect(lambda: self._set_pdf_progress(min(90, bar.value() + max(1, (90 - bar.value()) // 8))))
+        self._creep.start(250)
+
+    def _set_pdf_progress(self, value):
+        if self._progress is not None:
+            self._progress.setValue(value)
+            self._progress.setLabelText(f"{self._pdf_step} {value}%")
+
+    def _stop_progress(self):
+        if getattr(self, "_creep", None) is not None:
+            self._creep.stop()
+            self._creep = None
+        if getattr(self, "_progress", None) is not None:
+            self._progress.setValue(100)
+            self._progress.close()
+            self._progress = None
+        self.pdf_btn.setEnabled(True)
+
+    def _pdf_done(self, path, ok):
+        self._stop_progress()
+        if not ok:
+            QMessageBox.warning(self, "Save as PDF", "The PDF could not be written there. Choose another folder and try again.")
+            return
+        box = QMessageBox(QMessageBox.Information, "Save as PDF", f"Saved as {Path(path).name}.", parent=self)
+        open_btn = box.addButton("Open PDF", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Close)
+        box.exec()
+        if box.clickedButton() is open_btn:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
     # ---------------------------------------------------------------- showing a file
     def show_book(self, book, page=None, goto=None, alone=False, explanation=None):
@@ -94,6 +190,7 @@ class ViewerPage(QWidget):
         self.title.setText(book["title"] + (" (As Handed In)" if explanation is not None and book["kind"] in ("Homework", "Exam") else ""))
         self.message.hide()
         self.head.hide()
+        self.pdf_btn.hide()
         path = data_path(book["pdf_path"])
         if not path.exists():
             self._only_message("The stored file is missing.")
@@ -104,6 +201,7 @@ class ViewerPage(QWidget):
                 self.show_book(paper, page, goto, explanation=book)
                 return
             self.mode = "html"
+            self.pdf_btn.show()
             self.pdf.hide()
             self.split.widget(1).show()
             self.web.setHtml(notehtml.viewer_html(book, path.read_text(encoding="utf-8", errors="replace"), goto=goto, links=True, resume=None if goto else "library"), BASE)

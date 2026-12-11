@@ -92,8 +92,14 @@ th{color:var(--muted);font-weight:600;font-size:11px}p{margin:3px 0}
 .legend i.o{border-width:1.5px}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media (max-width:760px){.cols{column-count:1}}
-@media print{body{padding:6mm;font-size:10.5px}.cols{column-gap:14px}:root{--bg:#fff;--ink:#000;--muted:#444;--line:#aaa;--head:#eee}}
+@media print{body{padding:6mm;font-size:10.5px}.cols{column-count:1}.note{break-inside:auto}.sumrow,.eqb,.note h2,tr{break-inside:avoid}.note h2{break-after:avoid}.eqm,mjx-container{overflow:visible;max-width:100%}mjx-container svg{max-width:100%;height:auto}::-webkit-scrollbar{display:none}:root{--bg:#fff;--ink:#000;--muted:#444;--line:#aaa;--head:#eee}}
 """
+
+
+# On paper a sheet is one column and every equation is shown whole: no scroll bar, a long one shrinks to the page width (sheets built before this are given it by the viewer when it saves a PDF)
+PRINT_FIX = ("@media print{.cols{column-count:1 !important}.note{break-inside:auto !important}.sumrow,.eqb,.note h2,tr{break-inside:avoid}.note h2{break-after:avoid}"
+             ".eqm,mjx-container{overflow:visible !important;max-width:100% !important}mjx-container svg{max-width:100% !important;height:auto !important}"
+             "::-webkit-scrollbar{display:none !important}}")
 
 
 def build(course, event, notes):
@@ -113,7 +119,7 @@ def build(course, event, notes):
     return (f"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             f"<title>{html.escape(title)}</title>{mathjax}<script src='https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js' async></script>"
             f"<style>{_STYLE}</style></head><body><h1>{html.escape(title)}</h1>"
-            f"<p class='sub'>From the formula sheets of {len(notes)} notes. Print it, or use Ctrl+P and save as a PDF.</p>{legend}"
+            f"<p class='sub'>From the formula sheets of {len(notes)} notes. Save as PDF at the top right (or Ctrl+P) makes a PDF to print or keep.</p>{legend}"
             f"<div class='cols'>{parts}</div></body></html>")
 
 

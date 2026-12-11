@@ -6,6 +6,7 @@
 
 ## 1.2.1 (2026-12-09)
 
+- **Save as PDF.** An html page opened from the Library (an equation sheet, a study guide, a helper) has **Save as PDF** at the top right; Ctrl+P and a page's own Print button do the same (the program's web view has no print window, so before nothing happened). A progress window shows while the PDF is written. The PDF is on white paper and can be printed or kept; an equation sheet is one column on paper and every equation is shown whole (no scroll bar; a very long one is made smaller to fit the page).
 - **Choose a course icon.** Add Course and Edit Course have an Icon row: Choose Icon opens 131 icons by field (Aerospace, Mathematics, Biology and Medicine, Business and Economics, Humanities ...) with a search box (an icon's name or a subject, such as "orbital") and a field box. A course without a chosen icon gets one that fits its name, number or category (Orbital Mechanics: an orbit transfer).
 - **School list.** The School box of Add Course and Edit Course offers about 240 US colleges and universities by their full names (Georgia Institute of Technology, Purdue University ...); type any part of the name to find it, or type a school that is not listed.
 - **Edit Course photo buttons fit.** Choose Photo and Remove Photo keep their full text; the photo note ("The photo will be removed", a file name) sits on its own line under them.

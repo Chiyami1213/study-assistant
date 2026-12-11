@@ -815,3 +815,41 @@ def test_the_quiz_box_names_a_course_that_got_its_quizzes_after_the_page_was_bui
     has.add(b)                                                                              # its guides were imported later
     page.open_course(b)
     assert page.courses.currentData() == b and page.course["id"] == b
+
+
+def test_an_html_page_in_the_viewer_is_saved_as_a_pdf(qapp, fresh_data, tmp_path, monkeypatch):
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QFileDialog, QMessageBox, QProgressBar
+    from core import crud
+    from core.database import PDF_DIR, stored_path
+    from qtui import theme
+    from qtui.pages.viewer_page import ViewerPage
+    cid = crud.add_course("PDF 1", "Sheets", "Fall 2026", 0, "Active")
+    PDF_DIR.mkdir(parents=True, exist_ok=True)
+    page = PDF_DIR / "book_sheet.html"
+    page.write_text("<!doctype html><html><body><h1>Midterm 1 Equation Sheet</h1><p>F = ma</p></body></html>", encoding="utf-8")
+    bid = crud.add_book("Midterm 1: Equation Sheet", "", "", stored_path(page), 1, [cid], "Equation Sheet", "2026", "")
+    view = ViewerPage(theme.colors("dark", "graphite"))
+    view.resize(900, 700)
+    view.show()
+    loaded = QEventLoop()
+    view.web.loadFinished.connect(lambda *_: loaded.quit())
+    view.show_book(crud.get_book(bid))
+    QTimer.singleShot(15000, loaded.quit)
+    loaded.exec()
+    assert not view.pdf_btn.isHidden() and view.pdf_name() == "Midterm 1 Equation Sheet.pdf"      # a ':' cannot be in a Windows file name
+    out = tmp_path / "sheet.pdf"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), "PDF (*.pdf)"))
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: 0)
+    done = QEventLoop()
+    result = []
+    view.web.page().pdfPrintingFinished.connect(lambda path, ok: (result.append(ok), done.quit()))
+    view.save_pdf()
+    assert view._progress is not None and not view.pdf_btn.isEnabled()            # a progress window while the PDF is written
+    assert not view._progress.findChild(QProgressBar).isTextVisible() and view._progress.labelText().endswith("%")   # the percent is in the line above the bar, not over it
+    view.save_pdf()                                                                 # a second press waits for the first PDF
+    QTimer.singleShot(20000, done.quit)
+    done.exec()
+    assert result == [True] and out.read_bytes()[:4] == b"%PDF"
+    assert view._progress is None and view.pdf_btn.isEnabled()                      # the window closes when it is written
+    view.close()
