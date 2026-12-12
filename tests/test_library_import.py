@@ -110,6 +110,24 @@ def test_a_bad_file_is_reported_and_the_others_still_import():
     assert added == 1 and len(problems) == 1 and "b.pdf" in problems[0]
 
 
+def test_a_remembered_file_whose_book_was_deleted_still_finds_the_library_copy_of_the_same_name(tmp_path):
+    cid = crud.add_course("PHYS 6105", "Quantum", "Fall 2026", 0, "Active")
+    folder = tmp_path / "files"
+    folder.mkdir()
+    source = folder / "PHYS6105 Chapter 0 Notes.html"
+    source.write_bytes(HTML)
+    first = LI.folder_candidates(str(folder), cid)
+    LI.import_all(first, True, cid)
+    gone = crud.list_books()[0]
+    crud.add_book("Chapter 0 Notes", "", "", gone["pdf_path"], None, [cid], "Notes", "2026", "0", orig_name=source.name)
+    crud.delete_book(gone["id"])                                                # the remembered book is gone, a copy with the same file name is still there
+    kept = crud.list_books()[0]
+    source.write_bytes(HTML + b"<p>newer</p>")
+    os.utime(source, (time.time() + 10, time.time() + 10))
+    [c] = LI.folder_candidates(str(folder), cid)
+    assert (c.status, c.book_id) == ("Changed", kept["id"])               # replaced, never added a second time
+
+
 # ---------------------------------------------------------------- Update From Folder
 def test_an_update_lists_new_files_then_only_changed_ones_and_replaces_the_stored_copy(tmp_path):
     cid = crud.add_course("AE 6009", "Viscous Fluid Flow", "Fall 2026", 0, "Active")

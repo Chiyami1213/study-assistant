@@ -186,11 +186,11 @@ def classify(entries, remembered=None, default_course=None):
     stored = _stored_by_size()
     for key, name, size, mtime, reader in entries:
         known = remembered.get(key)
+        if known and crud.get_book(known.get("book_id")) is None:
+            known = None                                                    # its book was deleted since: matched by its file like one never imported
         status, book_id = "New", None
         if known:
-            if crud.get_book(known.get("book_id")) is None:
-                status = "New"                                              # its book was deleted since: a new import
-            elif known.get("size") != size or abs(known.get("mtime", 0) - mtime) > 1:
+            if known.get("size") != size or abs(known.get("mtime", 0) - mtime) > 1:
                 status, book_id = "Changed", known["book_id"]
             else:
                 status, book_id = "In Library", known["book_id"]

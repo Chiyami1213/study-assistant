@@ -11,6 +11,7 @@
 - **School list.** The School box of Add Course and Edit Course offers about 240 US colleges and universities by their full names (Georgia Institute of Technology, Purdue University ...); type any part of the name to find it, or type a school that is not listed.
 - **Edit Course photo buttons fit.** Choose Photo and Remove Photo keep their full text; the photo note ("The photo will be removed", a file name) sits on its own line under them.
 - **Quiz course box.** A course that got its study guides after the Quiz page was opened is named in the course box when its quizzes are opened (before, the box still named another course).
+- **No duplicate guides after an update.** Update From Folder replaces the Library's copy of a file with the same name even when the book it remembered for that file was deleted since (before, such a file was added a second time, and the Quiz page showed its chapter twice).
 - **Home suggests finished courses.** When an active course's term is over (its exam period included), or every homework and exam of it has a grade and every task is done, Home asks whether to mark it Completed (Mark Completed / Not Yet; Not Yet is remembered for that reason).
 - **Closed-book cards show their labels.** "used 16×" and "★ likely" of a guide's closed-book round are small outlined labels after the prompt ("16×", "★ likely") instead of text run into it.
 - **Study Planner Settings fits its window.** The time zone has a row of its own, the window is as wide as its contents need, and nothing scrolls sideways or is cut.
