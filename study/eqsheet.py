@@ -92,13 +92,14 @@ th{color:var(--muted);font-weight:600;font-size:11px}p{margin:3px 0}
 .legend i.o{border-width:1.5px}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media (max-width:760px){.cols{column-count:1}}
-@media print{body{padding:6mm;font-size:10.5px}.cols{column-count:1}.note{break-inside:auto}.sumrow,.eqb,.note h2,tr{break-inside:avoid}.note h2{break-after:avoid}.eqm,mjx-container{overflow:visible;max-width:100%}mjx-container svg{max-width:100%;height:auto}::-webkit-scrollbar{display:none}:root{--bg:#fff;--ink:#000;--muted:#444;--line:#aaa;--head:#eee}}
+@media print{body{padding:6mm;font-size:10.5px}.cols{column-count:1}.note{break-inside:auto}.sumrow,.eqb,.note h2,tr{break-inside:avoid}.note h2{break-after:avoid}.eqm,mjx-container{overflow:visible;max-width:100%}mjx-container svg{max-width:100%;height:auto}body{padding-bottom:0}.note:last-child,.cols{margin-bottom:0}::-webkit-scrollbar{display:none}:root{--bg:#fff;--ink:#000;--muted:#444;--line:#aaa;--head:#eee}}
 """
 
 
 # On paper a sheet is one column and every equation is shown whole: no scroll bar, a long one shrinks to the page width (sheets built before this are given it by the viewer when it saves a PDF)
 PRINT_FIX = ("@media print{.cols{column-count:1 !important}.note{break-inside:auto !important}.sumrow,.eqb,.note h2,tr{break-inside:avoid}.note h2{break-after:avoid}"
              ".eqm,mjx-container{overflow:visible !important;max-width:100% !important}mjx-container svg{max-width:100% !important;height:auto !important}"
+             "body{padding-bottom:0 !important}.note:last-child,.cols{margin-bottom:0 !important}"      # space under the last line must not start an empty page
              "::-webkit-scrollbar{display:none !important}}")
 
 

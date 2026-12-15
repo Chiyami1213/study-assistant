@@ -4,12 +4,13 @@ place on the paper on the left; a link in it opens the notes at that section or 
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QMarginsF, QTimer, QUrl, Qt, Signal
+from PySide6.QtCore import QMarginsF, QSizeF, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QKeySequence, QPageLayout, QPageSize, QShortcut
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QProgressDialog, QPushButton, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QProgressDialog, QPushButton, QSplitter, QVBoxLayout, QWidget
 
-from core import crud
+from core import crud, settings
 from core.database import data_path
+from library import pdfpages
 from library import viewerdata as vd
 from qtui import notehtml, panelhtml
 from qtui.pages.notereader_page import NoteView
@@ -17,6 +18,30 @@ from qtui.pages.pdf_page import PdfPage
 from study import gradereport
 
 BASE = QUrl("https://localhost/")
+
+
+class PdfLayoutDialog(QDialog):
+    """Asks how the page is laid out on paper: upright, on its side, or on its side with two pages side by side. The choice is remembered."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Save as PDF")
+        form = QFormLayout(self)
+        self.box = QComboBox()
+        self.box.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+        for key, label in pdfpages.LAYOUTS:
+            self.box.addItem(label, key)
+        self.box.setCurrentIndex(pdfpages.KEYS.index(settings.get_pdf_layout()))
+        self.box.setToolTip("how the pages lie on the paper")
+        form.addRow("Page Layout", self.box)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText("Continue")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def value(self):
+        return self.box.currentData()
 
 
 class ViewerPage(QWidget):
@@ -110,14 +135,23 @@ class ViewerPage(QWidget):
         A progress window is shown while it is written."""
         if self.book is None or getattr(self, "_progress", None) is not None:      # one PDF at a time
             return
+        kind = self.ask_layout()
+        if kind is None:
+            return
         start = Path.home() / "Documents" / self.pdf_name()
         path, _ = QFileDialog.getSaveFileName(self, "Save as PDF", str(start), "PDF (*.pdf)")
         if not path:
             return
         if not path.lower().endswith(".pdf"):
             path += ".pdf"
-        layout = QPageLayout(QPageSize(QPageSize.Letter), QPageLayout.Portrait, QMarginsF(10, 10, 10, 10), QPageLayout.Millimeter)
-        self._start_progress(Path(path).name)
+        self._pdf_final = None
+        if kind == "side":                                               # written on half sheets first (the text keeps its size), then two of them are put on each sheet
+            layout = QPageLayout(QPageSize(QSizeF(*pdfpages.HALF_MM), QPageSize.Millimeter), QPageLayout.Portrait, QMarginsF(8, 8, 8, 8), QPageLayout.Millimeter)
+            self._pdf_final, path = path, path + ".pages"
+        else:
+            layout = QPageLayout(QPageSize(QPageSize.Letter), QPageLayout.Landscape if kind == "landscape" else QPageLayout.Portrait,
+                                 QMarginsF(10, 10, 10, 10), QPageLayout.Millimeter)
+        self._start_progress(Path(self._pdf_final or path).name)
         if self.book.get("kind") == "Equation Sheet":
             from study import eqsheet
             css = eqsheet.PRINT_FIX.replace("'", "\\'")
@@ -126,9 +160,17 @@ class ViewerPage(QWidget):
             return
         self._write_pdf(path, layout)
 
+    def ask_layout(self):
+        """The page layout the student picks for the PDF (None = cancelled); it is the choice offered the next time."""
+        ask = PdfLayoutDialog(self)
+        if ask.exec() != QDialog.Accepted:
+            return None
+        settings.set_pdf_layout(ask.value())
+        return ask.value()
+
     def _write_pdf(self, path, layout):
         if self._progress is not None:
-            self._pdf_step = f"Writing {Path(path).name}…"
+            self._pdf_step = f"Writing {Path(getattr(self, '_pdf_final', None) or path).name}…"
             self._set_pdf_progress(max(self._progress.value(), 20))
         self.web.page().printToPdf(path, layout)
 
@@ -169,6 +211,19 @@ class ViewerPage(QWidget):
         self.pdf_btn.setEnabled(True)
 
     def _pdf_done(self, path, ok):
+        final = getattr(self, "_pdf_final", None)
+        self._pdf_final = None
+        if final:                                                         # the half sheets are put two on a sheet; the file of single pages is only a step
+            try:
+                if ok:
+                    pdfpages.side_by_side(path, final)
+            except Exception:
+                ok = False
+            try:
+                Path(path).unlink()
+            except OSError:
+                pass
+            path = final
         self._stop_progress()
         if not ok:
             QMessageBox.warning(self, "Save as PDF", "The PDF could not be written there. Choose another folder and try again.")

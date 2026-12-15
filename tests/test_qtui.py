@@ -844,12 +844,25 @@ def test_an_html_page_in_the_viewer_is_saved_as_a_pdf(qapp, fresh_data, tmp_path
     done = QEventLoop()
     result = []
     view.web.page().pdfPrintingFinished.connect(lambda path, ok: (result.append(ok), done.quit()))
+    from qtui.pages import viewer_page
+    from core import settings
+    ask = viewer_page.PdfLayoutDialog(view)
+    assert [ask.box.itemText(i) for i in range(ask.box.count())] == ["Portrait", "Landscape", "Landscape, Two Pages Side by Side"] and ask.value() == "portrait"
+    monkeypatch.setattr(viewer_page.PdfLayoutDialog, "exec", lambda self: 0)
     view.save_pdf()
+    assert view._progress is None                                                   # cancelled at the layout question: nothing is written
+    monkeypatch.setattr(viewer_page.PdfLayoutDialog, "exec", lambda self: (self.box.setCurrentIndex(2), 1)[1])
+    view.save_pdf()
+    assert settings.get_pdf_layout() == "side"                                      # the choice is offered again the next time
     assert view._progress is not None and not view.pdf_btn.isEnabled()            # a progress window while the PDF is written
     assert not view._progress.findChild(QProgressBar).isTextVisible() and view._progress.labelText().endswith("%")   # the percent is in the line above the bar, not over it
     view.save_pdf()                                                                 # a second press waits for the first PDF
     QTimer.singleShot(20000, done.quit)
     done.exec()
     assert result == [True] and out.read_bytes()[:4] == b"%PDF"
+    import pymupdf
+    with pymupdf.open(str(out)) as doc:                                             # two pages side by side: a sheet on its side, twice as wide as a page
+        assert round(doc[0].rect.width) == 792 and round(doc[0].rect.height) == 612
+    assert not (tmp_path / "sheet.pdf.pages").exists()                              # the file of single pages was only a step
     assert view._progress is None and view.pdf_btn.isEnabled()                      # the window closes when it is written
     view.close()

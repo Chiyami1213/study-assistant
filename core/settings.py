@@ -845,6 +845,19 @@ def set_collapsed(sections):
     _save(data)
 
 
+def get_pdf_layout():
+    """The page layout Save as PDF used last (`library.pdfpages.LAYOUTS`: portrait, landscape, or side = landscape with two pages side by side)."""
+    from library import pdfpages
+    return pdfpages.layout(_load().get("pdf_layout"))
+
+
+def set_pdf_layout(key):
+    from library import pdfpages
+    data = _load()
+    data["pdf_layout"] = pdfpages.layout(key)
+    _save(data)
+
+
 def get_import_auto_close():
     """Does the message at the end of an import (Add Files, Update Files) close by itself after 3 seconds? On to start with; the box in the message changes it."""
     v = _load().get("import_auto_close")
