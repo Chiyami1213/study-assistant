@@ -117,7 +117,7 @@ class SyllabusEditDialog(QDialog):
             form.addLayout(col, 1)
         lay.addLayout(form)
         lay.addWidget(QLabel("<b>Parts of the Grade</b>"))
-        lay.addWidget(_caption("Counts From says where your score so far comes from: homework, midterms, final, exams, or event:Midterm 1 (the title of one exam). Leave it empty for anything else."))
+        lay.addWidget(_caption("Counts From says where your score so far comes from: Homework, Midterms, Final, Exams, or the title of one graded item (Midterm 1, Project). Leave it empty for anything else."))
         self.rows = _table(["Item", "Percent", "Counts From"], [[r.get("item", ""), r.get("percent"), r.get("kind") or ""] for r in self.data.get("rows") or []])
         lay.addWidget(self.rows, 1)
         lay.addLayout(_table_buttons(self.rows, ["", "", ""]))

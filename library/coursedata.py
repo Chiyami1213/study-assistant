@@ -173,9 +173,19 @@ def _homework_items(course):
                   key=lambda h: (h["due_date"] or "9999-12-31", crud._natural_key(h["title"])))
 
 
+def _named_events(course):
+    """The titles (lower case) the syllabus rows of the course name as `event:<title>`: graded work that is not an exam by its name (a project, a presentation)."""
+    data = _syllabus_data(course) or {}
+    kinds = (syllabus.kind_key(r.get("kind")) for r in data.get("rows") or [])
+    return {k[6:].lower() for k in kinds if k.startswith("event:")}
+
+
 def _exam_items(course):
+    """The exams of a course: its events named midterm, final or exam, and any event a grading row of its syllabus names (`event:Project`), so that work has a grade too."""
+    named = _named_events(course)
     return sorted((e for e in crud.list_events("2000-01-01", "2100-12-31")
-                   if e["course_id"] == course["id"] and re.search(r"midterm|final|exam", e["title"], re.I) and crud.in_part(e["title"], course.get("part"))),
+                   if e["course_id"] == course["id"] and (re.search(r"midterm|final|exam", e["title"], re.I) or e["title"].strip().lower() in named)
+                   and crud.in_part(e["title"], course.get("part"))),
                   key=lambda e: (e["date"], e.get("time") or ""))
 
 

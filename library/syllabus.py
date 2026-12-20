@@ -26,6 +26,27 @@ def save(course_id, data, part=None):
     (DIR / (f"{course_id}_{part}.json" if part else f"{course_id}.json")).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
+_KIND_WORDS = {"homework": "homework", "hw": "homework", "homeworks": "homework", "assignments": "homework", "problem sets": "homework",
+               "midterm": "midterms", "midterms": "midterms", "midterm exams": "midterms", "final": "final", "finals": "final", "final exam": "final",
+               "exam": "exams", "exams": "exams", "tests": "exams"}
+
+
+def kind_key(text):
+    """The Counts From of a grading row as the scoring reads it, however it was typed: "Homework" = homework, "Exam" = exams, "Final Exam" = final, "event:Midterm 1" stays,
+    and any other words ("Project") are the title of one graded event (event:Project). Empty = nothing."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not t:
+        return ""
+    if t.lower().startswith("event:"):
+        return "event:" + t[6:].strip()
+    return _KIND_WORDS.get(t.lower()) or "event:" + t
+
+
+def _exams(events):
+    """The events that are exams by their name (a project a grading row names by its title is graded work, but not an exam)."""
+    return [e for e in events if re.search(r"midterm|final|exam|test|quiz", e["title"], re.I)]
+
+
 def score(kind, homework, events):
     """Average fraction (0-1) of the graded items behind a grading row, or None when nothing is graded yet.
     homework and events are lists of rows with score/points (homework_pairs, events)."""
@@ -33,7 +54,7 @@ def score(kind, homework, events):
         marks = [i["score"] / i["points"] for i in items if i.get("score") is not None and i.get("points")]
         return sum(marks) / len(marks) if marks else None
 
-    kind = kind or ""
+    kind = kind_key(kind)
     if kind == "homework":
         return avg(homework)
     if kind == "midterms":
@@ -41,7 +62,7 @@ def score(kind, homework, events):
     if kind == "final":
         return avg([e for e in events if "final" in e["title"].lower()])
     if kind == "exams":
-        return avg(events)
+        return avg(_exams(events))
     if kind.startswith("event:"):
         return avg([e for e in events if e["title"].lower() == kind[6:].lower()])
     return None
@@ -92,7 +113,7 @@ def _parts(data, homework, events):
     total = sum(r["percent"] for r in data.get("rows") or []) or 1
     out = []
     for r in data.get("rows") or []:
-        kind = r.get("kind") or ""
+        kind = kind_key(r.get("kind"))
         if kind == "homework":
             items = [(h["score"] / h["points"] if h.get("score") is not None and h.get("points") else None, "hw") for h in homework]
         else:
@@ -101,7 +122,7 @@ def _parts(data, homework, events):
             elif kind == "final":
                 pool = [e for e in events if "final" in e["title"].lower()]
             elif kind == "exams":
-                pool = list(events)
+                pool = _exams(events)
             elif kind.startswith("event:"):
                 pool = [e for e in events if e["title"].lower() == kind[6:].lower()]
             else:

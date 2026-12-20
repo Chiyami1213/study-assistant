@@ -208,3 +208,27 @@ def test_the_edit_window_deletes_a_homework_or_an_exam_after_asking(monkeypatch)
     x._delete()
     assert x.deleted and not [e for e in crud.list_events("2000-01-01", "2100-12-31") if e["id"] == ev]
     assert app is not None
+
+
+def test_a_project_named_by_a_syllabus_row_is_graded_work_and_counts_for_the_grade(fresh_data):
+    from library import syllabus
+    cid = crud.add_course("AE 100", "Projects", "Fall 2026", 0, "Active")
+    course = crud.get_course(cid)
+    pid = crud.add_event("Project", "2026-12-14", cid)
+    crud.add_event("Office Hours", "2026-12-01", cid)
+    assert cd._exam_items(course) == []                                   # not an exam by its name, and no grading row names it
+    syllabus.save(cid, {"rows": [{"item": "Project", "percent": 55, "kind": "event:Project"}, {"item": "HW sets", "percent": 45, "kind": "homework"}]})
+    assert [e["title"] for e in cd._exam_items(course)] == ["Project"]
+    crud.set_event_grade(pid, 100, 100)
+    percent, share = syllabus.standing(syllabus.load(cid), [], cd._exam_items(course))
+    assert round(percent) == 100 and round(share, 2) == 0.55
+    final = crud.add_event("Final Exam", "2026-12-15", cid)
+    rows = [{"item": "Project", "percent": 20, "kind": "Project"}, {"item": "Final Exam", "percent": 55, "kind": "Exam"}]
+    assert syllabus.score("Exam", [], cd._exam_items(course)) is None and round(syllabus.standing({"rows": rows}, [], cd._exam_items(course))[1], 2) == 0.27   # the project is not an exam: the final is not graded yet
+    crud.set_event_grade(final, 80, 100)
+    typed = {"rows": [{"item": "Homework", "percent": 25, "kind": "Homework"}, {"item": "Project", "percent": 20, "kind": "Project"}, {"item": "Final Exam", "percent": 55, "kind": "Exam"}]}
+    syllabus.save(cid, typed)                                             # Counts From as a student types it: capitals, "Exam", a plain title
+    assert [syllabus.kind_key(r["kind"]) for r in typed["rows"]] == ["homework", "event:Project", "exams"] and syllabus.kind_key("event: Midterm 1") == "event:Midterm 1"
+    assert [e["title"] for e in cd._exam_items(course)] == ["Project", "Final Exam"]
+    percent, share = syllabus.standing(typed, [{"score": 9, "points": 10}], cd._exam_items(course))
+    assert round(percent, 1) == round((25 * 0.9 + 20 * 1.0 + 55 * 0.8) / 100 * 100, 1) and share == 1     # Exam = the final alone, the project counts in its own row
