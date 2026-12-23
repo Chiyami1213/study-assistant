@@ -51,7 +51,7 @@ class PhoneLinkDialog(QDialog):
             root.addWidget(firewall)
         row = QHBoxLayout()
         self.usb = QPushButton("Use USB Cable")
-        self.usb.setToolTip("sets up the cable with android's adb (comes with android studio); the phone then uses the address localhost:8766")
+        self.usb.setToolTip("sets up the cable with android's adb (comes with android studio) and opens the phone app, which asks you to allow the sync")
         self.usb.clicked.connect(self._usb)
         self.usb.setEnabled(not started)
         row.addWidget(self.usb)
@@ -80,6 +80,9 @@ class PhoneLinkDialog(QDialog):
     def _usb(self):
         ok, sentence = phone_link.usb_reverse(self.link.port)
         self.log.addItem(sentence)
+        if ok:                                       # then the phone app opens and asks to allow the sync
+            ok, sentence = phone_link.usb_open_phone(self.link.code, self.link.port)
+            self.log.addItem(sentence)
         self.log.scrollToBottom()
 
     def done(self, result):                          # closing the window, however it is closed, stops the server

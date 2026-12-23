@@ -89,3 +89,16 @@ def test_the_connect_phone_window_shows_the_code_and_stops_the_server_when_close
     assert d.link.code[:3] in texts and d.link.code[3:] in texts
     d.reject()
     assert d.link.server is None
+
+
+def test_usb_opens_the_phone_app_with_a_sync_request_to_allow():
+    class R:
+        def __init__(self, out="", code=0):
+            self.stdout, self.stderr, self.returncode = out, "", code
+    calls = []
+    ok, sentence = phone_link.usb_open_phone("123456", 8766, adb="adb", run=lambda cmd, **kw: calls.append(cmd) or R("Starting: Intent { ... }"))
+    assert ok and "Allow" in sentence
+    assert calls[0][:4] == ["adb", "shell", "am", "start"] and "'studyassistant://usb?port=8766&code=123456'" in calls[0]
+    assert f"{phone_link.APP_ID}/.MainActivity" in calls[0]
+    ok, sentence = phone_link.usb_open_phone("123456", 8766, adb="adb", run=lambda cmd, **kw: R("Error: Activity class does not exist."))
+    assert not ok and "installed" in sentence

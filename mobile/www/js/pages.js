@@ -276,19 +276,8 @@ export async function sync(view) {
     const addr = view.querySelector("#pc-addr").value.trim(), code = view.querySelector("#pc-code").value.trim(), prog = view.querySelector("#pc-prog"), btn = view.querySelector("#pc-sync");
     if (!addr || !code) { prog.textContent = "Type the address and the code shown on the PC."; prog.style.color = "var(--bad)"; return; }
     btn.disabled = true; prog.style.color = "";
-    try {
-      prog.textContent = "Connecting...";
-      const hello = await data.pcHello(addr, code);
-      await data.saveSettings({ pcAddress: addr });
-      let sentence = "";
-      if (data.unsent().length + data.undoneSent().length + data.unsentChanges().length) { prog.textContent = "Sending your results..."; sentence = await data.pcSendResults(addr, code); }
-      prog.textContent = `Connected to ${hello.name}. The PC is making the export...`;
-      const blob = await data.pcDownload(addr, code, (f, got) => { prog.textContent = `Downloading ${f ? Math.round(f * 100) + "%" : (got / 2 ** 20).toFixed(0) + " MB"}`; });
-      const r = await data.importZip(blob, (frac, name) => { prog.textContent = `Saving ${Math.round(frac * 100)}%  ${name}`; });
-      applyTheme();
-      toast(`Synced: ${r.files} files from your PC.${sentence ? " PC: " + sentence : ""}`, 5000);
-      location.hash = "#/home";
-    } catch (err) { prog.textContent = String(err.message || err); prog.style.color = "var(--bad)"; btn.disabled = false; }
+    try { await syncWithPC(addr, code, t => { prog.textContent = t; }, true); }
+    catch (err) { prog.textContent = String(err.message || err); prog.style.color = "var(--bad)"; btn.disabled = false; }
   });
   view.querySelector("#zip").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -322,4 +311,45 @@ async function shareFile(name, text) {
   const a = document.createElement("a");                                // a browser: download it
   a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   return true;
+}
+
+// ---------------------------------------------------------------- sync with the PC (Wi-Fi, or USB through adb reverse: address localhost)
+export async function syncWithPC(addr, code, say = () => {}, remember = false) {
+  say("Connecting...");
+  const hello = await data.pcHello(addr, code);
+  if (remember) await data.saveSettings({ pcAddress: addr });
+  let sentence = "";
+  if (data.unsent().length + data.undoneSent().length + data.unsentChanges().length) { say("Sending your results..."); sentence = await data.pcSendResults(addr, code); }
+  say(`Connected to ${hello.name}. The PC is making the export...`);
+  const blob = await data.pcDownload(addr, code, (f, got) => say(`Downloading ${f ? Math.round(f * 100) + "%" : (got / 2 ** 20).toFixed(0) + " MB"}`));
+  const r = await data.importZip(blob, (frac, name) => say(`Saving ${Math.round(frac * 100)}%  ${name}`));
+  applyTheme();
+  toast(`Synced: ${r.files} files from your PC.${sentence ? " PC: " + sentence : ""}`, 5000);
+  location.hash = "#/home";
+}
+
+// The PC pressed Use USB Cable: it opened this app with studyassistant://usb?port=&code=. Nothing happens until the student allows it.
+let asking = false;
+export function usbRequest(url) {
+  let u;
+  try { u = new URL(url); } catch (e) { return; }
+  if (u.protocol !== "studyassistant:" || u.hostname !== "usb" || asking) return;
+  const code = (u.searchParams.get("code") || "").replace(/\D/g, ""), port = +(u.searchParams.get("port") || 8766);
+  if (code.length !== 6 || !(port > 0 && port < 65536)) return;
+  asking = true;
+  const scrim = document.createElement("div"); scrim.className = "scrim";
+  const box = document.createElement("div"); box.className = "ask";
+  box.innerHTML = `<div style="font-size:36px;text-align:center">💻 ⇄ 📱</div><div class="t" style="font-size:18px;text-align:center;margin:8px 0">Allow the USB Connection?</div>
+    <div class="sub" style="text-align:center;line-height:1.5">Your PC wants to sync with this phone over the USB cable: your quiz results and changes go to the PC, and the newest export comes back.</div>
+    <div id="ask-prog" class="sub small" style="text-align:center;margin-top:10px;min-height:1.2em"></div>
+    <div class="row" style="gap:10px;margin-top:12px"><button class="btn soft" id="ask-no">Don't Allow</button><button class="btn" id="ask-yes">Allow</button></div>`;
+  document.body.append(scrim, box);
+  const close = () => { scrim.remove(); box.remove(); asking = false; };
+  box.querySelector("#ask-no").addEventListener("click", () => { close(); toast("USB connection not allowed."); });
+  box.querySelector("#ask-yes").addEventListener("click", async () => {
+    const prog = box.querySelector("#ask-prog");
+    box.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    try { await syncWithPC(`localhost:${port}`, code, t => { prog.textContent = t; }); close(); }
+    catch (err) { prog.textContent = String(err.message || err); prog.style.color = "var(--bad)"; box.querySelector("#ask-no").disabled = false; box.querySelector("#ask-no").textContent = "Close"; }
+  });
 }
