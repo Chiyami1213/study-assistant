@@ -176,6 +176,12 @@ Number (or "Midterm 1", "Final" in the title) pair it with the problem file and 
 - README gallery images (`docs/gallery/`) are made with made-up courses only (never the real data folder); update them with the demo data scripts in the scratchpad pattern: scratch `STUDY_ASSISTANT_DATA`, fictional courses, Playwright screenshots.
 - Tests: `python -m pytest` (`tests/`, a temporary data folder is set up by `tests/conftest.py`; never the real one). Write tests with every phase.
 
+## The phone app (`mobile/`, Android)
+- A plain ES-module web app in `mobile/www` (no build step), wrapped for Android with Capacitor (`mobile/README.md` has the build steps; build outside OneDrive). pdf.js, MathJax and fflate are bundled in `www/lib/` so it works offline. It never imports anything from the Python packages.
+- It reads ONE zip made on the PC by `datafiles/mobile_export.export` (Settings > Backup > Phone > Export for Phone, `settings.get_phone_export_dir`): `manifest.json` (theme, term, courses with grades and exam review, books, quizzes of every guide by part, attempts, Home, schedule blocks in UTC, tasks with cushion) and `files/<book id>.<ext>`. PDFs are STORED (not deflated) so the phone reads them by slicing the file; html guides are prepared by `phone_page` (`hlstore.split`, `safe_html`, viewport, `PHONE_CSS`, `__SA_MODE__` / `__SA_MATHJAX__` placeholders the phone fills). A new field the phone needs goes into `manifest()`; keep every section wrapped in `_safe` so one broken part never stops the export.
+- What the phone sends back is a JSON file (`"format": "study-assistant-phone-results"`) merged by `datafiles/mobile_results.merge` (Import Phone Results): it only ADDS quiz attempts (one already there, same course, book, part, time and score, is skipped) and marks ticked tasks / homework / exams done. Never let it delete or replace anything.
+- The quiz logic of the phone (`www/js/quiz.js`) is a port of `study/quizrun.py` and `quizhtml.md`: when the quiz parts or their scoring change on the PC, change the phone too.
+
 ## The GitHub pages
 - `README.md` is the overview with a tab row; the other tabs are `docs/INSTALL.md`, `docs/FILES.md`, `docs/SHORTCUTS.md`, `docs/HELP.md` and the root `CHANGELOG.md`. Every page repeats the same
   tab row (the current tab in bold), directly under its title. When a tab is added or renamed, change the row in all of them. Use absolute GitHub URLs for the Releases and Issues links (relative ones break inside

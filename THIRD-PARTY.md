@@ -18,6 +18,18 @@ packages declare in their own metadata (versions: the ones the release was built
 | [PyInstaller](https://pyinstaller.org) | 6.22.3 | GPL-2.0-or-later with a special exception that allows using it to build and distribute any program | builds the Windows app (a build tool; its bootloader is in the exe) |
 | [MathJax](https://www.mathjax.org) 3.2.2 | 3.2.2 | Apache-2.0 | math in notes: not bundled, loaded from the jsDelivr CDN when a note with math is opened |
 
+## The phone app (`mobile/`)
+
+The Android app in `mobile/` carries its own copies of these (in `mobile/www/lib/`, each with its license file), so it works offline:
+
+| Software | Version | License | Used for |
+|---|---|---|---|
+| [pdf.js](https://mozilla.github.io/pdf.js/) | 4.10.38 | Apache-2.0 | the PDF reader of the phone |
+| [MathJax](https://www.mathjax.org) | 3.2.2 | Apache-2.0 | math in notes and quizzes on the phone (bundled, not loaded from a CDN) |
+| [fflate](https://github.com/101arrowz/fflate) | 0.8 | MIT | reading the export zip on the phone |
+| [Capacitor](https://capacitorjs.com) | 9 | MIT | wraps the web app as an Android app (a build dependency, installed by `npm install`) |
+| Quicksand, Atkinson Hyperlegible, Source Sans Pro | as above | SIL Open Font License 1.1 | the fonts of the phone app (`mobile/www/lib/fonts/`) |
+
 ## A point still to settle
 
 The pillow-heif binary wheels list x265 as GPL-2.0 (see the `LICENSES_bundled.txt` that comes with the package). GPL-2.0-only and AGPL-3.0 are generally treated as incompatible unless the GPL-2.0 code also allows "or later" (this is not legal advice, and the notice does not say which applies). Until this is settled

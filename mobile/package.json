@@ -1,0 +1,22 @@
+{
+  "name": "study-assistant-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Study Assistant for Android phones: reads the Export for Phone zip of the desktop app (offline guides, PDFs, quizzes, schedule).",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "serve": "npx --yes http-server www -p 8090 -c-1",
+    "sync": "npx cap sync android",
+    "open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
