@@ -870,6 +870,18 @@ def set_import_auto_close(on):
     _save(data)
 
 
+def get_phone_export_dir():
+    """The folder Export for Phone saves its zip in (Settings > Backup > Phone); "" until one is chosen (the Desktop is offered). A OneDrive folder lets the phone pick the zip up."""
+    v = _load().get("phone_export_dir")
+    return v if isinstance(v, str) else ""
+
+
+def set_phone_export_dir(path):
+    data = _load()
+    data["phone_export_dir"] = str(path or "")
+    _save(data)
+
+
 def get_homework_removed():
     """{course id: [keys]} of the homework a student deleted from a course page (`crud.homework_key`): `coursedata.ensure_homework` does not bring them back."""
     d = _load().get("homework_removed")

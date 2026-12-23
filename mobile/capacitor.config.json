@@ -1,0 +1,6 @@
+{
+  "appId": "com.chiyami.studyassistant",
+  "appName": "Study Assistant",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0e1117" }
+}

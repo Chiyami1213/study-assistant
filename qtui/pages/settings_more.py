@@ -192,6 +192,7 @@ class MoreSettings(QWidget):
         self.lay.addWidget(self.last_backup)
         self._sources_changed()
         self._export_import()
+        self._phone()
 
     def _save_safety(self):
         text = self.safety.text().strip()
@@ -317,6 +318,77 @@ class MoreSettings(QWidget):
         self.lay.addWidget(self.import_msg)
         self._export_info()
         self._export_was_running = self._import_was_running = False
+
+    # ---- Phone (the Android app in mobile/)
+    def _phone(self):
+        from datafiles import mobile_export, mobile_results
+        self._mexp, self._mres = mobile_export, mobile_results
+        sub = QLabel("Phone")
+        sub.setObjectName("h3")
+        sub.setStyleSheet("font-size: 17px; font-weight: 700; padding-top: 10px;")
+        from qtui.widgets import with_help
+        self.lay.addLayout(with_help(sub, "export for phone makes one zip for the study assistant phone app: your courses, grades, homework and exams, the study guides, the pdfs you tick, every quiz and "
+                                          "your schedule. open it in the phone app (sync, update from pc) and it works offline. quizzes you take on the phone come back with import phone results "
+                                          "(on the phone: sync, send results to pc). a folder in onedrive lets the phone pick the zip up without a cable. nothing on this computer is changed by the export.", self.colors))
+        start = settings.get_phone_export_dir() or str(Path.home() / "Desktop")
+        self.phone_dest, b = self._folder_row("Save the Phone Zip In", "a folder the phone can reach, such as onedrive, or the desktop to copy it over a cable", start)
+        b.clicked.connect(lambda: self._pick_folder(self.phone_dest))
+        self.phone_dest.editingFinished.connect(lambda: settings.set_phone_export_dir(self.phone_dest.text().strip()))
+        self.phone_go = _button("Export for Phone", self._start_phone_export, "asks which courses and document types (textbooks are left out unless you tick them), then writes the zip")
+        self.phone_results = _button("Import Phone Results", self._import_phone_results, "adds the quizzes taken on the phone and the work ticked done there; importing the same file twice adds nothing")
+        row = QHBoxLayout()
+        row.addWidget(self.phone_go)
+        row.addWidget(self.phone_results)
+        row.addStretch(1)
+        self.lay.addLayout(row)
+        self.phone_msg = self._message_label()
+        self.lay.addWidget(self.phone_msg)
+
+    def _start_phone_export(self):
+        self.phone_msg.hide()
+        from datafiles import partial
+        try:
+            catalog = partial.catalog(database.DATA_DIR / "study.db")
+        except Exception:
+            catalog = None
+        courses = kinds = None
+        if catalog and (catalog["courses"] or catalog["kinds"]):
+            from qtui.selection_dialog import SelectionDialog
+            d = SelectionDialog(self, "Export for Phone", "Choose what goes onto the phone. Every quiz, grade and the schedule of the ticked courses always go; the document types choose "
+                                "which files are copied. Textbooks are large: tick them only if you read them on the phone.", catalog, "Export")
+            for kind, box in d.kinds:                                    # textbooks are large: left out unless ticked
+                if kind in self._mexp.DEFAULT_SKIP_KINDS:
+                    box.setChecked(False)
+            if not d.exec():
+                return
+            courses, kinds = d.selection()
+        dest = self.phone_dest.text().strip() or str(Path.home() / "Desktop")
+        settings.set_phone_export_dir(dest)
+        self.phone_go.setEnabled(False)
+        self._say(self.phone_msg, "Writing the phone zip...")
+
+        def done(result, error):
+            self.phone_go.setEnabled(True)
+            if error:
+                self._say(self.phone_msg, f"Could not write the phone zip: {error}", ok=False)
+            else:
+                size = result.stat().st_size / 2 ** 20
+                self._say(self.phone_msg, f"Saved {result.name} ({size:.0f} MB) in {result.parent}. On the phone: Sync, Update From PC.")
+
+        self._run(lambda: self._mexp.export(dest, courses, kinds), done)
+
+    def _import_phone_results(self):
+        self.phone_msg.hide()
+        start = self.phone_dest.text().strip() or str(Path.home() / "Desktop")
+        chosen, _ = QFileDialog.getOpenFileName(self, "Choose the Phone Results", start, "Phone results (*.json);;All files (*)")
+        if not chosen:
+            return
+        try:
+            result = self._mres.merge(self._mres.read(chosen))
+        except RuntimeError as e:
+            self._say(self.phone_msg, str(e), ok=False)
+            return
+        self._say(self.phone_msg, self._mres.summary(result))
 
     def _export_info(self):
         self._export_ok = True
