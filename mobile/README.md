@@ -29,6 +29,8 @@ You need [Node.js](https://nodejs.org) 24 or later and [Android Studio](https://
    ```
 3. In Android Studio, plug in the phone with USB debugging on (on a Samsung phone, turn **Auto Blocker** off while installing), pick it in the device list and press **Run**.
 
+**If the build says it cannot find Java 21** (the Files plugin needs exactly Java 21): install it next to any other Java you have, with `winget install --id EclipseAdoptium.Temurin.21.JDK --exact --source winget`. Then run `.\gradlew --stop` in Android Studio's Terminal, restart Android Studio and press Run again.
+
 After changing anything in `www/`, run `npx cap sync android` and press Run again.
 
 To try it in a browser first: `npm run serve` and open http://localhost:8090 (use the phone size of the browser's developer tools).
