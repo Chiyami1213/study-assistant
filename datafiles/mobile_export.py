@@ -247,7 +247,9 @@ def schedule(first, last):
     courses = {c["id"]: c for c in crud.list_courses(section=None)}
     color = lambda cid: crud.course_color(courses[cid]) if cid in courses else "#6b7280"
     blocks = []
-    for b in _safe(lambda: commit_store.commitments(first, last), []):
+    names = {t["name"].strip().lower() for t in _safe(settings.list_terms, []) if t["start"] <= last.isoformat() and (t.get("exam_end") or t["end"]) >= first.isoformat()}
+    keep = {cid for cid, c in courses.items() if (c.get("semester") or "").strip().lower() in names}          # a course finished this term still shows its classes
+    for b in _safe(lambda: commit_store.commitments(first, last, keep), []):
         blocks.append({"start": _iso(b.start), "end": _iso(b.end), "kind": b.kind, "label": b.label, "owner_id": b.owner_id, "ref_id": b.ref_id, "busy": b.busy,
                        "color": b.color or (color(b.owner_id) if b.kind == "class" else ""), "location": b.location or "", "all_day": b.all_day})
     tasks = {t.id: t for t in _safe(lambda: task_store.list_tasks(), [])}

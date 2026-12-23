@@ -159,3 +159,15 @@ def test_tasks_and_terms_changed_on_the_phone_reach_the_pc_once(tmp_path):
     again = MR.merge(MR.read(path))                                   # the same file again changes nothing
     assert again["tasks"] == 0 and again["terms"] == 0 and len(task_store.list_tasks()) == 2 and len(settings.list_terms()) == 2
     assert "3 task changes" in MR.summary(r) and "Not taken" in MR.summary(r)
+
+
+def test_classes_of_a_course_finished_this_term_are_on_the_phone():
+    from core import settings
+    settings.add_term("Fall 2026", "2026-08-24", "2026-12-08", "2026-12-18", make_active=True)
+    done = crud.add_course("AE 6009", "Viscous Flow", "Fall 2026", 0, "Completed")
+    old = crud.add_course("AE 1000", "Intro", "Fall 2024", 0, "Completed")
+    crud.add_meeting(done, [0, 2], "09:30", "10:45")
+    crud.add_meeting(old, [1], "13:00", "14:00")
+    s = ME.schedule(date(2026, 11, 2), date(2026, 11, 8))
+    owners = {b["owner_id"] for b in s["blocks"] if b["kind"] == "class"}
+    assert done in owners and old not in owners
