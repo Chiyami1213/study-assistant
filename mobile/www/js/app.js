@@ -2,6 +2,7 @@
 import * as data from "./data.js";
 import { icon, state } from "./util.js";
 import * as pages from "./pages.js";
+import * as manage from "./manage.js";
 import * as reader from "./reader.js";
 import * as quiz from "./quiz.js";
 import * as schedule from "./schedule.js";
@@ -13,12 +14,19 @@ let cleanup = null;
 
 nav.innerHTML = NAV.map(([k, label]) => `<a href="#/${k}" data-k="${k}"><span class="pill">${icon(k)}</span>${label}</a>`).join("");
 
+let themed = [];                                       // the color variables the last theme set, taken off before the next one
+export function themeOf(m) {
+  const a = (m && m.appearance) || {}, pick = data.user.settings.theme;
+  return (pick && (a.themes || []).find(t => t.key === pick)) || { key: a.theme, dark: a.dark, light: a.light };
+}
 export function applyTheme() {
   const m = data.manifest(), a = (m && m.appearance) || {};
   const mode = data.user.settings.mode === "device" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : data.user.settings.mode;
-  const colors = a[mode] || null, root = document.documentElement.style;
-  if (colors) for (const [k, v] of Object.entries(colors)) if (/^[a-z0-9-]+$/.test(k) && typeof v === "string" && !v.includes(",")) root.setProperty(`--${k}`, v);
-  if (!colors && mode === "light") Object.entries({ bg: "#ffffff", bg2: "#f4f5f7", input: "#eef0f4", border: "#d9dce3", text: "#2b2d33", card: "#f5f6f8", accent: "#2f6fe0", active: "#dfe8fb", qcard: "#f4f6fb", qline: "#d3d9e6" }).forEach(([k, v]) => root.setProperty(`--${k}`, v));
+  const colors = themeOf(m)[mode] || null, root = document.documentElement.style;
+  for (const k of themed) root.removeProperty(`--${k}`);
+  themed = [];
+  if (colors) for (const [k, v] of Object.entries(colors)) if (/^[a-z0-9-]+$/.test(k) && typeof v === "string" && !v.includes(",")) { root.setProperty(`--${k}`, v); themed.push(k); }
+  if (!colors && mode === "light") Object.entries({ bg: "#ffffff", bg2: "#f4f5f7", input: "#eef0f4", border: "#d9dce3", text: "#2b2d33", card: "#f5f6f8", accent: "#2f6fe0", active: "#dfe8fb", qcard: "#f4f6fb", qline: "#d3d9e6" }).forEach(([k, v]) => { root.setProperty(`--${k}`, v); themed.push(k); });
   root.setProperty("--muted", mode === "light" ? "#6b7280" : "#9aa0ab");
   const fonts = { quicksand: "Quicksand", source: "Source Sans Pro", atkinson: "Atkinson Hyperlegible" };
   root.setProperty("--font", `"${fonts[a.font] || "Quicksand"}"`);
@@ -40,6 +48,7 @@ const ROUTES = [
   [/^attempts\/(\d+)\/(\d+)\/(\w+)$/, m => quiz.attempts(view, +m[1], +m[2], m[3]), "quiz"],
   [/^schedule(?:\/(\w+))?(?:\/([\d-]+))?$/, m => schedule.show(view, m[1] || "day", m[2]), "schedule"],
   [/^settings$/, () => pages.settings(view), "home"],
+  [/^terms$/, () => manage.termsPage(view), "home"],
   [/^sync$/, () => pages.sync(view), "home"],
 ];
 

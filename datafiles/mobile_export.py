@@ -17,21 +17,16 @@ FORMAT_VERSION = 1
 HTML_KINDS_SKIPPED = ()                         # every HTML page of the Library can be read on the phone
 DEFAULT_SKIP_KINDS = ("Textbook",)              # large books stay on the PC unless the student ticks them
 SCHEDULE_BACK, SCHEDULE_AHEAD = 14, 120         # days of the schedule before and after today (at least)
-TERM_LOOKBACK = 120                              # a term that ended within this many days is still on the phone from its first day
+TERM_LOOKBACK = 365                              # a term that ended within this many days is still on the phone from its first day
 
 _MATHJAX = re.compile(r"<script[^>]+src=[\"']https://cdn\.jsdelivr\.net/npm/mathjax@3[^\"']*/tex-(?:svg|chtml|mml-svg|mml-chtml)\.js[\"'][^>]*>\s*</script>", re.I)
 _VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
 PHONE_CSS = """<style id="sa-phone">
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ff-tools{display:none!important}
-body{max-width:100%!important;overflow-x:hidden;margin-left:0!important;margin-right:0!important;padding-left:14px!important;padding-right:14px!important;box-sizing:border-box}
-img,svg,video,canvas{max-width:100%;height:auto}
-table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-pre,code{white-space:pre-wrap;word-break:break-word}
+img,video{max-width:100%;height:auto}
 mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 0}
-nav.toc,aside.toc,#toc,.sidebar,.side-nav{position:static!important;width:auto!important;max-height:none!important}
-main,.wrap,.container,.page,article{max-width:100%!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
-</style>"""
+</style>"""                                                         # the guides lay themselves out for a phone (their table of contents becomes a Contents button): only small fixes, never their layout
 
 
 # ---------------------------------------------------------------- small helpers
@@ -297,8 +292,11 @@ def manifest(courses=None, kinds=None, today=None):
     return {
         "format": FORMAT, "version": FORMAT_VERSION, "app_version": VERSION, "exported_at": datetime.now().astimezone().isoformat(timespec="seconds"), "today": today.isoformat(),
         "appearance": {"mode": settings.get_appearance(), "theme": theme, "dark": settings.theme_colors(theme, "dark"), "light": settings.theme_colors(theme, "light"),
-                       "font": settings.get_font(), "time_format": settings.get_time_format()},
+                       "font": settings.get_font(), "time_format": settings.get_time_format(),
+                       "themes": _safe(lambda: [{"key": k, "name": v[0], "dark": settings.theme_colors(k, "dark"), "light": settings.theme_colors(k, "light")}
+                                                for k, v in settings.COLOR_THEMES.items()], [])},          # the phone may pick its own color theme
         "term": _safe(lambda: dict(settings.get_semester()), {}),
+        "terms": _safe(lambda: [{**t, "active": t["id"] == (settings.get_active_term() or {}).get("id")} for t in settings.list_terms()], []),
         "quiz_settings": _safe(lambda: settings.get_quiz(), {}),
         "courses": [_course_entry(c, today) for c in picked],
         "books": [book_entry(b, data_path(b["pdf_path"]).read_text(encoding="utf-8", errors="replace") if is_html(b) and b["kind"] in ("Notes", "Lecture Notes") else None) for b in books],

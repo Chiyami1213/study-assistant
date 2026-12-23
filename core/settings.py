@@ -870,6 +870,20 @@ def set_import_auto_close(on):
     _save(data)
 
 
+def get_phone_refs():
+    """What the phone app added and the PC saved: {"p-<uid>": id} (`datafiles.mobile_results`), so the same results file imported twice adds nothing."""
+    v = _load().get("phone_refs")
+    return dict(v) if isinstance(v, dict) else {}
+
+
+def set_phone_ref(ref, item_id):
+    data = _load()
+    refs = data.get("phone_refs") if isinstance(data.get("phone_refs"), dict) else {}
+    refs[str(ref)] = item_id
+    data["phone_refs"] = refs
+    _save(data)
+
+
 def get_phone_export_dir():
     """The folder Export for Phone saves its zip in (Settings > Backup > Phone); "" until one is chosen (the Desktop is offered). A OneDrive folder lets the phone pick the zip up."""
     v = _load().get("phone_export_dir")

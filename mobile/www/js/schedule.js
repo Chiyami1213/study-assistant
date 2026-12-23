@@ -1,5 +1,6 @@
 // The schedule from the PC: a day with a week strip, a week grid, a month, and the task list with each task's cushion (the free time left before its deadline).
 import * as data from "./data.js";
+import { taskEditor } from "./manage.js";
 import { esc, icon, todayISO, addDays, dayText, monthText, weekday, daysBetween, localISO, minutesOfDay, clock, clockMin, hm, dayObj, textOn } from "./util.js";
 
 const LEVEL = { green: "var(--good)", yellow: "var(--warn)", red: "var(--bad)" };
@@ -50,7 +51,7 @@ function dayView(view, day) {
   const today = todayISO(), ws = weekStart(day), items = itemsOf(day);
   const [h0, h1] = hourRange([items]), PX = 44;
   const dots = d => { const has = allday(d).length; return has ? `<div class="dot" style="background:${allday(d)[0][1]}"></div>` : `<div class="dot"></div>`; };
-  const tasks = (data.manifest().tasks || []).filter(t => t.state !== "done" && t.due && t.cushion != null).sort((a, b) => a.cushion - b.cushion);
+  const tasks = data.tasks().filter(t => t.state !== "done" && t.due && t.cushion != null).sort((a, b) => a.cushion - b.cushion);
   const tight = tasks[0];
   const nowMin = minutesOfDay(new Date());
   view.innerHTML = `<div class="row between"><h1>${esc(monthText(day).split(" ")[0])}</h1><button class="chip soft" style="font-size:13px;padding:6px 12px" onclick="saGo('schedule/day/${today}')">Today</button></div>
@@ -110,7 +111,7 @@ function taskView(view, day) {
   view.ontouchstart = view.ontouchend = null;
   let by = "due";
   const draw = () => {
-    const tasks = (data.manifest().tasks || []).filter(t => t.state !== "done" && !data.isDone("Task", t.id));
+    const tasks = data.tasks().filter(t => t.state !== "done");
     const local = t => t.due ? localISO(new Date(t.due)) : null;
     const today = todayISO(), weekEnd = addDays(weekStart(today), 6);
     let groups;
@@ -127,16 +128,18 @@ function taskView(view, day) {
     const row = t => {
       const c = data.course(t.course_id), d = local(t), time = t.due ? clockMin(minutesOfDay(new Date(t.due))) : "";
       const left = Math.max(0, (t.estimate || 0) - (t.logged || 0));
-      return `<div class="li"><button class="check" data-task="${t.id}"></button><div class="grow"><div class="t ell" style="font-size:14.5px">${esc(t.title)}</div>
+      return `<div class="li"><button class="check" data-task="${esc(t.id)}"></button><div class="grow" data-edit="${esc(t.id)}"><div class="t ell" style="font-size:14.5px">${esc(t.title)}${t.phone || t.edited ? ` <span class="sub small">· changed on phone</span>` : ""}</div>
         <div class="sub small ell"><span style="color:${c ? c.color : "var(--muted)"}">●</span> ${esc(c ? c.code || c.name : t.personal ? "Personal" : "")} · ${esc(t.category)}${d ? " · " + esc(dayText(d)) + " " + time : ""}</div>
-        ${t.cushion != null ? `<div class="small" style="font-weight:600;color:${LEVEL[t.level] || "var(--muted)"};margin-top:2px">${hm(left)} left · ${t.cushion < 0 ? hm(-t.cushion) + " short" : hm(t.cushion) + " cushion"}</div>` : left ? `<div class="sub small">${hm(left)} left</div>` : ""}</div></div>`;
+        ${t.cushion != null && !t.phone && !t.edited ? `<div class="small" style="font-weight:600;color:${LEVEL[t.level] || "var(--muted)"};margin-top:2px">${hm(left)} left · ${t.cushion < 0 ? hm(-t.cushion) + " short" : hm(t.cushion) + " cushion"}</div>` : left ? `<div class="sub small">${hm(left)} left</div>` : ""}</div></div>`;
     };
-    view.innerHTML = `<div class="row between"><h1>Tasks</h1></div>${seg(view, "tasks", day)}
+    view.innerHTML = `<div class="row between"><h1>Tasks</h1><button class="iconbtn" id="t-new" aria-label="add a task">${icon("plus")}</button></div>${seg(view, "tasks", day)}
       <div class="tabs">${[["due", "By due date"], ["course", "By course"]].map(([k, l]) => `<button class="tab ${by === k ? "on" : ""}" data-by="${k}">${l}</button>`).join("")}</div>
       ${groups.length ? groups.map(([name, l]) => `<div class="sec">${esc(name)}</div><div class="card list">${l.map(row).join("")}</div>`).join("") : `<div class="empty">No open tasks.</div>`}
-      <p class="sub small" style="text-align:center;margin-top:14px">Add and plan tasks on the PC. Ticking one here sends it as done with your results.</p>`;
+      <p class="sub small" style="text-align:center;margin-top:14px">Tap a task to change or delete it, or + to add one. Changes and ticks reach your PC with your next results; plan study time on the PC.</p>`;
+    view.querySelector("#t-new").addEventListener("click", () => taskEditor(null, draw));
+    view.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => taskEditor(b.dataset.edit, draw)));
     view.querySelectorAll("[data-by]").forEach(b => b.addEventListener("click", () => { by = b.dataset.by; draw(); }));
-    view.querySelectorAll("[data-task]").forEach(b => b.addEventListener("click", async () => { await data.setDone("Task", +b.dataset.task, true); b.classList.add("done"); setTimeout(draw, 500); }));
+    view.querySelectorAll("[data-task]").forEach(b => b.addEventListener("click", async () => { await data.setDone("Task", /^\d+$/.test(b.dataset.task) ? +b.dataset.task : b.dataset.task, true); b.classList.add("done"); setTimeout(draw, 500); }));
   };
   draw();
 }

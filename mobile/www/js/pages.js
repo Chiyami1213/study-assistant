@@ -21,7 +21,7 @@ export async function welcome(view) {
 // ---------------------------------------------------------------- Home
 export async function home(view) {
   const m = data.manifest(), today = todayISO();
-  const term = m.term || {};
+  const term = data.viewedTerm() || {};
   let week = "";
   if (term.start && term.end) {
     const w = Math.floor(daysBetween(term.start, today) / 7) + 1, of = Math.floor(daysBetween(term.start, term.end) / 7) + 1;
@@ -229,13 +229,27 @@ export async function settings(view) {
   const usage = await (await import("./db.js")).usage();
   view.innerHTML = header("Settings", "") + `
     <div class="sec">Appearance</div><div class="card"><div class="seg">${[["light", "Light"], ["dark", "Dark"], ["device", "Device"]].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      <div class="sub small" style="margin-top:10px">Colors, font and clock come from your PC (${esc(m ? m.appearance.theme : "graphite")} theme). Change them there and export again.</div></div>
+      </div>
+    <div class="sec">Color theme</div><div class="card"><div class="themes">${themeChoices(m, s.theme || "")}</div>
+      <div class="sub small" style="margin-top:10px">Same as PC follows the theme you use on the PC. Font and clock come from your PC.</div></div>
     <div class="sec">Eye rest</div><div class="card"><label class="row between"><span>Remind me every 20 minutes</span><input type="checkbox" id="eye" ${s.eyeRest ? "checked" : ""} style="width:auto;transform:scale(1.4)"></label></div>
+    <div class="sec">Terms</div><div class="card"><a class="row between" href="#/terms" style="color:inherit;text-decoration:none"><span>Manage Terms</span><span class="sub">${esc((data.viewedTerm() || {}).name || "")} ›</span></a></div>
     <div class="sec">Data</div><div class="card"><a class="row between" href="#/sync" style="color:inherit;text-decoration:none"><span>Sync with PC</span><span class="sub">${m ? esc(new Date(m.exported_at).toLocaleDateString()) : "never"} ›</span></a>
       <div class="row between" style="margin-top:12px"><span>Storage used</span><span class="sub">${(usage / 2 ** 20).toFixed(0)} MB</span></div></div>
     <p class="sub small" style="text-align:center;margin-top:20px">Study Assistant for phones · reads exports from Study Assistant ${esc(m ? m.app_version : "")}</p>`;
   view.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", async () => { await data.saveSettings({ mode: b.dataset.mode }); applyTheme(); settings(view); }));
   view.querySelector("#eye").addEventListener("change", e => data.saveSettings({ eyeRest: e.target.checked }));
+  view.querySelectorAll("[data-theme]").forEach(b => b.addEventListener("click", async () => { await data.saveSettings({ theme: b.dataset.theme }); applyTheme(); settings(view); }));
+}
+
+function themeChoices(m, pick) {
+  const a = (m && m.appearance) || {}, themes = a.themes || [];
+  const mode = document.documentElement.dataset.mode === "light" ? "light" : "dark";
+  const pc = themes.find(t => t.key === a.theme) || { name: a.theme || "Graphite", dark: a.dark, light: a.light };
+  const chip = (key, name, t) => { const c = (t && t[mode]) || {};
+    return `<button class="theme ${pick === key ? "on" : ""}" data-theme="${esc(key)}"><span class="sw" style="background:${esc(c.bg || "#0e1117")}"><i style="background:${esc(c.accent || c.primary || "#4c8dff")}"></i><i style="background:${esc(c.card || "#22242a")}"></i></span><span class="nm">${esc(name)}</span></button>`; };
+  if (!themes.length) return `<div class="sub small">Export again from the PC to choose a theme here.</div>`;
+  return chip("", `Same as PC (${pc.name})`, pc) + themes.map(t => chip(t.key, t.name, t)).join("");
 }
 
 // ---------------------------------------------------------------- Sync
@@ -243,15 +257,15 @@ export async function sync(view) {
   const m = data.manifest(), last = await data.lastSync(), sent = await data.lastSent();
   const counts = {};
   for (const b of data.books()) for (const cid of b.course_ids) counts[cid] = (counts[cid] || 0) + 1;
-  const att = data.unsent().length, done = data.undoneSent().length;
+  const att = data.unsent().length, done = data.undoneSent().length, chg = data.unsentChanges().length;
   view.innerHTML = header("Sync with PC", last ? "Last update " + new Date(last).toLocaleString() : "Not updated yet") + `
     <div style="text-align:center;margin:14px 0 6px;font-size:42px">💻 ⇄ 📱</div>
     <div class="card"><div class="t">Update from PC</div><div class="sub small" style="margin:4px 0 12px">On the PC: Settings → Backup → Phone → Export for Phone. Then pick the zip here (from OneDrive, Downloads, or a cable copy). Your quiz results on the phone are kept.</div>
       <label class="btn" for="zip">Choose the Export Zip</label><input type="file" id="zip" accept=".zip,application/zip" style="display:none">
       <div id="prog" class="sub small" style="margin-top:10px"></div></div>
     ${m ? `<div class="sec">On this phone</div><div class="card list">${data.courses().map(c => `<div class="li"><span style="width:10px;height:30px;border-radius:5px;background:${c.color}"></span><div class="grow"><div class="t">${esc(c.name)}</div><div class="sub small">${counts[c.id] || 0} file${counts[c.id] === 1 ? "" : "s"} · ${data.chapters(c.id).length} quiz chapters</div></div></div>`).join("")}</div>` : ""}
-    <div class="sec">Waiting to go to your PC</div><div class="card"><div class="row"><span style="font-size:20px">📝</span><div class="grow">${att} quiz attempt${att === 1 ? "" : "s"}, ${done} item${done === 1 ? "" : "s"} marked done</div></div>
-      <button class="btn soft" id="send" style="margin-top:12px" ${att + done ? "" : "disabled"}>Send Results to PC</button>
+    <div class="sec">Waiting to go to your PC</div><div class="card"><div class="row"><span style="font-size:20px">📝</span><div class="grow">${att} quiz attempt${att === 1 ? "" : "s"}, ${done} item${done === 1 ? "" : "s"} marked done${chg ? `, ${chg} task or term change${chg === 1 ? "" : "s"}` : ""}</div></div>
+      <button class="btn soft" id="send" style="margin-top:12px" ${att + done + chg ? "" : "disabled"}>Send Results to PC</button>
       <div class="sub small" style="margin-top:8px">Save the file in OneDrive (or send it to yourself), then on the PC: Settings → Backup → Phone → Import Phone Results.${sent ? " Last sent " + esc(new Date(sent).toLocaleString()) + "." : ""}</div></div>`;
   view.querySelector("#zip").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return;
