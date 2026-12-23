@@ -26,6 +26,7 @@ You need [Node.js](https://nodejs.org) 24 or later and [Android Studio](https://
    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
    npm install
    npx cap add android
+   python icon/make_icons.py
    npx cap sync android
    npx cap open android
    ```
@@ -33,7 +34,7 @@ You need [Node.js](https://nodejs.org) 24 or later and [Android Studio](https://
 
 **If the build says it cannot find Java 21** (the Files plugin needs exactly Java 21): install it next to any other Java you have, with `winget install --id EclipseAdoptium.Temurin.21.JDK --exact --source winget`. Then run `.\gradlew --stop` in Android Studio's Terminal, restart Android Studio and press Run again.
 
-After changing anything in `www/`, run `npx cap sync android` and press Run again.
+After changing anything in `www/`, run `npx cap sync android` and press Run again. The app icon (the desktop app's mortarboard) is written into `android/` by `python icon/make_icons.py` (needs Pillow); run it again after a new `npx cap add android`, since `android/` is not kept in git.
 
 To try it in a browser first: `npm run serve` and open http://localhost:8090 (use the phone size of the browser's developer tools).
 
