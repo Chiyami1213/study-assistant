@@ -41,7 +41,8 @@ export function taskEditor(id, done) {
   if (id != null && !t) return;
   const day = t && t.due ? localISO(new Date(t.due)) : "", mins = t && t.due ? minutesOfDay(new Date(t.due)) : 23 * 60 + 59;
   const time = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
-  const courses = data.activeCourses();
+  const active = data.activeCourses(), own = t && t.course_id != null ? data.course(t.course_id) : null;
+  const courses = own && !active.includes(own) ? [...active, own] : active;          // a task of a finished course keeps its course
   const el = form(t ? "Edit Task" : "Add Task", `
     ${field("Title", `<input id="f-title" value="${esc(t ? t.title : "")}" placeholder="for example, Homework 5">`)}
     ${field("Course", `<select id="f-course"><option value="personal" ${t && t.personal ? "selected" : ""}>Personal (not for a course)</option>${courses.map(c => `<option value="${c.id}" ${t ? (t.course_id === c.id ? "selected" : "") : (c === courses[0] ? "selected" : "")}>${esc(c.code ? c.code + " · " + c.name : c.name)}</option>`).join("")}</select>`)}

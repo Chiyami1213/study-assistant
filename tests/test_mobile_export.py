@@ -171,3 +171,16 @@ def test_classes_of_a_course_finished_this_term_are_on_the_phone():
     s = ME.schedule(date(2026, 11, 2), date(2026, 11, 8))
     owners = {b["owner_id"] for b in s["blocks"] if b["kind"] == "class"}
     assert done in owners and old not in owners
+
+
+def test_a_task_added_and_ticked_on_the_phone_is_done_on_the_pc(tmp_path):
+    from planner import task_store
+    course = crud.add_course("AE 2010", "Fluid Mechanics", "Fall 2026", 0, "Active")
+    results = {"format": MR.FORMAT, "attempts": [],
+               "changes": [{"kind": "task", "op": "add", "ref": "p-new", "fields": {"title": "Read ch 6", "course_id": course, "category": "Reading", "due": None}}],
+               "done": [{"kind": "Task", "id": "p-new", "at": "2026-12-23T16:00:00Z"}]}
+    path = tmp_path / "r.json"
+    path.write_text(json.dumps(results), encoding="utf-8")
+    r = MR.merge(MR.read(path))
+    assert r["tasks"] == 1 and r["done"] == 1
+    assert [t.state for t in task_store.list_tasks()] == ["done"]

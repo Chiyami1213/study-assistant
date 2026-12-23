@@ -69,12 +69,20 @@ def merge(data):
                 conn.execute("UPDATE quiz_attempts SET taken_at=? WHERE id=?", (taken, new_id))
                 conn.commit()
         out["added"] += 1
+    for c in data.get("changes") or []:
+        try:
+            if _apply_change(c):
+                out["tasks" if c.get("kind") == "task" else "terms"] += 1
+        except Exception as e:                       # a change the PC refuses (a task with no title, terms that overlap) is reported, the rest still go in
+            out["refused"].append(f"{(c.get('fields') or {}).get('title') or (c.get('fields') or {}).get('name') or c.get('kind')}: {e}")
     from library import homedata
     for d in data.get("done") or []:
         kind = d.get("kind")
         try:
-            item_id = int(d["id"])
+            item_id = _ref(d["id"]) if kind == "Task" else int(d["id"])          # a task added on the phone: its PC id (its change above saved it)
         except (KeyError, TypeError, ValueError):
+            continue
+        if item_id is None:
             continue
         if kind == "Task":
             from planner import task_store
@@ -89,12 +97,6 @@ def merge(data):
                 out["done"] += 1
             except Exception:
                 pass
-    for c in data.get("changes") or []:
-        try:
-            if _apply_change(c):
-                out["tasks" if c.get("kind") == "task" else "terms"] += 1
-        except Exception as e:                       # a change the PC refuses (a task with no title, terms that overlap) is reported, the rest still go in
-            out["refused"].append(f"{(c.get('fields') or {}).get('title') or (c.get('fields') or {}).get('name') or c.get('kind')}: {e}")
     return out
 
 
