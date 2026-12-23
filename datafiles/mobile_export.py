@@ -333,8 +333,10 @@ def export(dest, courses=None, kinds=None, progress=None, today=None):
                     z.writestr(e["file"], phone_page(b, path.read_text(encoding="utf-8", errors="replace")), compress_type=zipfile.ZIP_DEFLATED)
                 else:
                     z.write(path, e["file"], compress_type=zipfile.ZIP_STORED)
+            say(0.97, "Writing the course list")
             z.writestr("manifest.json", json.dumps(data, ensure_ascii=False), compress_type=zipfile.ZIP_DEFLATED)
         tmp.replace(target)
+        say(1.0, "Done")
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

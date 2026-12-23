@@ -343,6 +343,15 @@ class MoreSettings(QWidget):
         row.addWidget(self.phone_results)
         row.addStretch(1)
         self.lay.addLayout(row)
+        self.phone_status = _caption("")                                # "42%  Lec 4 Bernoulli" while the zip is written
+        self.phone_status.hide()
+        self.lay.addWidget(self.phone_status)
+        self.phone_bar = QProgressBar()
+        self.phone_bar.setRange(0, 100)
+        self.phone_bar.setTextVisible(False)
+        self.phone_bar.hide()
+        self.lay.addWidget(self.phone_bar)
+        self._phone_job = {"running": False, "fraction": 0.0, "message": ""}  # filled by the export's thread, shown by `_poll_jobs`
         self.phone_msg = self._message_label()
         self.lay.addWidget(self.phone_msg)
 
@@ -368,9 +377,16 @@ class MoreSettings(QWidget):
         dest = self.phone_dest.text().strip() or str(Path.home() / "Desktop")
         settings.set_phone_export_dir(dest)
         self.phone_go.setEnabled(False)
-        self._say(self.phone_msg, "Writing the phone zip...")
+        job = self._phone_job
+        job.update(running=True, fraction=0.0, message="Starting")
+
+        def step(fraction, message):
+            job["fraction"], job["message"] = fraction, message
 
         def done(result, error):
+            job["running"] = False
+            self.phone_bar.hide()
+            self.phone_status.hide()
             self.phone_go.setEnabled(True)
             if error:
                 self._say(self.phone_msg, f"Could not write the phone zip: {error}", ok=False)
@@ -378,7 +394,7 @@ class MoreSettings(QWidget):
                 size = result.stat().st_size / 2 ** 20
                 self._say(self.phone_msg, f"Saved {result.name} ({size:.0f} MB) in {result.parent}. On the phone: Sync, Update From PC.")
 
-        self._run(lambda: self._mexp.export(dest, courses, kinds), done)
+        self._run(lambda: self._mexp.export(dest, courses, kinds, progress=step), done)
 
     def _connect_phone(self):
         from qtui.phone_link_dialog import PhoneLinkDialog
@@ -485,6 +501,13 @@ class MoreSettings(QWidget):
 
     def _poll_jobs(self):
         """The progress bars and the result of an export or an import (their threads fill `JOB`)."""
+        pj = getattr(self, "_phone_job", None)
+        if pj and pj["running"]:
+            frac = min(max(pj["fraction"], 0.0), 1.0)
+            self.phone_bar.show()
+            self.phone_status.show()
+            self.phone_bar.setValue(int(frac * 100))
+            self.phone_status.setText(f"Export for Phone: {int(frac * 100)}%  {pj['message'][:110]}")
         for job, bar, msg, go, name, status in ((self._exp.JOB, self.export_bar, self.export_msg, self.export_go, "_export_was_running", self.export_status),
                                                 (self._imp.JOB, self.import_bar, self.import_msg, self.import_go, "_import_was_running", self.import_status)):
             exporting = job is self._exp.JOB

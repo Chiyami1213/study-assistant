@@ -4,6 +4,13 @@
 
 ---
 
+## 1.3.0 (2026-12-24)
+
+- **Study Assistant for Android phones.** A new phone app (`mobile/`, built with Android Studio, see `mobile/README.md`) works offline from an export of the PC: Home (exam countdown, today, due next), Courses with their tabs, the Library, study guides full screen with swipe tabs and slide links, the PDF reader (pinch zoom, search, page remembered), helpers and grade explanations beside their paper, all four quiz types with results and attempt history, and the schedule (day, week, month, tasks with cushion).
+- **Export for Phone and Import Phone Results.** Settings > Backup > Phone writes the phone's zip (choose courses and document types; textbooks are left out unless ticked) with a progress bar in percent, and adds back what was done on the phone: quiz attempts, ticked work, and tasks and terms added, changed or deleted there. Importing the same results twice adds nothing.
+- **Connect Phone (Wi-Fi or USB).** Settings > Backup > Phone > Connect Phone lets the phone sync directly while the window is open: type the address and the six-digit code on the phone and press Sync Now (it sends its results, then gets a fresh export). Use USB Cable does the same over a cable (needs adb from Android Studio).
+- **On the phone only:** a color theme of its own, Manage Terms (add, edit, make active, choose the term shown) and task management (add, edit, delete), the whole term on the schedule (with the classes of courses finished this term), and the guides' own Contents button in portrait.
+
 ## 1.2.1 (2026-12-09)
 
 - **Save as PDF.** An html page opened from the Library (an equation sheet, a study guide, a helper) has **Save as PDF** at the top right; Ctrl+P and a page's own Print button do the same (the program's web view has no print window, so before nothing happened). A progress window shows while the PDF is written. The PDF is on white paper and can be printed or kept; an equation sheet is one column on paper and every equation is shown whole (no scroll bar; a very long one is made smaller to fit the page).
