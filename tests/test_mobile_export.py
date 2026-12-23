@@ -122,3 +122,10 @@ def test_work_ticked_on_the_phone_is_done_on_the_pc():
     hw = crud.list_homework(cid)[0]
     MR.merge({"format": MR.FORMAT, "done": [{"kind": "Homework", "id": hw["id"]}]})
     assert crud.list_homework(cid)[0]["status"] == "verified"
+
+
+def test_the_schedule_starts_at_the_first_day_of_a_term_that_just_ended():
+    from core import settings
+    settings.add_term("Fall 2026", "2026-08-24", "2026-12-08", "2026-12-18", make_active=True)
+    assert ME.schedule_start(date(2026, 12, 23)) == date(2026, 8, 24)          # the whole fall term, finals included
+    assert ME.schedule_start(date(2027, 9, 1)) == date(2027, 8, 18)            # a term long over is left out: two weeks back

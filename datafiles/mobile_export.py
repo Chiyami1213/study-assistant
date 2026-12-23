@@ -16,7 +16,8 @@ FORMAT = "study-assistant-phone"
 FORMAT_VERSION = 1
 HTML_KINDS_SKIPPED = ()                         # every HTML page of the Library can be read on the phone
 DEFAULT_SKIP_KINDS = ("Textbook",)              # large books stay on the PC unless the student ticks them
-SCHEDULE_BACK, SCHEDULE_AHEAD = 14, 120         # days of the schedule before and after today
+SCHEDULE_BACK, SCHEDULE_AHEAD = 14, 120         # days of the schedule before and after today (at least)
+TERM_LOOKBACK = 120                              # a term that ended within this many days is still on the phone from its first day
 
 _MATHJAX = re.compile(r"<script[^>]+src=[\"']https://cdn\.jsdelivr\.net/npm/mathjax@3[^\"']*/tex-(?:svg|chtml|mml-svg|mml-chtml)\.js[\"'][^>]*>\s*</script>", re.I)
 _VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -228,6 +229,22 @@ def quizzes_of(course, books):
 
 
 # ---------------------------------------------------------------- schedule and tasks
+def schedule_start(today):
+    """First day of the phone's schedule: the first day of the active term, and of any term that is on now or ended
+    within TERM_LOOKBACK days, so the whole term is there; never later than SCHEDULE_BACK days before today."""
+    first = today - timedelta(days=SCHEDULE_BACK)
+    terms = _safe(settings.list_terms, []) + [_safe(lambda: dict(settings.get_semester()), {})]
+    for t in terms:
+        try:
+            start = date.fromisoformat(t["start"])
+            end = date.fromisoformat(t.get("exam_end") or t.get("end") or t["start"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if start <= today and end >= today - timedelta(days=TERM_LOOKBACK):
+            first = min(first, start)
+    return first
+
+
 def schedule(first, last):
     """{zone, blocks, sessions, allday} of the local days first..last: classes, activities and events (UTC moments), the study sessions, and the all-day rows (deadlines, holidays)."""
     from planner import commit_store, gridview, session_store, store as planner_store, task_store
@@ -290,7 +307,7 @@ def manifest(courses=None, kinds=None, today=None):
         "home": {"countdowns": _safe(lambda: [_jsonable(x) for x in homedata.exam_countdowns(active, today)], []),
                  "upcoming": _safe(lambda: [_jsonable(dict(zip(("day", "time", "title", "kind", "course", "covers", "id"), x))) for x in homedata.upcoming_items(active, homework, today)
                                             if not (x[3] == "Homework" and graded.get(x[6]))], [])},
-        "schedule": _safe(lambda: schedule(today - timedelta(days=SCHEDULE_BACK), today + timedelta(days=SCHEDULE_AHEAD)), {}),
+        "schedule": _safe(lambda: schedule(schedule_start(today), today + timedelta(days=SCHEDULE_AHEAD)), {}),
         "tasks": tasks_list(),
     }
 
