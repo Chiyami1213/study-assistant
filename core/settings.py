@@ -870,6 +870,18 @@ def set_import_auto_close(on):
     _save(data)
 
 
+def get_phone_export_choice():
+    """The courses and kinds last ticked in Export for Phone ({"courses": [ids] | None, "kinds": [kinds] | None}; None = the defaults), used by the Wi-Fi / USB sync."""
+    v = _load().get("phone_export_choice")
+    return {"courses": v.get("courses"), "kinds": v.get("kinds")} if isinstance(v, dict) else {"courses": None, "kinds": None}
+
+
+def set_phone_export_choice(courses, kinds):
+    data = _load()
+    data["phone_export_choice"] = {"courses": list(courses) if courses is not None else None, "kinds": list(kinds) if kinds is not None else None}
+    _save(data)
+
+
 def get_phone_refs():
     """What the phone app added and the PC saved: {"p-<uid>": id} (`datafiles.mobile_results`), so the same results file imported twice adds nothing."""
     v = _load().get("phone_refs")

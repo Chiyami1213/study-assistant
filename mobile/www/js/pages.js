@@ -260,13 +260,36 @@ export async function sync(view) {
   const att = data.unsent().length, done = data.undoneSent().length, chg = data.unsentChanges().length;
   view.innerHTML = header("Sync with PC", last ? "Last update " + new Date(last).toLocaleString() : "Not updated yet") + `
     <div style="text-align:center;margin:14px 0 6px;font-size:42px">💻 ⇄ 📱</div>
-    <div class="card"><div class="t">Update from PC</div><div class="sub small" style="margin:4px 0 12px">On the PC: Settings → Backup → Phone → Export for Phone. Then pick the zip here (from OneDrive, Downloads, or a cable copy). Your quiz results on the phone are kept.</div>
+    <div class="card"><div class="t">Wi-Fi or USB</div><div class="sub small" style="margin:4px 0 10px">On the PC: Settings → Backup → Phone → Connect Phone. Type the address and code it shows (with a USB cable press Use USB Cable there and type localhost).</div>
+      <div class="row" style="gap:8px"><input id="pc-addr" placeholder="192.168.1.20" value="${esc(data.user.settings.pcAddress || "")}" autocapitalize="off" autocomplete="off" style="flex:2">
+        <input id="pc-code" placeholder="code" inputmode="numeric" maxlength="7" style="flex:1"></div>
+      <button class="btn" id="pc-sync" style="margin-top:10px">Sync Now</button>
+      <div id="pc-prog" class="sub small" style="margin-top:8px"></div></div>
+    <div class="card"><div class="t">Update from PC with a file</div><div class="sub small" style="margin:4px 0 12px">On the PC: Settings → Backup → Phone → Export for Phone. Then pick the zip here (from OneDrive, Downloads, or a cable copy). Your quiz results on the phone are kept.</div>
       <label class="btn" for="zip">Choose the Export Zip</label><input type="file" id="zip" accept=".zip,application/zip" style="display:none">
       <div id="prog" class="sub small" style="margin-top:10px"></div></div>
     ${m ? `<div class="sec">On this phone</div><div class="card list">${data.courses().map(c => `<div class="li"><span style="width:10px;height:30px;border-radius:5px;background:${c.color}"></span><div class="grow"><div class="t">${esc(c.name)}</div><div class="sub small">${counts[c.id] || 0} file${counts[c.id] === 1 ? "" : "s"} · ${data.chapters(c.id).length} quiz chapters</div></div></div>`).join("")}</div>` : ""}
     <div class="sec">Waiting to go to your PC</div><div class="card"><div class="row"><span style="font-size:20px">📝</span><div class="grow">${att} quiz attempt${att === 1 ? "" : "s"}, ${done} item${done === 1 ? "" : "s"} marked done${chg ? `, ${chg} task or term change${chg === 1 ? "" : "s"}` : ""}</div></div>
       <button class="btn soft" id="send" style="margin-top:12px" ${att + done + chg ? "" : "disabled"}>Send Results to PC</button>
       <div class="sub small" style="margin-top:8px">Save the file in OneDrive (or send it to yourself), then on the PC: Settings → Backup → Phone → Import Phone Results.${sent ? " Last sent " + esc(new Date(sent).toLocaleString()) + "." : ""}</div></div>`;
+  view.querySelector("#pc-sync").addEventListener("click", async () => {
+    const addr = view.querySelector("#pc-addr").value.trim(), code = view.querySelector("#pc-code").value.trim(), prog = view.querySelector("#pc-prog"), btn = view.querySelector("#pc-sync");
+    if (!addr || !code) { prog.textContent = "Type the address and the code shown on the PC."; prog.style.color = "var(--bad)"; return; }
+    btn.disabled = true; prog.style.color = "";
+    try {
+      prog.textContent = "Connecting...";
+      const hello = await data.pcHello(addr, code);
+      await data.saveSettings({ pcAddress: addr });
+      let sentence = "";
+      if (data.unsent().length + data.undoneSent().length + data.unsentChanges().length) { prog.textContent = "Sending your results..."; sentence = await data.pcSendResults(addr, code); }
+      prog.textContent = `Connected to ${hello.name}. The PC is making the export...`;
+      const blob = await data.pcDownload(addr, code, (f, got) => { prog.textContent = `Downloading ${f ? Math.round(f * 100) + "%" : (got / 2 ** 20).toFixed(0) + " MB"}`; });
+      const r = await data.importZip(blob, (frac, name) => { prog.textContent = `Saving ${Math.round(frac * 100)}%  ${name}`; });
+      applyTheme();
+      toast(`Synced: ${r.files} files from your PC.${sentence ? " PC: " + sentence : ""}`, 5000);
+      location.hash = "#/home";
+    } catch (err) { prog.textContent = String(err.message || err); prog.style.color = "var(--bad)"; btn.disabled = false; }
+  });
   view.querySelector("#zip").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return;
     const prog = view.querySelector("#prog");

@@ -223,3 +223,35 @@ export async function markSent() {
 export const lastSync = () => db.get("lastSync");
 export const lastSent = () => db.get("lastSent");
 export { todayISO };
+
+// ---------- sync over Wi-Fi or a USB cable: the PC's Connect Phone window answers at http://<address>:8766 (datafiles/phone_link.py)
+function pcBase(address) {
+  let a = String(address || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//.test(a)) a = "http://" + a;
+  if (!/:\d+$/.test(a.replace(/^https?:\/\//, ""))) a += ":8766";
+  return a;
+}
+async function pcCall(address, code, path, init = {}) {
+  let r;
+  try { r = await fetch(pcBase(address) + path, { ...init, headers: { ...(init.headers || {}), "X-Code": String(code).replace(/\s/g, "") } }); }
+  catch (e) { throw new Error("The PC did not answer. Open Connect Phone on the PC (Settings, Backup, Phone) and check the address and that both are on the same Wi-Fi."); }
+  if (!r.ok) { let msg = `The PC answered ${r.status}.`; try { msg = (await r.json()).error || msg; } catch (e) {} throw new Error(msg); }
+  return r;
+}
+export async function pcHello(address, code) { return (await pcCall(address, code, "/hello")).json(); }
+export async function pcDownload(address, code, progress = () => {}) {
+  const r = await pcCall(address, code, "/export");
+  const total = +r.headers.get("Content-Length") || 0, parts = [];
+  let got = 0;
+  if (r.body && r.body.getReader) {
+    const reader = r.body.getReader();
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; progress(total ? got / total : 0, got); }
+  } else parts.push(new Uint8Array(await r.arrayBuffer()));
+  return new Blob(parts, { type: "application/zip" });
+}
+export async function pcSendResults(address, code) {
+  const r = await pcCall(address, code, "/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(resultsFile()) });
+  const out = await r.json();
+  await markSent();
+  return out.summary;
+}

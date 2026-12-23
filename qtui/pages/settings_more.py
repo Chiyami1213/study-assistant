@@ -336,7 +336,9 @@ class MoreSettings(QWidget):
         self.phone_dest.editingFinished.connect(lambda: settings.set_phone_export_dir(self.phone_dest.text().strip()))
         self.phone_go = _button("Export for Phone", self._start_phone_export, "asks which courses and document types (textbooks are left out unless you tick them), then writes the zip")
         self.phone_results = _button("Import Phone Results", self._import_phone_results, "adds the quizzes taken on the phone and the work ticked done there; importing the same file twice adds nothing")
+        self.phone_link = _button("Connect Phone", self._connect_phone, "sync with the phone app over wi-fi or a usb cable while this window is open: the phone gets a fresh export and sends its results")
         row = QHBoxLayout()
+        row.addWidget(self.phone_link)
         row.addWidget(self.phone_go)
         row.addWidget(self.phone_results)
         row.addStretch(1)
@@ -362,6 +364,7 @@ class MoreSettings(QWidget):
             if not d.exec():
                 return
             courses, kinds = d.selection()
+        settings.set_phone_export_choice(courses, kinds)                 # the Wi-Fi / USB sync sends the same choice
         dest = self.phone_dest.text().strip() or str(Path.home() / "Desktop")
         settings.set_phone_export_dir(dest)
         self.phone_go.setEnabled(False)
@@ -376,6 +379,10 @@ class MoreSettings(QWidget):
                 self._say(self.phone_msg, f"Saved {result.name} ({size:.0f} MB) in {result.parent}. On the phone: Sync, Update From PC.")
 
         self._run(lambda: self._mexp.export(dest, courses, kinds), done)
+
+    def _connect_phone(self):
+        from qtui.phone_link_dialog import PhoneLinkDialog
+        PhoneLinkDialog(self).exec()
 
     def _import_phone_results(self):
         self.phone_msg.hide()
