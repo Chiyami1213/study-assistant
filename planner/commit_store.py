@@ -330,15 +330,15 @@ def list_events(first, last):
 
 
 # ---------- what the planner reads ----------
-def load_series():
-    """The courses (with weekly meetings, not the finished ones) and the activities as Series."""
+def load_series(keep_courses=()):
+    """The courses (with weekly meetings, not the finished ones but those in `keep_courses`) and the activities as Series."""
     out = []
     by_course = {}
     for m in crud.list_meetings():
         by_course.setdefault(m["course_id"], []).append(m)
     for c in crud.list_courses(section=None):
         meetings = by_course.get(c["id"])
-        if not meetings or crud.course_status(c) == "Completed":
+        if not meetings or (crud.course_status(c) == "Completed" and c["id"] not in keep_courses):
             continue
         out.append(Series(COURSE, c["id"], crud.show_code(c["code"]) or c["name"], tuple(_meeting(m) for m in meetings), crud.course_color(c), True, False))
     with _conn() as conn:
@@ -353,7 +353,8 @@ def _meeting(row, default_location=None):
                    row["location"] or default_location or "", date.fromisoformat(row["end_date"]) if row["end_date"] else None)
 
 
-def commitments(first, last):
-    """All the Blocks (classes, activities, events with their commute) of the local days first..last, from the saved setup."""
+def commitments(first, last, keep_courses=()):
+    """All the Blocks (classes, activities, events with their commute) of the local days first..last, from the saved setup.
+    `keep_courses`: finished courses whose classes are shown all the same (the phone export keeps the classes of the term it covers)."""
     from .commitments import blocks
-    return blocks(store.load_config(), load_series(), list_exceptions(), list_events(first, last), first, last)
+    return blocks(store.load_config(), load_series(keep_courses), list_exceptions(), list_events(first, last), first, last)

@@ -16,21 +16,17 @@ FORMAT = "study-assistant-phone"
 FORMAT_VERSION = 1
 HTML_KINDS_SKIPPED = ()                         # every HTML page of the Library can be read on the phone
 DEFAULT_SKIP_KINDS = ("Textbook",)              # large books stay on the PC unless the student ticks them
-SCHEDULE_BACK, SCHEDULE_AHEAD = 14, 120         # days of the schedule before and after today
+SCHEDULE_BACK, SCHEDULE_AHEAD = 14, 120         # days of the schedule before and after today (at least)
+TERM_LOOKBACK = 365                              # a term that ended within this many days is still on the phone from its first day
 
 _MATHJAX = re.compile(r"<script[^>]+src=[\"']https://cdn\.jsdelivr\.net/npm/mathjax@3[^\"']*/tex-(?:svg|chtml|mml-svg|mml-chtml)\.js[\"'][^>]*>\s*</script>", re.I)
 _VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
 PHONE_CSS = """<style id="sa-phone">
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ff-tools{display:none!important}
-body{max-width:100%!important;overflow-x:hidden;margin-left:0!important;margin-right:0!important;padding-left:14px!important;padding-right:14px!important;box-sizing:border-box}
-img,svg,video,canvas{max-width:100%;height:auto}
-table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-pre,code{white-space:pre-wrap;word-break:break-word}
+img,video{max-width:100%;height:auto}
 mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 0}
-nav.toc,aside.toc,#toc,.sidebar,.side-nav{position:static!important;width:auto!important;max-height:none!important}
-main,.wrap,.container,.page,article{max-width:100%!important;margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
-</style>"""
+</style>"""                                                         # the guides lay themselves out for a phone (their table of contents becomes a Contents button): only small fixes, never their layout
 
 
 # ---------------------------------------------------------------- small helpers
@@ -228,6 +224,22 @@ def quizzes_of(course, books):
 
 
 # ---------------------------------------------------------------- schedule and tasks
+def schedule_start(today):
+    """First day of the phone's schedule: the first day of the active term, and of any term that is on now or ended
+    within TERM_LOOKBACK days, so the whole term is there; never later than SCHEDULE_BACK days before today."""
+    first = today - timedelta(days=SCHEDULE_BACK)
+    terms = _safe(settings.list_terms, []) + [_safe(lambda: dict(settings.get_semester()), {})]
+    for t in terms:
+        try:
+            start = date.fromisoformat(t["start"])
+            end = date.fromisoformat(t.get("exam_end") or t.get("end") or t["start"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if start <= today and end >= today - timedelta(days=TERM_LOOKBACK):
+            first = min(first, start)
+    return first
+
+
 def schedule(first, last):
     """{zone, blocks, sessions, allday} of the local days first..last: classes, activities and events (UTC moments), the study sessions, and the all-day rows (deadlines, holidays)."""
     from planner import commit_store, gridview, session_store, store as planner_store, task_store
@@ -235,7 +247,9 @@ def schedule(first, last):
     courses = {c["id"]: c for c in crud.list_courses(section=None)}
     color = lambda cid: crud.course_color(courses[cid]) if cid in courses else "#6b7280"
     blocks = []
-    for b in _safe(lambda: commit_store.commitments(first, last), []):
+    names = {t["name"].strip().lower() for t in _safe(settings.list_terms, []) if t["start"] <= last.isoformat() and (t.get("exam_end") or t["end"]) >= first.isoformat()}
+    keep = {cid for cid, c in courses.items() if (c.get("semester") or "").strip().lower() in names}          # a course finished this term still shows its classes
+    for b in _safe(lambda: commit_store.commitments(first, last, keep), []):
         blocks.append({"start": _iso(b.start), "end": _iso(b.end), "kind": b.kind, "label": b.label, "owner_id": b.owner_id, "ref_id": b.ref_id, "busy": b.busy,
                        "color": b.color or (color(b.owner_id) if b.kind == "class" else ""), "location": b.location or "", "all_day": b.all_day})
     tasks = {t.id: t for t in _safe(lambda: task_store.list_tasks(), [])}
@@ -280,8 +294,11 @@ def manifest(courses=None, kinds=None, today=None):
     return {
         "format": FORMAT, "version": FORMAT_VERSION, "app_version": VERSION, "exported_at": datetime.now().astimezone().isoformat(timespec="seconds"), "today": today.isoformat(),
         "appearance": {"mode": settings.get_appearance(), "theme": theme, "dark": settings.theme_colors(theme, "dark"), "light": settings.theme_colors(theme, "light"),
-                       "font": settings.get_font(), "time_format": settings.get_time_format()},
+                       "font": settings.get_font(), "time_format": settings.get_time_format(),
+                       "themes": _safe(lambda: [{"key": k, "name": v[0], "dark": settings.theme_colors(k, "dark"), "light": settings.theme_colors(k, "light")}
+                                                for k, v in settings.COLOR_THEMES.items()], [])},          # the phone may pick its own color theme
         "term": _safe(lambda: dict(settings.get_semester()), {}),
+        "terms": _safe(lambda: [{**t, "active": t["id"] == (settings.get_active_term() or {}).get("id")} for t in settings.list_terms()], []),
         "quiz_settings": _safe(lambda: settings.get_quiz(), {}),
         "courses": [_course_entry(c, today) for c in picked],
         "books": [book_entry(b, data_path(b["pdf_path"]).read_text(encoding="utf-8", errors="replace") if is_html(b) and b["kind"] in ("Notes", "Lecture Notes") else None) for b in books],
@@ -290,7 +307,7 @@ def manifest(courses=None, kinds=None, today=None):
         "home": {"countdowns": _safe(lambda: [_jsonable(x) for x in homedata.exam_countdowns(active, today)], []),
                  "upcoming": _safe(lambda: [_jsonable(dict(zip(("day", "time", "title", "kind", "course", "covers", "id"), x))) for x in homedata.upcoming_items(active, homework, today)
                                             if not (x[3] == "Homework" and graded.get(x[6]))], [])},
-        "schedule": _safe(lambda: schedule(today - timedelta(days=SCHEDULE_BACK), today + timedelta(days=SCHEDULE_AHEAD)), {}),
+        "schedule": _safe(lambda: schedule(schedule_start(today), today + timedelta(days=SCHEDULE_AHEAD)), {}),
         "tasks": tasks_list(),
     }
 
@@ -316,8 +333,10 @@ def export(dest, courses=None, kinds=None, progress=None, today=None):
                     z.writestr(e["file"], phone_page(b, path.read_text(encoding="utf-8", errors="replace")), compress_type=zipfile.ZIP_DEFLATED)
                 else:
                     z.write(path, e["file"], compress_type=zipfile.ZIP_STORED)
+            say(0.97, "Writing the course list")
             z.writestr("manifest.json", json.dumps(data, ensure_ascii=False), compress_type=zipfile.ZIP_DEFLATED)
         tmp.replace(target)
+        say(1.0, "Done")
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

@@ -122,3 +122,65 @@ def test_work_ticked_on_the_phone_is_done_on_the_pc():
     hw = crud.list_homework(cid)[0]
     MR.merge({"format": MR.FORMAT, "done": [{"kind": "Homework", "id": hw["id"]}]})
     assert crud.list_homework(cid)[0]["status"] == "verified"
+
+
+def test_the_schedule_starts_at_the_first_day_of_a_term_that_just_ended():
+    from core import settings
+    settings.add_term("Fall 2026", "2026-08-24", "2026-12-08", "2026-12-18", make_active=True)
+    assert ME.schedule_start(date(2026, 12, 23)) == date(2026, 8, 24)          # the whole fall term, finals included
+    assert ME.schedule_start(date(2028, 9, 1)) == date(2028, 8, 18)            # a term long over is left out: two weeks back
+
+
+def test_tasks_and_terms_changed_on_the_phone_reach_the_pc_once(tmp_path):
+    from core import settings
+    from planner import task_store
+    course = crud.add_course("AE 2010", "Fluid Mechanics", "Fall 2026", 0, "Active")
+    keep = task_store.add_task("Lab report", course, "Lab")
+    gone = task_store.add_task("Old reading", course, "Reading")
+    settings.add_term("Fall 2026", "2026-08-24", "2026-12-08", "2026-12-18", make_active=True)
+    manifest = ME.manifest()
+    assert [t["name"] for t in manifest["terms"]] == ["Fall 2026"] and manifest["terms"][0]["active"]
+    assert {t["title"] for t in manifest["tasks"]} == {"Lab report", "Old reading"}
+    results = {"format": MR.FORMAT, "attempts": [], "done": [], "changes": [
+        {"kind": "task", "op": "add", "ref": "p-abc", "fields": {"title": "Read ch 5", "course_id": course, "category": "Reading", "due": "2027-01-15T15:00:00Z", "estimate": 90}},
+        {"kind": "task", "op": "edit", "ref": keep, "fields": {"title": "Lab report 6", "estimate": 120}},
+        {"kind": "task", "op": "delete", "ref": gone},
+        {"kind": "term", "op": "add", "ref": "p-t1", "fields": {"name": "Spring 2027", "start": "2027-01-11", "end": "2027-05-01", "exam_end": "2027-05-08"}},
+        {"kind": "term", "op": "active", "ref": "p-t1"},
+        {"kind": "task", "op": "add", "ref": "p-bad", "fields": {"title": "  ", "category": "Other"}}]}
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(results), encoding="utf-8")
+    r = MR.merge(MR.read(path))
+    assert r["tasks"] == 3 and r["terms"] == 2 and len(r["refused"]) == 1
+    titles = {t.title: t for t in task_store.list_tasks()}
+    assert set(titles) == {"Lab report 6", "Read ch 5"} and titles["Lab report 6"].estimate_minutes == 120
+    assert titles["Read ch 5"].estimate_minutes == 90 and titles["Read ch 5"].due.isoformat().startswith("2027-01-15T15:00")
+    assert settings.get_active_term()["name"] == "Spring 2027"
+    again = MR.merge(MR.read(path))                                   # the same file again changes nothing
+    assert again["tasks"] == 0 and again["terms"] == 0 and len(task_store.list_tasks()) == 2 and len(settings.list_terms()) == 2
+    assert "3 task changes" in MR.summary(r) and "Not taken" in MR.summary(r)
+
+
+def test_classes_of_a_course_finished_this_term_are_on_the_phone():
+    from core import settings
+    settings.add_term("Fall 2026", "2026-08-24", "2026-12-08", "2026-12-18", make_active=True)
+    done = crud.add_course("AE 6009", "Viscous Flow", "Fall 2026", 0, "Completed")
+    old = crud.add_course("AE 1000", "Intro", "Fall 2024", 0, "Completed")
+    crud.add_meeting(done, [0, 2], "09:30", "10:45")
+    crud.add_meeting(old, [1], "13:00", "14:00")
+    s = ME.schedule(date(2026, 11, 2), date(2026, 11, 8))
+    owners = {b["owner_id"] for b in s["blocks"] if b["kind"] == "class"}
+    assert done in owners and old not in owners
+
+
+def test_a_task_added_and_ticked_on_the_phone_is_done_on_the_pc(tmp_path):
+    from planner import task_store
+    course = crud.add_course("AE 2010", "Fluid Mechanics", "Fall 2026", 0, "Active")
+    results = {"format": MR.FORMAT, "attempts": [],
+               "changes": [{"kind": "task", "op": "add", "ref": "p-new", "fields": {"title": "Read ch 6", "course_id": course, "category": "Reading", "due": None}}],
+               "done": [{"kind": "Task", "id": "p-new", "at": "2026-12-23T16:00:00Z"}]}
+    path = tmp_path / "r.json"
+    path.write_text(json.dumps(results), encoding="utf-8")
+    r = MR.merge(MR.read(path))
+    assert r["tasks"] == 1 and r["done"] == 1
+    assert [t.state for t in task_store.list_tasks()] == ["done"]

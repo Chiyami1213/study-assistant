@@ -3,13 +3,14 @@ import * as db from "./db.js";
 import { state, todayISO } from "./util.js";
 
 export const FORMAT = "study-assistant-phone", RESULTS_FORMAT = "study-assistant-phone-results";
-export const user = { attempts: [], done: [], settings: { mode: "device", eyeRest: true } };
+export const user = { attempts: [], done: [], changes: [], settings: { mode: "device", eyeRest: true } };
 let M = null, byCourse = {}, byBook = {};
 
 export async function load() {
   M = await db.get("manifest") || null;
   user.attempts = await db.get("attempts") || [];
   user.done = await db.get("done") || [];
+  user.changes = await db.get("changes") || [];
   user.settings = Object.assign({ mode: "device", eyeRest: true }, await db.get("settings") || {});
   index();
   return M;
@@ -38,6 +39,38 @@ export const activeCourses = () => { const a = courses().filter(isActive); retur
 
 export async function fileBlob(name) { return db.get(name, "files"); }
 export async function fileText(name) { const b = await fileBlob(name); return b ? await b.text() : null; }
+
+// ---------- tasks and terms changed on the phone: kept as a list of changes, laid over the PC's lists and sent with the results
+// {kind: "task" | "term", op: "add" | "edit" | "delete" | "active", ref: PC id or "p-<uid>" for one added here, fields, at, sent}
+const shown = c => !c.sent || !M || c.at > (M.exported_at_utc || "");          // a change already sent stays until an export made after it
+export async function change(kind, op, ref, fields = {}) {
+  const at = new Date().toISOString().slice(0, 19) + "Z";
+  if (op === "add") ref = `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const own = typeof ref === "string" && ref.startsWith("p-") ? user.changes.find(c => c.kind === kind && c.op === "add" && c.ref === ref && !c.sent) : null;
+  if (own && op === "edit") Object.assign(own.fields, fields);                  // a change to something added here and not sent yet: change that entry
+  else if (own && op === "delete") user.changes = user.changes.filter(c => !(c.kind === kind && c.ref === ref && !c.sent));
+  else user.changes.push({ kind, op, ref, fields, at, sent: false });
+  await db.put("changes", user.changes);
+  return ref;
+}
+export const unsentChanges = () => user.changes.filter(c => !c.sent);
+function overlay(kind, base) {
+  let list = base.map(x => ({ ...x }));
+  for (const c of user.changes.filter(c => c.kind === kind && shown(c))) {
+    if (c.op === "add" && !list.some(x => x.id === c.ref)) list.push({ ...c.fields, id: c.ref, phone: true });
+    else if (c.op === "edit") list = list.map(x => (x.id === c.ref ? { ...x, ...c.fields, edited: true } : x));
+    else if (c.op === "delete") list = list.filter(x => x.id !== c.ref);
+    else if (c.op === "active") list = list.map(x => ({ ...x, active: x.id === c.ref }));
+  }
+  return list;
+}
+export const tasks = () => overlay("task", (M && M.tasks) || []).map(t => (isDone("Task", t.id) ? { ...t, state: "done" } : t));
+export const task = id => tasks().find(t => String(t.id) === String(id));
+export const terms = () => overlay("term", (M && M.terms) || []).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+export function viewedTerm() {                       // the term the phone shows: the one picked here, else the PC's active term
+  const list = terms(), pick = user.settings.viewTerm;
+  return list.find(t => String(t.id) === String(pick)) || list.find(t => t.active) || (M && M.term && M.term.start ? M.term : null);
+}
 
 export async function saveSettings(patch) { Object.assign(user.settings, patch); await db.put("settings", user.settings); }
 
@@ -164,6 +197,7 @@ export async function importZip(file, progress = () => {}) {
   await db.put("manifest", manifest);
   await db.put("lastSync", new Date().toISOString());
   M = manifest; index();
+  user.changes = user.changes.filter(shown); await db.put("changes", user.changes);
   return { files: files.length };
 }
 
@@ -172,17 +206,52 @@ export function resultsFile() {
   const attempts = unsent().map(a => ({ course_id: a.course_id, book_id: a.book_id, part: a.part, correct: a.correct, total: a.total, assisted: a.assisted || 0,
     notes_used: a.notes_used || 0, hints_used: a.hints_used || 0, taken_at: a.taken_at, answers: a.answers || null }));
   const done = undoneSent().map(d => ({ kind: d.kind, id: d.id, at: d.at }));
-  return { format: RESULTS_FORMAT, version: 1, made_at: new Date().toISOString(), from_export: M ? M.exported_at : null, attempts, done };
+  const changes = unsentChanges().map(c => ({ kind: c.kind, op: c.op, ref: c.ref, fields: c.fields, at: c.at }));
+  return { format: RESULTS_FORMAT, version: 1, made_at: new Date().toISOString(), from_export: M ? M.exported_at : null, attempts, done, changes };
 }
 
 export async function markSent() {
   for (const a of user.attempts) a.sent = true;
   for (const d of user.done) d.sent = true;
+  for (const c of user.changes) c.sent = true;
   await db.put("attempts", user.attempts);
   await db.put("done", user.done);
+  await db.put("changes", user.changes);
   await db.put("lastSent", new Date().toISOString());
 }
 
 export const lastSync = () => db.get("lastSync");
 export const lastSent = () => db.get("lastSent");
 export { todayISO };
+
+// ---------- sync over Wi-Fi or a USB cable: the PC's Connect Phone window answers at http://<address>:8766 (datafiles/phone_link.py)
+function pcBase(address) {
+  let a = String(address || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//.test(a)) a = "http://" + a;
+  if (!/:\d+$/.test(a.replace(/^https?:\/\//, ""))) a += ":8766";
+  return a;
+}
+async function pcCall(address, code, path, init = {}) {
+  let r;
+  try { r = await fetch(pcBase(address) + path, { ...init, headers: { ...(init.headers || {}), "X-Code": String(code).replace(/\s/g, "") } }); }
+  catch (e) { throw new Error("The PC did not answer. Open Connect Phone on the PC (Settings, Backup, Phone) and check the address and that both are on the same Wi-Fi."); }
+  if (!r.ok) { let msg = `The PC answered ${r.status}.`; try { msg = (await r.json()).error || msg; } catch (e) {} throw new Error(msg); }
+  return r;
+}
+export async function pcHello(address, code) { return (await pcCall(address, code, "/hello")).json(); }
+export async function pcDownload(address, code, progress = () => {}) {
+  const r = await pcCall(address, code, "/export");
+  const total = +r.headers.get("Content-Length") || 0, parts = [];
+  let got = 0;
+  if (r.body && r.body.getReader) {
+    const reader = r.body.getReader();
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; progress(total ? got / total : 0, got); }
+  } else parts.push(new Uint8Array(await r.arrayBuffer()));
+  return new Blob(parts, { type: "application/zip" });
+}
+export async function pcSendResults(address, code) {
+  const r = await pcCall(address, code, "/results", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(resultsFile()) });
+  const out = await r.json();
+  await markSent();
+  return out.summary;
+}

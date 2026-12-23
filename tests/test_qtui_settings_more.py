@@ -116,3 +116,25 @@ def test_the_reader_obeys_the_drawing_keys(qapp, fresh_data):
     page._key("p")
     page._key("d")                                                                                          # draw again turns drawing off
     assert page.canvas.tool is None
+
+
+def test_export_for_phone_shows_its_progress_in_percent(more, qtbot, monkeypatch, tmp_path):
+    import threading
+    gate, seen = threading.Event(), threading.Event()
+
+    def slow_export(dest, courses, kinds, progress=None):
+        progress(0.42, "Lec 4 Bernoulli")
+        seen.set()
+        gate.wait(5)
+        return tmp_path / "x.zip"
+    (tmp_path / "x.zip").write_bytes(b"z")
+    monkeypatch.setattr(more._mexp, "export", slow_export)
+    monkeypatch.setattr("datafiles.partial.catalog", lambda *a: None)          # no choice window
+    more.phone_dest.setText(str(tmp_path))
+    more._start_phone_export()
+    assert seen.wait(5)
+    more._poll_jobs()
+    assert not more.phone_bar.isHidden() and more.phone_bar.value() == 42 and "42%" in more.phone_status.text() and "Bernoulli" in more.phone_status.text()
+    gate.set()
+    qtbot.waitUntil(lambda: more.phone_bar.isHidden(), timeout=5000)
+    assert "Saved x.zip" in more.phone_msg.text()
