@@ -7,7 +7,8 @@ The phone app (Sync with PC > Wi-Fi or USB) asks, each time with the code shown 
 - POST /results  the phone's results (the same JSON as the results file), merged by `mobile_results.merge`
 
 Nothing is reachable without the six-digit code, which changes every time the window opens; after `MAX_WRONG` wrong codes the link stops answering. The server listens only
-while the window is open. A USB cable works the same way through `adb reverse` (the phone then uses localhost), which `usb_reverse` sets up when Android's adb is installed."""
+while the window is open. A USB cable works the same way through `adb reverse` (the phone then uses localhost), which `usb_reverse` sets up when Android's adb is installed; `usb_open_phone` then opens the
+phone app with a sync request (studyassistant://usb?port=&code=), which the app asks the student to allow before it syncs."""
 import json
 import os
 import secrets
@@ -76,6 +77,28 @@ def usb_reverse(port=PORT, adb=None, run=subprocess.run):
     except (OSError, subprocess.SubprocessError) as e:
         return False, f"adb could not run: {e}"
     return True, f"USB is ready. On the phone use the address localhost:{port}."
+
+
+APP_ID = "com.chiyami.studyassistant"
+
+
+def usb_open_phone(code, port=PORT, adb=None, run=subprocess.run):
+    """Opens the phone app on the cable with a sync request (after `usb_reverse`): the app asks the student to allow it, then syncs from localhost.
+    Returns (ok, sentence for the student)."""
+    adb = adb or find_adb()
+    if not adb:
+        return False, "Android's adb was not found."
+    flags = {"creationflags": 0x08000000} if os.name == "nt" else {}
+    url = f"studyassistant://usb?port={int(port)}&code={code}"
+    try:
+        r = run([adb, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-n", f"{APP_ID}/.MainActivity", "-d", f"'{url}'"],
+                capture_output=True, text=True, timeout=20, **flags)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"adb could not open the phone app: {e}"
+    out = (r.stdout or "") + (r.stderr or "")
+    if r.returncode != 0 or "Error" in out:
+        return False, "The phone app could not be opened. Is Study Assistant installed on the phone? Type localhost and the code in the app instead."
+    return True, "The phone app is asking to allow the connection: tap Allow on the phone."
 
 
 class PhoneLink:

@@ -79,6 +79,12 @@ window.saGo = go; window.saBack = back;
   window.addEventListener("hashchange", route);
   route();
   eyerest.start();
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {          // the PC's Use USB Cable opens the app with a sync request to allow
+    const A = window.Capacitor.Plugins.App;
+    A.addListener("appUrlOpen", e => pages.usbRequest(e && e.url));
+    A.getLaunchUrl().then(r => { if (r && r.url) pages.usbRequest(r.url); }).catch(() => {});
+  }
+  window.saUsbRequest = url => pages.usbRequest(url);                                      // for trying it in a browser
   if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {          // the phone's back button walks back through the pages
     window.Capacitor.Plugins.App.addListener("backButton", () => {
       if (document.querySelector(".sheet")) { document.dispatchEvent(new CustomEvent("sa-close-sheet")); return; }
